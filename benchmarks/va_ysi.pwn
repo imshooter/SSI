@@ -2,7 +2,7 @@
 
 #include <open.mp>
 #define _FOREACH_NO_TEST
-#include <YSI_Coding\y_va>
+#include <YSI_Coding/y_va>
 #include "bench.inc"
 
 new

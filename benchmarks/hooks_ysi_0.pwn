@@ -2,7 +2,7 @@
 
 #include <open.mp>
 #define _FOREACH_NO_TEST
-#include <YSI_Coding\y_hooks>
+#include <YSI_Coding/y_hooks>
 #include "bench.inc"
 
 #define HOOKS (0)

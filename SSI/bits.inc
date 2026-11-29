@@ -4,7 +4,7 @@
 #define _INC_SSI_BITS
 
 #include <open.mp>
-#include <SSI\collection>
+#include <SSI/collection>
 
 /**
  * Sets of bits, as y_bit keeps them: one bit for each id up to a size, 32 to a

@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_DICTIONARY
 
-#include <SSI\collection>
+#include <SSI/collection>
 
 /**
  * Dictionaries hold a value for each key. Setting, finding and removing a key
@@ -11,7 +11,7 @@
  * brackets of the declaration pick the kind of key, and every call names a
  * dictionary of text keys with `<>`:
  *
- *     #include <SSI\dictionary>
+ *     #include <SSI/dictionary>
  *
  *     static
  *         Dictionary:Expiry<MAX_EXPIRY_BUCKETS>,

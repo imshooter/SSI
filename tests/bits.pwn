@@ -2,9 +2,9 @@
 #define SSI_TEST_EXIT
 
 #include <open.mp>
-#include <SSI\bits>
-#include <SSI\test>
-#include <SSI\hooks>
+#include <SSI/bits>
+#include <SSI/test>
+#include <SSI/hooks>
 
 enum E_HOLDER {
     E_HOLDER_ID,

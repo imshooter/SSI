@@ -5,9 +5,9 @@
 
 #include <open.mp>
 #include <streamer>
-#include <SSI\iterator>
+#include <SSI/iterator>
 
-#include <SSI\hooks>
+#include <SSI/hooks>
 
 /**
  * Loads a map file kept in scriptfiles, so a map is changed without touching

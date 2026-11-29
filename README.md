@@ -20,7 +20,7 @@ Or copy the `SSI`, `SSI_Extra`, `SSI_Player`, `SSI_Vehicle` and `SSI_World` fold
 Include in your code and begin using the library:
 
 ```pawn
-#include <SSI\collection>
+#include <SSI/collection>
 ```
 
 A file that declares hooks includes `SSI\hooks` after every other include. See [Installation](wiki/Installation.md) for the requirements of each library.
@@ -46,7 +46,7 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 | [string](wiki/SSI-string.md) | Strings changed in place and compared, beyond the natives of open.mp. |
 | [task](wiki/SSI-task.md) | Functions that run on their own every so many milliseconds, as the tasks of y_timers. |
 | [test](wiki/SSI-test.md) | Tests, as in y_testing: functions declared with `test` that the script runs one after another when it starts, with checks that print what failed and where. |
-| [unique](wiki/SSI-unique.md) | Unique names: every `#include <SSI\unique>` moves on to a new suffix of two characters, and `SSI_UNIQUE<prefix...suffix>` writes the current one where the `...` is. |
+| [unique](wiki/SSI-unique.md) | Unique names: every `#include <SSI/unique>` moves on to a new suffix of two characters, and `SSI_UNIQUE<prefix...suffix>` writes the current one where the `...` is. |
 | [va](wiki/SSI-va.md) | Variable arguments: `___(n)` passes on the arguments a function got, from its `n`th on, anywhere among the arguments of a call, as y_va's `___`. |
 | [version](wiki/SSI-version.md) | The version shared by the SSI libraries and their startup banner. |
 

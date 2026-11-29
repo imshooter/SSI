@@ -5,12 +5,12 @@
 
 #include <open.mp>
 #include <bcrypt>
-#include <SSI\inline>
+#include <SSI/inline>
 
 /**
  * Hashing and checking passwords with bcrypt, answered by an inline:
  *
- *     #include <SSI_Extra\inline-bcrypt>
+ *     #include <SSI_Extra/inline-bcrypt>
  *
  *     Register(playerid, const password[]) {
  *         inline OnHashed(hash[BCRYPT_HASH_LENGTH]) {

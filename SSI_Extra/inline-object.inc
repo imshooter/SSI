@@ -5,15 +5,15 @@
 
 #include <open.mp>
 #include <streamer>
-#include <SSI\iterator>
-#include <SSI\hooks>
-#include <SSI\inline>
+#include <SSI/iterator>
+#include <SSI/hooks>
+#include <SSI/inline>
 
 /**
  * Dynamic objects that call an inline when they finish moving, while a player
  * edits them, or when a player selects one:
  *
- *     #include <SSI_Extra\inline-object>
+ *     #include <SSI_Extra/inline-object>
  *
  *     OpenGate(playerid, STREAMER_TAG_OBJECT:gate) {
  *         inline OnOpened() {

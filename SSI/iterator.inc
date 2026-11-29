@@ -4,14 +4,14 @@
 #define _INC_SSI_ITERATOR
 
 #include <open.mp>
-#include <SSI\hooks>
-#include <SSI\collection>
+#include <SSI/hooks>
+#include <SSI/collection>
 
 /**
  * The ids the server hands out, in collections this script walks with
  * `foreach`, as y_foreach keeps its iterators:
  *
- *     #include <SSI\iterator>
+ *     #include <SSI/iterator>
  *
  *     foreach (new playerid : Player) {
  *     }

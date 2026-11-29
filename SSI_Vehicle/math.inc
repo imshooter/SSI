@@ -4,7 +4,7 @@
 #define _INC_SSI_VEHICLE_MATH
 
 #include <open.mp>
-#include <SSI_Vehicle\parts>
+#include <SSI_Vehicle/parts>
 
 /**
  * The geometry of a vehicle in the world: its speed, whether it lies on its

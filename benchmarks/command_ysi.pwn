@@ -4,9 +4,9 @@
 #define _FOREACH_NO_TEST
 #define MAX_COMMANDS (1024)
 
-#include <YSI_Visual\y_commands>
-#include <YSI_Players\y_groups>
-#include <YSI_Coding\y_hooks>
+#include <YSI_Visual/y_commands>
+#include <YSI_Players/y_groups>
+#include <YSI_Coding/y_hooks>
 #include "bench.inc"
 
 new

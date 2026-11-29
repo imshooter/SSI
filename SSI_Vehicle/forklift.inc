@@ -46,12 +46,12 @@
 #include <open.mp>
 #include <streamer>
 #include <3DAndreas>
-#include <SSI_Extra\inline-timers>
-#include <SSI_Player\fps>
+#include <SSI_Extra/inline-timers>
+#include <SSI_Player/fps>
 
-#include <SSI\bits>
-#include <SSI\collection>
-#include <SSI\hooks>
+#include <SSI/bits>
+#include <SSI/collection>
+#include <SSI/hooks>
 
 /**
  * # Header

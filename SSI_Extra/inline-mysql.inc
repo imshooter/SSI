@@ -5,13 +5,13 @@
 
 #include <open.mp>
 #include <mysql>
-#include <SSI\inline>
-#include <SSI\va>
+#include <SSI/inline>
+#include <SSI/va>
 
 /**
  * Queries of the mysql component answered by an inline:
  *
- *     #include <SSI_Extra\inline-mysql>
+ *     #include <SSI_Extra/inline-mysql>
  *
  *     ShowAge(playerid, const name[]) {
  *         inline OnFound(error) {

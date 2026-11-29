@@ -4,16 +4,16 @@
 #define _INC_SSI_COMMAND
 
 #include <open.mp>
-#include <SSI\amx>
-#include <SSI\bits>
-#include <SSI\dictionary>
-#include <SSI\hooks>
+#include <SSI/amx>
+#include <SSI/bits>
+#include <SSI/dictionary>
+#include <SSI/hooks>
 
 /**
  * Commands, as Pawn.CMD and y_commands keep them: a function for each command,
  * found by its name when a player types it.
  *
- *     #include <SSI\command>
+ *     #include <SSI/command>
  *
  *     CMD:heal(playerid, params[]) {
  *         SetPlayerHealth(playerid, 100.0);

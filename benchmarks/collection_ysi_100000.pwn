@@ -2,7 +2,7 @@
 
 #include <open.mp>
 #define _FOREACH_NO_TEST
-#include <YSI_Data\y_iterate>
+#include <YSI_Data/y_iterate>
 #include "bench.inc"
 
 new

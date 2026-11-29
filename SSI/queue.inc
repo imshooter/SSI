@@ -3,14 +3,14 @@
 #endif
 #define _INC_SSI_QUEUE
 
-#include <SSI\version>
+#include <SSI/version>
 
 /**
  * Queues hand out the rows of an array and take them back first in, first out.
  * The array is declared with the queue and read and written as any array, a row
  * at a time, with the fields of an enum when it has two dimensions:
  *
- *     #include <SSI\queue>
+ *     #include <SSI/queue>
  *
  *     enum E_TAXI_CALL {
  *         E_TAXI_CALL_PLAYER,

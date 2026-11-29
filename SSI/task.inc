@@ -4,15 +4,15 @@
 #define _INC_SSI_TASK
 
 #include <open.mp>
-#include <SSI\iterator>
+#include <SSI/iterator>
 
 /**
  * Functions that run on their own every so many milliseconds, as the tasks of
  * y_timers. A `task` runs from `OnGameModeInit` while the script lives. A
  * `ptask` runs for each player from the moment they connect until they leave.
  *
- *     #include <SSI\task>
- *     #include <SSI\hooks>
+ *     #include <SSI/task>
+ *     #include <SSI/hooks>
  *
  *     task SaveWorld[60000]() {
  *         SaveHouses();

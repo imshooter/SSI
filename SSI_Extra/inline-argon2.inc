@@ -5,13 +5,13 @@
 
 #include <open.mp>
 #include <async_crypto>
-#include <SSI\inline>
+#include <SSI/inline>
 
 /**
  * Hashing and checking passwords with Argon2id through the async_crypto plugin,
  * answered by an inline:
  *
- *     #include <SSI_Extra\inline-argon2>
+ *     #include <SSI_Extra/inline-argon2>
  *
  *     Register(playerid, const password[]) {
  *         inline OnHashed(hash[SSI_ARGON2_HASH_LENGTH]) {

@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_COLLECTION
 
-#include <SSI\version>
+#include <SSI/version>
 
 /**
  * Collections: the structures of these libraries under one name, as y_iterate

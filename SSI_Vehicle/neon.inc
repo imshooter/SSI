@@ -5,7 +5,7 @@
 
 #include <open.mp>
 #include <streamer>
-#include <SSI\hooks>
+#include <SSI/hooks>
 
 /**
  * Neon under a vehicle: two tubes of a colour along its sides, or one down the

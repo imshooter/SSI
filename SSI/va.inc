@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_VA
 
-#include <SSI\amx>
+#include <SSI/amx>
 
 /**
  * Variable arguments: `___(n)` passes on the arguments a function got, from

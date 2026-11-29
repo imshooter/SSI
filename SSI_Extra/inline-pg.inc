@@ -5,15 +5,15 @@
 
 #include <open.mp>
 #include <omp-postgresql>
-#include <SSI\inline>
-#include <SSI\collection>
-#include <SSI\hooks>
+#include <SSI/inline>
+#include <SSI/collection>
+#include <SSI/hooks>
 
 /**
  * Queries of the omp-postgresql component answered by an inline, with every
  * value sent apart from the query, so nothing is ever escaped:
  *
- *     #include <SSI_Extra\inline-pg>
+ *     #include <SSI_Extra/inline-pg>
  *
  *     new
  *         gDatabase

@@ -20,8 +20,8 @@
 
 #include <open.mp>
 
-#include <SSI\task>
-#include <SSI\hooks>
+#include <SSI/task>
+#include <SSI/hooks>
 
 /**
  * # Header

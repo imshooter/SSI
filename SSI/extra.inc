@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_EXTRA
 
-#include <SSI\hooks>
+#include <SSI/hooks>
 
 /**
  * Extra data: values kept on the ids of something else, with a row of cells
@@ -12,7 +12,7 @@
  * number is an array index. Columns are made by name in a hook of
  * `OnExtraInit`, and every id starts with the default of each column:
  *
- *     #include <SSI\extra>
+ *     #include <SSI/extra>
  *
  *     new
  *         Extra:VehicleExtra<MAX_VEHICLES, 8>

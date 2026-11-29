@@ -3,14 +3,14 @@
 #endif
 #define _INC_SSI_SCHEDULE
 
-#include <SSI\collection>
+#include <SSI/collection>
 
 /**
  * Schedules hold a time for each id. Setting, moving and removing a time take
  * the same time with ten ids or with a hundred thousand. One timer of the
  * script takes out the ids that are due, instead of one timer for each id:
  *
- *     #include <SSI\schedule>
+ *     #include <SSI/schedule>
  *
  *     static
  *         Schedule:JailRelease<MAX_PLAYERS>

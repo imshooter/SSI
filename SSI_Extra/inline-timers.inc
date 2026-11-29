@@ -4,13 +4,13 @@
 #define _INC_SSI_EXTRA_INLINE_TIMERS
 
 #include <open.mp>
-#include <SSI\inline>
-#include <SSI\collection>
+#include <SSI/inline>
+#include <SSI/collection>
 
 /**
  * Timers that call an inline:
  *
- *     #include <SSI_Extra\inline-timers>
+ *     #include <SSI_Extra/inline-timers>
  *
  *     Remind(playerid) {
  *         new

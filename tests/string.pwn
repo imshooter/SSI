@@ -2,8 +2,8 @@
 #define SSI_TEST_EXIT
 
 #include <open.mp>
-#include <SSI\string>
-#include <SSI\test>
+#include <SSI/string>
+#include <SSI/test>
 
 Djb2(const string[], bool:ignorecase = false) {
     new
