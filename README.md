@@ -57,7 +57,7 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 | [inline-argon2](wiki/SSI_Extra-inline-argon2.md) | Hashing and checking passwords with Argon2id through the async_crypto plugin, answered by an inline. |
 | [inline-bcrypt](wiki/SSI_Extra-inline-bcrypt.md) | Hashing and checking passwords with bcrypt, answered by an inline. |
 | [inline-dialog](wiki/SSI_Extra-inline-dialog.md) | Dialogs answered by an inline. |
-| [inline-mysql](wiki/SSI_Extra-inline-mysql.md) | Queries of the mysql component answered by an inline. |
+| [inline-mysql](wiki/SSI_Extra-inline-mysql.md) | Queries of the mysql plugin answered by an inline. |
 | [inline-object](wiki/SSI_Extra-inline-object.md) | Dynamic objects that call an inline when they finish moving, while a player edits them, or when a player selects one. |
 | [inline-pg](wiki/SSI_Extra-inline-pg.md) | Queries of the omp-postgresql component answered by an inline, with every value sent apart from the query, so nothing is ever escaped. |
 | [inline-timers](wiki/SSI_Extra-inline-timers.md) | Timers that call an inline. |

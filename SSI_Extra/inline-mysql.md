@@ -1,6 +1,6 @@
 # inline-mysql
 
-Queries of the mysql component answered by an inline.
+Queries of the mysql plugin answered by an inline.
 
 ## SSI
 
