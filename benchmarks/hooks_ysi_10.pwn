@@ -2,7 +2,7 @@
 
 #include <open.mp>
 #define _FOREACH_NO_TEST
-#include <YSI_Coding/y_hooks>
+#include <YSI_Coding\y_hooks>
 #include "bench.inc"
 
 #define HOOKS (10)
@@ -19,7 +19,7 @@ public OnBench(a, b, c) {
     return 1;
 }
 
-#include <YSI_Coding/y_hooks>
+#include <YSI_Coding\y_hooks>
 
 hook OnBench(a, b, c) {
     gBenchSink += b;
@@ -28,7 +28,7 @@ hook OnBench(a, b, c) {
     return 0;
 }
 
-#include <YSI_Coding/y_hooks>
+#include <YSI_Coding\y_hooks>
 
 hook OnBench(a, b, c) {
     gBenchSink += b;
@@ -37,7 +37,7 @@ hook OnBench(a, b, c) {
     return 0;
 }
 
-#include <YSI_Coding/y_hooks>
+#include <YSI_Coding\y_hooks>
 
 hook OnBench(a, b, c) {
     gBenchSink += b;
@@ -46,7 +46,7 @@ hook OnBench(a, b, c) {
     return 0;
 }
 
-#include <YSI_Coding/y_hooks>
+#include <YSI_Coding\y_hooks>
 
 hook OnBench(a, b, c) {
     gBenchSink += b;
@@ -55,7 +55,7 @@ hook OnBench(a, b, c) {
     return 0;
 }
 
-#include <YSI_Coding/y_hooks>
+#include <YSI_Coding\y_hooks>
 
 hook OnBench(a, b, c) {
     gBenchSink += b;
@@ -64,7 +64,7 @@ hook OnBench(a, b, c) {
     return 0;
 }
 
-#include <YSI_Coding/y_hooks>
+#include <YSI_Coding\y_hooks>
 
 hook OnBench(a, b, c) {
     gBenchSink += b;
@@ -73,7 +73,7 @@ hook OnBench(a, b, c) {
     return 0;
 }
 
-#include <YSI_Coding/y_hooks>
+#include <YSI_Coding\y_hooks>
 
 hook OnBench(a, b, c) {
     gBenchSink += b;
@@ -82,7 +82,7 @@ hook OnBench(a, b, c) {
     return 0;
 }
 
-#include <YSI_Coding/y_hooks>
+#include <YSI_Coding\y_hooks>
 
 hook OnBench(a, b, c) {
     gBenchSink += b;
@@ -91,7 +91,7 @@ hook OnBench(a, b, c) {
     return 0;
 }
 
-#include <YSI_Coding/y_hooks>
+#include <YSI_Coding\y_hooks>
 
 hook OnBench(a, b, c) {
     gBenchSink += b;
@@ -100,7 +100,7 @@ hook OnBench(a, b, c) {
     return 0;
 }
 
-#include <YSI_Coding/y_hooks>
+#include <YSI_Coding\y_hooks>
 
 hook OnBench(a, b, c) {
     gBenchSink += b;

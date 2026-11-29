@@ -2,10 +2,10 @@
 #define SSI_TEST_EXIT
 
 #include <open.mp>
-#include <SSI_Extra/inline-timers>
-#include <SSI/iterator>
-#include <SSI/test>
-#include <SSI/hooks>
+#include <SSI_Extra\inline-timers>
+#include <SSI\iterator>
+#include <SSI\test>
+#include <SSI\hooks>
 
 static
     gTicks

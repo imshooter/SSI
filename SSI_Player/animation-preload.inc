@@ -5,7 +5,7 @@
 
 #include <open.mp>
 
-#include <SSI/hooks>
+#include <SSI\hooks>
 
 /**
  * Animation libraries loaded ahead. The game loads an animation library the

@@ -4,9 +4,9 @@
 #define _INC_SSI_INLINE
 
 #include <open.mp>
-#include <SSI/amx>
-#include <SSI/collection>
-#include <SSI/hooks>
+#include <SSI\amx>
+#include <SSI\collection>
+#include <SSI\hooks>
 
 /**
  * Inline functions: a function written inside another, that reads and changes
@@ -14,7 +14,7 @@
  * is written, and can be called after the outer function returned, as by a
  * timer:
  *
- *     #include <SSI/inline>
+ *     #include <SSI\inline>
  *
  *     Remind(playerid) {
  *         new

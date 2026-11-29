@@ -1,7 +1,7 @@
 #define BENCH_SIDE "SSI"
 
 #include <open.mp>
-#include <SSI/inline>
+#include <SSI\inline>
 #include "bench.inc"
 
 new

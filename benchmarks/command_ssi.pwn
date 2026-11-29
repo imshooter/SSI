@@ -4,10 +4,10 @@
 #define MAX_COMMANDS (Command:1024)
 #define MAX_COMMAND_NAMES (2048)
 
-#include <SSI/iterator>
-#include <SSI/command>
-#include <SSI/group>
-#include <SSI/hooks>
+#include <SSI\iterator>
+#include <SSI\command>
+#include <SSI\group>
+#include <SSI\hooks>
 #include "bench.inc"
 
 new

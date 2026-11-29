@@ -7,8 +7,8 @@
     #error SSI\test is not compatible with y_testing
 #endif
 
-#include <SSI/amx>
-#include <SSI/hooks>
+#include <SSI\amx>
+#include <SSI\hooks>
 
 /**
  * Tests, as in y_testing: functions declared with `test` that the script runs
@@ -17,7 +17,7 @@
  * its tests next to its code at no cost.
  *
  *     #define SSI_TESTS
- *     #include <SSI/test>
+ *     #include <SSI\test>
  *
  *     test BusinessPrice() {
  *         new const

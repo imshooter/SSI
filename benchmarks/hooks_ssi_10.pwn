@@ -1,7 +1,7 @@
 #define BENCH_SIDE "SSI"
 
 #include <open.mp>
-#include <SSI/hooks>
+#include <SSI\hooks>
 #include "bench.inc"
 
 #define HOOKS (10)

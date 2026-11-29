@@ -4,14 +4,14 @@
 #define _INC_SSI_EXTRA_INLINE_DIALOG
 
 #include <open.mp>
-#include <SSI/hooks>
-#include <SSI/inline>
-#include <SSI/va>
+#include <SSI\hooks>
+#include <SSI\inline>
+#include <SSI\va>
 
 /**
  * Dialogs answered by an inline:
  *
- *     #include <SSI_Extra/inline-dialog>
+ *     #include <SSI_Extra\inline-dialog>
  *
  *     AskName(playerid) {
  *         inline OnAnswer(response, listitem, inputtext[MAX_PLAYER_NAME + 1]) {

@@ -32,10 +32,10 @@ Modifications:
 */
 
 #include <open.mp>
-#include <SSI/dictionary>
-#include <SSI/string>
-#include <SSI_Vehicle/components>
-#include <SSI/hooks>
+#include <SSI\dictionary>
+#include <SSI\string>
+#include <SSI_Vehicle\components>
+#include <SSI\hooks>
 
 /**
  * Name, category and flags of every vehicle model, read by model id.

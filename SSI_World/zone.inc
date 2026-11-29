@@ -5,7 +5,7 @@
 
 #include <open.mp>
 #include <streamer>
-#include <SSI/hooks>
+#include <SSI\hooks>
 
 /**
  * The named zones of the map of San Andreas, the ones the story mode writes at

@@ -3,10 +3,10 @@
 
 #include <open.mp>
 #include <streamer>
-#include <SSI_Vehicle/parts>
-#include <SSI_Vehicle/math>
-#include <SSI_Vehicle/neon>
-#include <SSI/test>
+#include <SSI_Vehicle\parts>
+#include <SSI_Vehicle\math>
+#include <SSI_Vehicle\neon>
+#include <SSI\test>
 
 main() {
 }

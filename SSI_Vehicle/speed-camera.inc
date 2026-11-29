@@ -5,15 +5,15 @@
 
 #include <open.mp>
 #include <streamer>
-#include <SSI_Vehicle/math>
-#include <SSI/collection>
+#include <SSI_Vehicle\math>
+#include <SSI\collection>
 
 #if defined SPEED_CAMERA_FLASH
-    #include <SSI/inline>
-    #include <SSI_Extra/inline-timers>
+    #include <SSI\inline>
+    #include <SSI_Extra\inline-timers>
 #endif
 
-#include <SSI/hooks>
+#include <SSI\hooks>
 
 /**
  * Speed cameras: a pole by the road and a sphere of streamer area around it.

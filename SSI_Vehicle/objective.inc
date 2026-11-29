@@ -5,7 +5,7 @@
 
 #include <open.mp>
 #include <streamer>
-#include <SSI/hooks>
+#include <SSI\hooks>
 
 /**
  * Marks the vehicle a player was sent to with the yellow arrow and a radar

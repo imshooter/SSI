@@ -2,9 +2,9 @@
 #define SSI_TEST_EXIT
 
 #include <open.mp>
-#include <SSI/test>
-#include <SSI_Extra/inline-dialog>
-#include <SSI/hooks>
+#include <SSI\test>
+#include <SSI_Extra\inline-dialog>
+#include <SSI\hooks>
 
 static
     gBot = INVALID_PLAYER_ID,

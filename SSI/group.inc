@@ -4,17 +4,17 @@
 #define _INC_SSI_GROUP
 
 #include <open.mp>
-#include <SSI/bits>
-#include <SSI/collection>
-#include <SSI/dictionary>
-#include <SSI/hooks>
+#include <SSI\bits>
+#include <SSI\collection>
+#include <SSI\dictionary>
+#include <SSI\hooks>
 
 /**
  * Groups of players, as y_groups keeps them: a name, its members and what they
  * may do.
  *
- *     #include <SSI/command>
- *     #include <SSI/group>
+ *     #include <SSI\command>
+ *     #include <SSI\group>
  *
  *     new
  *         Group:ModeratorGroup,

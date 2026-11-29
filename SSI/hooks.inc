@@ -1,4 +1,4 @@
-#include <SSI/unique>
+#include <SSI\unique>
 
 #if defined _INC_y_hooks
     #error SSI\hooks is not compatible with y_hooks
@@ -9,7 +9,7 @@
 #endif
 #define _INC_SSI_HOOKS
 
-#include <SSI/amx>
+#include <SSI\amx>
 
 /**
  * Hooks, as in y_hooks: any number of functions for one callback, and hooks
@@ -18,7 +18,7 @@
  * hooks the same callback once, or more often with a suffix written after the
  * name of the callback: `hook OnPlayerConnect@1(playerid)`.
  *
- *     #include <SSI/hooks>
+ *     #include <SSI\hooks>
  *
  *     hook OnPlayerConnect(playerid) {
  *         SendClientMessage(playerid, -1, "Welcome.");
