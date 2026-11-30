@@ -15,7 +15,7 @@ Simply install to your project:
 sampctl package install imshooter/SSI
 ```
 
-Or copy the `SSI`, `SSI_Extra`, `SSI_Player`, `SSI_Vehicle` and `SSI_World` folders into the include folder of your compiler, such as `qawno/include`.
+Or copy the `SSI`, `SSI_Extra`, `SSI_Player`, `SSI_Vehicle`, `SSI_Visual` and `SSI_World` folders into the include folder of your compiler, such as `qawno/include`.
 
 Include in your code and begin using the library:
 
@@ -83,6 +83,13 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 | [objective](wiki/SSI_Vehicle-objective.md) | Marks the vehicle a player was sent to with the yellow arrow and a radar blip. |
 | [parts](wiki/SSI_Vehicle-parts.md) | The parts of a vehicle one at a time: some parameters, a door, window, tyre, lamp or panel is set while the others keep what the game has. |
 | [speed-camera](wiki/SSI_Vehicle-speed-camera.md) | Speed cameras: a pole by the road and a sphere of streamer area around it. |
+
+### SSI_Visual
+
+| Library | Description |
+| --- | --- |
+| [bar](wiki/SSI_Visual-bar.md) | Bars of a player that fill from one side as a value goes from its minimum to its maximum, as the health and armour of the game do. |
+| [screen-aspect](wiki/SSI_Visual-screen-aspect.md) | The shape of the screen of a player, for textdraws that keep their own shape on any screen. |
 
 ### SSI_World
 
