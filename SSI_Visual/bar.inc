@@ -445,10 +445,6 @@ static stock PlayerText:CreateBoxInternal(playerid, colour) {
     return textid;
 }
 
-/**
- * Makes the boxes of a bar in its colours, the border first so that it is
- * drawn under the others, and none for a border of `0.0`.
- */
 static stock bool:CreateBoxesInternal(playerid, Bar:barid, bool:bordered) {
     new const
         PlayerText:borderid = bordered ? CreateBoxInternal(playerid, gBar[playerid][barid][E_BAR_BORDER_COLOUR]) : INVALID_PLAYER_TEXT_DRAW,
@@ -456,7 +452,7 @@ static stock bool:CreateBoxesInternal(playerid, Bar:barid, bool:bordered) {
         PlayerText:fillid = CreateBoxInternal(playerid, gBar[playerid][barid][E_BAR_FILL_COLOUR])
     ;
 
-    if ((bordered && borderid == INVALID_PLAYER_TEXT_DRAW) || backgroundid == INVALID_PLAYER_TEXT_DRAW || fillid == INVALID_PLAYER_TEXT_DRAW) {
+    if (fillid == INVALID_PLAYER_TEXT_DRAW) {
         PlayerTextDrawDestroy(playerid, borderid);
         PlayerTextDrawDestroy(playerid, backgroundid);
         PlayerTextDrawDestroy(playerid, fillid);
