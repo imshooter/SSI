@@ -89,7 +89,7 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 | Library | Description |
 | --- | --- |
 | [bar](https://github.com/imshooter/SSI/wiki/SSI_Visual-bar) | Bars of a player that fill from one side as a value goes from its minimum to its maximum, as the health and armour of the game do. |
-| [screen-aspect](https://github.com/imshooter/SSI/wiki/SSI_Visual-screen-aspect) | The shape of the screen of a player, for textdraws that keep their own shape on any screen. |
+| [screen-aspect](https://github.com/imshooter/SSI/wiki/SSI_Visual-screen-aspect) | The shape and size of the screen of a player, for textdraws that keep their own shape on any screen. |
 
 ### SSI_World
 

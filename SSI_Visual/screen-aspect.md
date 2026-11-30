@@ -1,6 +1,6 @@
 # screen-aspect
 
-The shape of the screen of a player, for textdraws that keep their own shape on any screen.
+The shape and size of the screen of a player, for textdraws that keep their own shape on any screen.
 
 ## SSI
 
