@@ -22,10 +22,11 @@
  * - The official client is asked for its resolution when it connects, through
  *   client checks, which give back four bits of each byte read. Its width and
  *   height are read as integers, its width as a float and its height over 448,
- *   and the sizes those bits allow are narrowed by the aspect with the
- *   Widescreen Fix, or else by the usual resolutions. A size found that way, or
- *   given with `SetPlayerScreenSize`, makes the aspect exact and lets a script
- *   lay textdraws out in whole pixels.
+ *   which the Widescreen Fix multiplies by its HudHeightScale. The sizes those
+ *   bits allow are narrowed by the aspect with the fix, or else by the usual
+ *   resolutions, and a width tied with the next goes to the even one. A size
+ *   found that way, or given with `SetPlayerScreenSize`, makes the aspect exact
+ *   and lets a script lay textdraws out in whole pixels.
  * - Without a size, the aspect comes from `GetPlayerCameraAspectRatio`, which is
  *   the real screen only with the Widescreen Fix. Without it the game reports
  *   1.3333 or 1.7764, its own widescreen option, whatever the screen is. The
@@ -54,47 +55,65 @@
 #define SCREEN_ASPECT_WRAPPED_LOW (1.30)
 #define SCREEN_ASPECT_WRAPPED_HIGH (1.40)
 
-/**
- * Client check 5 keeps these bits of each byte it reads.
- */
 #define SCREEN_CHECK (0x5)
-#define SCREEN_CHECK_BITS (0xCC)
 #define SCREEN_CHECK_OFFSETS (64)
+#define SCREEN_READ_BYTES (cellbits / charbits)
 
 /**
- * The fix rewrites the code that draws the HUD. A read of 4 bytes there gives
- * 4 on the code of the game.
+ * A read of the HUD code gives 4 unless the Widescreen Fix rewrote it.
  */
 #define SCREEN_FIX_ADDRESS (0x589348)
 #define SCREEN_FIX_ORIGINAL (4)
 #define SCREEN_FIX_BYTES (4)
-
 #define SCREEN_FIX_HUD_SCALE (0.8)
 
-#define SCREEN_SIZE_READS (10)
 #define SCREEN_WIDTH_MIN (320)
 #define SCREEN_WIDTH_MAX (7680)
 #define SCREEN_HEIGHT_MIN (200)
 #define SCREEN_HEIGHT_MAX (4320)
-#define SCREEN_SIZE_CANDIDATES (128)
 
 /**
- * The bytes read for the size: RsGlobal.maximumWidth, the bytes of a float copy
- * of the width that are not always zero, RsGlobal.maximumHeight, and the upper
- * bytes of the height of one canvas row in pixels, which the Widescreen Fix
- * multiplies by its HudHeightScale.
+ * The 7 bits of a size up to 8191 that no read shows, 128 combinations.
  */
-static stock const gScreenReads[SCREEN_SIZE_READS] = {
-    0xC17044, 0xC17045,
-    0xC71A71, 0xC71A72, 0xC71A73,
-    0xC17048, 0xC17049,
-    0xC71A69, 0xC71A6A, 0xC71A6B
+#define SCREEN_SIZE_HIDDEN_BITS (0x1333)
+#define SCREEN_SIZE_CANDIDATES (128)
+
+enum SCREEN_FIX {
+    SCREEN_FIX_UNKNOWN,
+    SCREEN_FIX_ABSENT,
+    SCREEN_FIX_PRESENT
+};
+
+static enum SCREEN_READ {
+    SCREEN_READ_WIDTH,
+    SCREEN_READ_WIDTH_FLOAT,
+    SCREEN_READ_HEIGHT,
+    SCREEN_READ_ROW_HEIGHT
 };
 
 /**
- * The resolutions that settle a size the bits leave open when the client does
- * not report its aspect.
+ * RsGlobal.maximumWidth, a float copy of the width, RsGlobal.maximumHeight and
+ * the height of one canvas row in pixels.
  */
+static stock const gScreenReadAddress[SCREEN_READ] = {
+    0xC17044,
+    0xC71A70,
+    0xC17048,
+    0xC71A68
+};
+
+/**
+ * The bits an answer shows of each value: client check 5 keeps 0xCC of each
+ * byte, and the lowest byte of a float is zero for the width and rounded for
+ * the height, so it is not read.
+ */
+static stock const gScreenReadBits[SCREEN_READ] = {
+    0x0000CCCC,
+    0xCCCCCC00,
+    0x0000CCCC,
+    0xCCCCCC00
+};
+
 static stock const gScreenUsual[][2] = {
     { 800, 600 }, { 1024, 768 }, { 1152, 864 }, { 1176, 664 }, { 1280, 720 },
     { 1280, 768 }, { 1280, 800 }, { 1280, 960 }, { 1280, 1024 }, { 1360, 768 },
@@ -106,17 +125,12 @@ static stock const gScreenUsual[][2] = {
     { 5120, 2880 }, { 7680, 4320 }
 };
 
-enum SCREEN_FIX {
-    SCREEN_FIX_UNKNOWN,
-    SCREEN_FIX_ABSENT,
-    SCREEN_FIX_PRESENT
-};
-
 static enum _:E_SCREEN_PLAYER {
     SCREEN_FIX:E_SCREEN_FIX,
     E_SCREEN_OFFSET,
-    E_SCREEN_ANSWER[SCREEN_SIZE_READS],
-    E_SCREEN_ANSWERS,
+    E_SCREEN_ASKED,
+    E_SCREEN_ANSWERED,
+    E_SCREEN_ANSWER[SCREEN_READ],
     E_SCREEN_WIDTH,
     E_SCREEN_HEIGHT,
     Float:E_SCREEN_TRIED
@@ -124,6 +138,10 @@ static enum _:E_SCREEN_PLAYER {
 
 static
     gScreen[MAX_PLAYERS][E_SCREEN_PLAYER]
+;
+
+static stock const
+    gScreenEmpty[E_SCREEN_PLAYER]
 ;
 
 /**
@@ -247,10 +265,6 @@ event OnPlayerScreenSizeFound(playerid, width, height);
  * # Internal
  */
 
-/**
- * A player who reported an aspect of 1.0 or more is connected, so their row of
- * the array is read without asking.
- */
 static stock bool:IsReportedAspectRealInternal(playerid, Float:reported) {
     if (reported < 1.0) {
         return false;
@@ -273,50 +287,46 @@ static stock bool:IsReportedAspectRealInternal(playerid, Float:reported) {
     return floatabs(reported - SCREEN_ASPECT_GAME_WIDE) >= SCREEN_ASPECT_SLACK;
 }
 
+static stock bool:HasAnswersInternal(playerid) {
+    return gScreen[playerid][E_SCREEN_ASKED] != 0 && gScreen[playerid][E_SCREEN_ANSWERED] == gScreen[playerid][E_SCREEN_ASKED];
+}
+
+static stock bool:FitsAnswerInternal(playerid, SCREEN_READ:read, value) {
+    return (value & gScreenReadBits[read]) == gScreen[playerid][E_SCREEN_ANSWER][read];
+}
+
 static stock bool:FitsWidthInternal(playerid, width) {
-    new const
-        bits = _:float(width)
-    ;
+    if (!(SCREEN_WIDTH_MIN <= width <= SCREEN_WIDTH_MAX)) {
+        return false;
+    }
 
-    return (width & SCREEN_CHECK_BITS) == gScreen[playerid][E_SCREEN_ANSWER][0]
-        && ((width >>> 8) & SCREEN_CHECK_BITS) == gScreen[playerid][E_SCREEN_ANSWER][1]
-        && ((bits >>> 8) & SCREEN_CHECK_BITS) == gScreen[playerid][E_SCREEN_ANSWER][2]
-        && ((bits >>> 16) & SCREEN_CHECK_BITS) == gScreen[playerid][E_SCREEN_ANSWER][3]
-        && ((bits >>> 24) & SCREEN_CHECK_BITS) == gScreen[playerid][E_SCREEN_ANSWER][4];
+    if (!FitsAnswerInternal(playerid, SCREEN_READ_WIDTH, width)) {
+        return false;
+    }
+
+    return FitsAnswerInternal(playerid, SCREEN_READ_WIDTH_FLOAT, _:float(width));
 }
 
-static stock bool:FitsHeightScaleInternal(playerid, height, Float:factor) {
-    new const
-        bits = _:(float(height) / SCREEN_CANVAS_HEIGHT * factor)
-    ;
-
-    return ((bits >>> 8) & SCREEN_CHECK_BITS) == gScreen[playerid][E_SCREEN_ANSWER][7]
-        && ((bits >>> 16) & SCREEN_CHECK_BITS) == gScreen[playerid][E_SCREEN_ANSWER][8]
-        && ((bits >>> 24) & SCREEN_CHECK_BITS) == gScreen[playerid][E_SCREEN_ANSWER][9];
-}
-
-/**
- * The game multiplies the height by 1/448, so the lowest byte of the float may
- * differ in its last bit and is not read. The Widescreen Fix multiplies it by
- * its HudHeightScale too, `SCREEN_FIX_HUD_SCALE` unless the player changed it,
- * so `scaled` false leaves that float out for such a player.
- */
 static stock bool:FitsHeightInternal(playerid, height, bool:scaled) {
-    if ((height & SCREEN_CHECK_BITS) != gScreen[playerid][E_SCREEN_ANSWER][5]) {
+    if (!(SCREEN_HEIGHT_MIN <= height <= SCREEN_HEIGHT_MAX)) {
         return false;
     }
 
-    if (((height >>> 8) & SCREEN_CHECK_BITS) != gScreen[playerid][E_SCREEN_ANSWER][6]) {
+    if (!FitsAnswerInternal(playerid, SCREEN_READ_HEIGHT, height)) {
         return false;
     }
 
-    return !scaled || FitsHeightScaleInternal(playerid, height, 1.0) || FitsHeightScaleInternal(playerid, height, SCREEN_FIX_HUD_SCALE);
+    if (!scaled) {
+        return true;
+    }
+
+    new const
+        Float:row = float(height) / SCREEN_CANVAS_HEIGHT
+    ;
+
+    return FitsAnswerInternal(playerid, SCREEN_READ_ROW_HEIGHT, _:row) || FitsAnswerInternal(playerid, SCREEN_READ_ROW_HEIGHT, _:(row * SCREEN_FIX_HUD_SCALE));
 }
 
-/**
- * Whether a size gives the aspect the client reported, which it sends in steps
- * of 1/255 that wrap above 2:1.
- */
 static stock bool:FitsAspectInternal(width, height, Float:reported) {
     new const
         Float:steps = (float(width) / float(height) - reported) * 255.0
@@ -332,45 +342,40 @@ static stock FoundInternal(playerid, width, height) {
     call OnPlayerScreenSizeFound(playerid, width, height);
 }
 
-/**
- * Lists every width and height the answers allow and keeps the one pair that
- * the reported aspect, with the fix, or the usual resolutions leave. No read
- * shows the lowest bit of the width, so the aspect alone may leave a width and
- * the next one, and the even one is taken.
- */
+static stock ListSizesInternal(playerid, sizes[SCREEN_SIZE_CANDIDATES], bool:height, bool:scaled = true) {
+    new const
+        shown = gScreen[playerid][E_SCREEN_ANSWER][height ? SCREEN_READ_HEIGHT : SCREEN_READ_WIDTH]
+    ;
+
+    new
+        count
+    ;
+
+    for (new i, hidden; i != SCREEN_SIZE_CANDIDATES; ++i, hidden = (hidden - SCREEN_SIZE_HIDDEN_BITS) & SCREEN_SIZE_HIDDEN_BITS) {
+        new const
+            size = shown | hidden
+        ;
+
+        if (height ? FitsHeightInternal(playerid, size, scaled) : FitsWidthInternal(playerid, size)) {
+            sizes[count++] = size;
+        }
+    }
+
+    return count;
+}
+
 static stock FindSizeInternal(playerid) {
     new
         widths[SCREEN_SIZE_CANDIDATES],
-        heights[SCREEN_SIZE_CANDIDATES],
-        widthCount,
-        heightCount
+        heights[SCREEN_SIZE_CANDIDATES]
     ;
 
-    for (new width = SCREEN_WIDTH_MIN; width <= SCREEN_WIDTH_MAX && widthCount != SCREEN_SIZE_CANDIDATES; ++width) {
-        if (FitsWidthInternal(playerid, width)) {
-            widths[widthCount++] = width;
-        }
-    }
-
-    new
-        bool:scaled = true
+    new const
+        widthCount = ListSizesInternal(playerid, widths, false),
+        scaledCount = ListSizesInternal(playerid, heights, true),
+        bool:scaled = scaledCount != 0,
+        heightCount = scaled ? scaledCount : ListSizesInternal(playerid, heights, true, false)
     ;
-
-    for (new height = SCREEN_HEIGHT_MIN; height <= SCREEN_HEIGHT_MAX && heightCount != SCREEN_SIZE_CANDIDATES; ++height) {
-        if (FitsHeightInternal(playerid, height, true)) {
-            heights[heightCount++] = height;
-        }
-    }
-
-    if (heightCount == 0) {
-        scaled = false;
-
-        for (new height = SCREEN_HEIGHT_MIN; height <= SCREEN_HEIGHT_MAX && heightCount != SCREEN_SIZE_CANDIDATES; ++height) {
-            if (FitsHeightInternal(playerid, height, false)) {
-                heights[heightCount++] = height;
-            }
-        }
-    }
 
     if (widthCount == 1 && heightCount == 1) {
         FoundInternal(playerid, widths[0], heights[0]);
@@ -382,10 +387,6 @@ static stock FindSizeInternal(playerid) {
         Float:reported = GetPlayerCameraAspectRatio(playerid)
     ;
 
-    new const
-        bool:reports = gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT && reported >= 1.0
-    ;
-
     new
         width,
         height,
@@ -395,7 +396,7 @@ static stock FindSizeInternal(playerid) {
         evenMatches
     ;
 
-    if (reports) {
+    if (gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT && reported >= 1.0) {
         gScreen[playerid][E_SCREEN_TRIED] = reported;
 
         for (new i; i != widthCount; ++i) {
@@ -440,7 +441,7 @@ static stock FindSizeInternal(playerid) {
             continue;
         }
 
-        if (reports && !FitsAspectInternal(gScreenUsual[i][0], gScreenUsual[i][1], reported)) {
+        if (gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT && reported >= 1.0 && !FitsAspectInternal(gScreenUsual[i][0], gScreenUsual[i][1], reported)) {
             continue;
         }
 
@@ -503,16 +504,12 @@ stock SCREEN_FIX:GetPlayerWidescreenFix(playerid) {
     return gScreen[playerid][E_SCREEN_FIX];
 }
 
-/**
- * A size left open while the aspect was not reported yet is looked for again
- * once the fix reports one.
- */
 stock bool:GetPlayerScreenSize(playerid, &width = 0, &height = 0) {
     if (!IsPlayerConnected(playerid)) {
         return false;
     }
 
-    if (gScreen[playerid][E_SCREEN_WIDTH] == 0 && gScreen[playerid][E_SCREEN_ANSWERS] == SCREEN_SIZE_READS && gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT) {
+    if (gScreen[playerid][E_SCREEN_WIDTH] == 0 && gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT && HasAnswersInternal(playerid)) {
         new const
             Float:reported = GetPlayerCameraAspectRatio(playerid)
         ;
@@ -545,11 +542,11 @@ stock bool:SetPlayerScreenSize(playerid, width, height) {
         return false;
     }
 
-    if (gScreen[playerid][E_SCREEN_ANSWERS] == SCREEN_SIZE_READS && !FitsWidthInternal(playerid, width)) {
+    if (HasAnswersInternal(playerid) && !FitsWidthInternal(playerid, width)) {
         return false;
     }
 
-    if (gScreen[playerid][E_SCREEN_ANSWERS] == SCREEN_SIZE_READS && !FitsHeightInternal(playerid, height, false)) {
+    if (HasAnswersInternal(playerid) && !FitsHeightInternal(playerid, height, false)) {
         return false;
     }
 
@@ -562,22 +559,8 @@ stock bool:SetPlayerScreenSize(playerid, width, height) {
  * # Calls
  */
 
-/**
- * Each address is asked as a base and a random offset of the player, as
- * anticheats do. An answer brings the base back, and the offset added to it
- * gives the address it belongs to.
- */
 hook OnPlayerConnect(playerid) {
-    gScreen[playerid][E_SCREEN_FIX] = SCREEN_FIX_UNKNOWN;
-    gScreen[playerid][E_SCREEN_OFFSET] = 0;
-    gScreen[playerid][E_SCREEN_ANSWERS] = 0;
-    gScreen[playerid][E_SCREEN_WIDTH] = 0;
-    gScreen[playerid][E_SCREEN_HEIGHT] = 0;
-    gScreen[playerid][E_SCREEN_TRIED] = 0.0;
-
-    for (new i; i != SCREEN_SIZE_READS; ++i) {
-        gScreen[playerid][E_SCREEN_ANSWER][i] = -1;
-    }
+    gScreen[playerid] = gScreenEmpty;
 
     if (IsPlayerNPC(playerid)) {
         return 1;
@@ -594,8 +577,15 @@ hook OnPlayerConnect(playerid) {
     gScreen[playerid][E_SCREEN_OFFSET] = offset;
     SendClientCheck(playerid, SCREEN_CHECK, SCREEN_FIX_ADDRESS - offset, offset, SCREEN_FIX_BYTES);
 
-    for (new i; i != SCREEN_SIZE_READS; ++i) {
-        SendClientCheck(playerid, SCREEN_CHECK, gScreenReads[i] - offset, offset, 1);
+    for (new SCREEN_READ:read; read != SCREEN_READ; ++read) {
+        for (new i; i != SCREEN_READ_BYTES; ++i) {
+            if (!(gScreenReadBits[read] & (0xFF << (i * charbits)))) {
+                continue;
+            }
+
+            SendClientCheck(playerid, SCREEN_CHECK, gScreenReadAddress[read] + i - offset, offset, 1);
+            gScreen[playerid][E_SCREEN_ASKED] |= 1 << (_:read * SCREEN_READ_BYTES + i);
+        }
     }
 
     return 1;
@@ -626,16 +616,31 @@ hook OnClientCheckResponse(playerid, actionid, memaddr, retndata) {
         return 1;
     }
 
-    for (new i; i != SCREEN_SIZE_READS; ++i) {
-        if (gScreenReads[i] == address && gScreen[playerid][E_SCREEN_ANSWER][i] == -1) {
-            gScreen[playerid][E_SCREEN_ANSWER][i] = retndata;
+    for (new SCREEN_READ:read; read != SCREEN_READ; ++read) {
+        new const
+            byte = address - gScreenReadAddress[read]
+        ;
 
-            if (++gScreen[playerid][E_SCREEN_ANSWERS] == SCREEN_SIZE_READS) {
-                FindSizeInternal(playerid);
-            }
-
-            break;
+        if (!(0 <= byte < SCREEN_READ_BYTES)) {
+            continue;
         }
+
+        new const
+            bit = 1 << (_:read * SCREEN_READ_BYTES + byte)
+        ;
+
+        if (gScreen[playerid][E_SCREEN_ANSWERED] & bit) {
+            return 1;
+        }
+
+        gScreen[playerid][E_SCREEN_ANSWER][read] |= retndata << (byte * charbits);
+        gScreen[playerid][E_SCREEN_ANSWERED] |= bit;
+
+        if (gScreen[playerid][E_SCREEN_ANSWERED] == gScreen[playerid][E_SCREEN_ASKED]) {
+            FindSizeInternal(playerid);
+        }
+
+        return 1;
     }
 
     return 1;
