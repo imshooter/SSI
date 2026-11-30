@@ -314,10 +314,10 @@ test WidescreenFix() {
     CallLocalFunction("OnPlayerConnect", "i", gBot);
     gOfficial = false;
 
-    CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, 0x589348 - 4, 200);
+    CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, 0x589348 - 8, 200);
     ASSERT_EQ(_:GetPlayerWidescreenFix(gBot), _:SCREEN_FIX_UNKNOWN);
 
-    CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, 0x589348, 200);
+    CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, 0x589348 - 4, 200);
     ASSERT_EQ(_:GetPlayerWidescreenFix(gBot), _:SCREEN_FIX_PRESENT);
     ASSERT(IsPlayerScreenAspectKnown(gBot));
     ASSERT_NEAR(GetPlayerScreenAspect(gBot), 1.3333, 0.0001);
@@ -330,7 +330,7 @@ test WidescreenFix() {
     CallLocalFunction("OnPlayerConnect", "i", gBot);
     gOfficial = false;
 
-    CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, 0x589348, 4);
+    CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, 0x589348 - 4, 4);
     ASSERT_EQ(_:GetPlayerWidescreenFix(gBot), _:SCREEN_FIX_ABSENT);
     gAspect = 1.6;
     ASSERT_FALSE(IsPlayerScreenAspectKnown(gBot));
@@ -338,6 +338,89 @@ test WidescreenFix() {
     CallLocalFunction("OnPlayerConnect", "i", gBot);
     gAspect = 0.0;
     DestroyPlayerBar(gBot, barid);
+}
+
+AnswerScreen(width, height, fix) {
+    new const
+        widthBits = _:float(width),
+        heightBits = _:(float(height) / 448.0 * ((fix == 4) ? 1.0 : 0.8)),
+        reads[10] = { 0xC17044, 0xC17045, 0xC71A71, 0xC71A72, 0xC71A73, 0xC17048, 0xC17049, 0xC71A69, 0xC71A6A, 0xC71A6B }
+    ;
+
+    new
+        values[10]
+    ;
+
+    values[0] = width & 0xCC;
+    values[1] = (width >>> 8) & 0xCC;
+    values[2] = (widthBits >>> 8) & 0xCC;
+    values[3] = (widthBits >>> 16) & 0xCC;
+    values[4] = (widthBits >>> 24) & 0xCC;
+    values[5] = height & 0xCC;
+    values[6] = (height >>> 8) & 0xCC;
+    values[7] = (heightBits >>> 8) & 0xCC;
+    values[8] = (heightBits >>> 16) & 0xCC;
+    values[9] = (heightBits >>> 24) & 0xCC;
+
+    gOfficial = true;
+    CallLocalFunction("OnPlayerConnect", "i", gBot);
+    gOfficial = false;
+
+    CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, 0x589348 - 4, fix);
+
+    for (new i; i != sizeof (reads); ++i) {
+        CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, reads[i] - 4, values[i]);
+    }
+}
+
+test ScreenSize() {
+    new
+        width,
+        height
+    ;
+
+    gAspect = 1.3333;
+    AnswerScreen(1600, 900, 4);
+    ASSERT(GetPlayerScreenSize(gBot, width, height));
+    ASSERT_EQ(width, 1600);
+    ASSERT_EQ(height, 900);
+    ASSERT_NEAR(GetPlayerScreenAspect(gBot), 1600.0 / 900.0, 0.00001);
+    ASSERT(IsPlayerScreenAspectKnown(gBot));
+
+    new const
+        Bar:barid = CreatePlayerBar(gBot, 500.0, 100.0, 100.0, 10.0, 1.5),
+        Float:across = 2.5,
+        Float:down = 900.0 / 448.0
+    ;
+
+    ShowPlayerBar(gBot, barid);
+    SetPlayerBarValue(gBot, barid, 100.0);
+    Box(PlayerText:0, (1250.0 - 0.25) / across, (201.0 - 0.25) / down, 250.0 / across, 20.0 / down);
+    Box(PlayerText:1, (1253.0 - 0.25) / across, (204.0 - 0.25) / down, 244.0 / across, 14.0 / down);
+    Box(PlayerText:2, (1253.0 - 0.25) / across, (204.0 - 0.25) / down, 244.0 / across, 14.0 / down);
+    DestroyPlayerBar(gBot, barid);
+
+    AnswerScreen(1024, 768, 4);
+    ASSERT_FALSE(GetPlayerScreenSize(gBot, width, height));
+    ASSERT_FALSE(SetPlayerScreenSize(gBot, 1600, 900));
+    ASSERT(SetPlayerScreenSize(gBot, 1280, 768));
+    ASSERT(GetPlayerScreenSize(gBot, width, height));
+    ASSERT_EQ(width, 1280);
+
+    gAspect = 1.6;
+    AnswerScreen(1680, 1050, 200);
+    ASSERT(GetPlayerScreenSize(gBot, width, height));
+    ASSERT_EQ(width, 1680);
+    ASSERT_EQ(height, 1050);
+
+    gAspect = 1.7764;
+    AnswerScreen(1600, 900, 200);
+    ASSERT(GetPlayerScreenSize(gBot, width, height));
+    ASSERT_EQ(width, 1600);
+    ASSERT_EQ(height, 900);
+
+    CallLocalFunction("OnPlayerConnect", "i", gBot);
+    gAspect = 0.0;
 }
 
 test Limits() {

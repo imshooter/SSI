@@ -22,7 +22,9 @@
  * - A bar is a border, a background inside it and a fill over the background,
  *   three sprites, or two for a border of `0.0`. The border and the padding
  *   between the background and the fill are given in canvas rows and drawn as
- *   long across, so they look the same on every side on any screen.
+ *   long across, so they look the same on every side on any screen. Once the
+ *   resolution of the player is known, the bar is laid out in whole pixels and
+ *   the border and the padding take the same number of pixels on every side.
  * - `BAR_ANCHOR_NONE` stretches with the canvas, as any textdraw. The other
  *   anchors keep the shape the bar has on a 16:9 screen and its distance to
  *   the left edge, the centre or the right edge in the same proportion, as the
@@ -63,6 +65,13 @@
 #endif
 
 #define INVALID_BAR_ID (Bar:-1)
+
+/**
+ * The game covers a pixel when an edge starts at or before it, so each edge of
+ * a bar laid out in whole pixels sits a quarter pixel before its pixel, where
+ * float error cannot push it over.
+ */
+#define BAR_PIXEL_EDGE (0.25)
 
 enum BAR_DIRECTION {
     BAR_DIRECTION_RIGHT,
@@ -556,18 +565,42 @@ static stock DrawInternal(playerid, Bar:barid) {
         default: {}
     }
 
-    new const
+    new
         Float:x = pivot + (gBar[playerid][barid][E_BAR_X] - pivot) * scale,
         Float:y = gBar[playerid][barid][E_BAR_Y],
         Float:width = gBar[playerid][barid][E_BAR_WIDTH] * scale,
-        Float:height = gBar[playerid][barid][E_BAR_HEIGHT]
-    ;
-
-    new const
+        Float:height = gBar[playerid][barid][E_BAR_HEIGHT],
         Float:border = gBar[playerid][barid][E_BAR_BORDER],
         Float:borderAcross = GetColumnsForRows(border, aspect),
         Float:padding = gBar[playerid][barid][E_BAR_PADDING],
         Float:paddingAcross = GetColumnsForRows(padding, aspect),
+        screenWidth,
+        screenHeight
+    ;
+
+    if (GetPlayerScreenSize(playerid, screenWidth, screenHeight)) {
+        new const
+            Float:across = float(screenWidth) / SCREEN_CANVAS_WIDTH,
+            Float:down = float(screenHeight) / SCREEN_CANVAS_HEIGHT,
+            left = floatround(x * across),
+            top = floatround(y * down),
+            right = floatround((x + width) * across),
+            bottom = floatround((y + height) * down),
+            borderPixels = (border > 0.0) ? max(1, floatround(border * down)) : 0,
+            paddingPixels = (padding > 0.0) ? max(1, floatround(padding * down)) : 0
+        ;
+
+        x = (float(left) - BAR_PIXEL_EDGE) / across;
+        y = (float(top) - BAR_PIXEL_EDGE) / down;
+        width = float(right - left) / across;
+        height = float(bottom - top) / down;
+        borderAcross = float(borderPixels) / across;
+        border = float(borderPixels) / down;
+        paddingAcross = float(paddingPixels) / across;
+        padding = float(paddingPixels) / down;
+    }
+
+    new const
         Float:backgroundX = x + borderAcross,
         Float:backgroundY = y + border,
         Float:backgroundWidth = width - borderAcross * 2.0,
@@ -914,6 +947,14 @@ hook OnPlayerDisconnect(playerid, reason) {
 }
 
 hook OnPlayerWidescreenFixChecked(playerid, SCREEN_FIX:fix) {
+    foreach (new Bar:barid : Bar[playerid]) {
+        DrawInternal(playerid, barid);
+    }
+
+    return 1;
+}
+
+hook OnPlayerScreenSizeFound(playerid, width, height) {
     foreach (new Bar:barid : Bar[playerid]) {
         DrawInternal(playerid, barid);
     }
