@@ -23,7 +23,7 @@ Include in your code and begin using the library:
 #include <SSI\collection>
 ```
 
-A file that declares hooks includes `SSI\hooks` after every other include. See [Installation](wiki/Installation.md) for the requirements of each library.
+A file that declares hooks includes `SSI\hooks` after every other include. See [Installation](https://github.com/imshooter/SSI/wiki/Installation) for the requirements of each library.
 
 ## Libraries
 
@@ -31,80 +31,80 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 
 | Library | Description |
 | --- | --- |
-| [amx](wiki/SSI-amx.md) | Access to the memory of the script beyond its data, for the libraries that read or write code at run time: the code as the server relocated it, and the header with its table of publics. |
-| [bits](wiki/SSI-bits.md) | Sets of bits, as y_bit keeps them: one bit for each id up to a size, 32 to a cell. |
-| [collection](wiki/SSI-collection.md) | Collections: the structures of these libraries under one name, as y_iterate keeps every iterator under `Iterator:`. |
-| [command](wiki/SSI-command.md) | Commands, as Pawn.CMD and y_commands keep them: a function for each command, found by its name when a player types it. |
-| [dictionary](wiki/SSI-dictionary.md) | Dictionaries hold a value for each key. |
-| [extra](wiki/SSI-extra.md) | Extra data: values kept on the ids of something else, with a row of cells for each id and a column for each name. |
-| [group](wiki/SSI-group.md) | Groups of players, as y_groups keeps them: a name, its members and what they may do. |
-| [hooks](wiki/SSI-hooks.md) | Hooks, as in y_hooks: any number of functions for one callback, and hooks that replace a native or a function. |
-| [inline](wiki/SSI-inline.md) | Inline functions: a function written inside another, that reads and changes the arguments of the outer function and the locals it had where the inline is written, and can be called after the outer function returned, as by a timer. |
-| [iterator](wiki/SSI-iterator.md) | The ids the server hands out, in collections this script walks with `foreach`, as y_foreach keeps its iterators. |
-| [queue](wiki/SSI-queue.md) | Queues hand out the rows of an array and take them back first in, first out. |
-| [schedule](wiki/SSI-schedule.md) | Schedules hold a time for each id. |
-| [string](wiki/SSI-string.md) | Strings changed in place and compared, beyond the natives of open.mp. |
-| [task](wiki/SSI-task.md) | Functions that run on their own every so many milliseconds, as the tasks of y_timers. |
-| [test](wiki/SSI-test.md) | Tests, as in y_testing: functions declared with `test` that the script runs one after another when it starts, with checks that print what failed and where. |
-| [unique](wiki/SSI-unique.md) | Unique names: every `#include <SSI\unique>` moves on to a new suffix of two characters, and `SSI_UNIQUE<prefix...suffix>` writes the current one where the `...` is. |
-| [va](wiki/SSI-va.md) | Variable arguments: `___(n)` passes on the arguments a function got, from its `n`th on, anywhere among the arguments of a call, as y_va's `___`. |
-| [version](wiki/SSI-version.md) | The version shared by the SSI libraries and their startup banner. |
+| [amx](https://github.com/imshooter/SSI/wiki/SSI-amx) | Access to the memory of the script beyond its data, for the libraries that read or write code at run time: the code as the server relocated it, and the header with its table of publics. |
+| [bits](https://github.com/imshooter/SSI/wiki/SSI-bits) | Sets of bits, as y_bit keeps them: one bit for each id up to a size, 32 to a cell. |
+| [collection](https://github.com/imshooter/SSI/wiki/SSI-collection) | Collections: the structures of these libraries under one name, as y_iterate keeps every iterator under `Iterator:`. |
+| [command](https://github.com/imshooter/SSI/wiki/SSI-command) | Commands, as Pawn.CMD and y_commands keep them: a function for each command, found by its name when a player types it. |
+| [dictionary](https://github.com/imshooter/SSI/wiki/SSI-dictionary) | Dictionaries hold a value for each key. |
+| [extra](https://github.com/imshooter/SSI/wiki/SSI-extra) | Extra data: values kept on the ids of something else, with a row of cells for each id and a column for each name. |
+| [group](https://github.com/imshooter/SSI/wiki/SSI-group) | Groups of players, as y_groups keeps them: a name, its members and what they may do. |
+| [hooks](https://github.com/imshooter/SSI/wiki/SSI-hooks) | Hooks, as in y_hooks: any number of functions for one callback, and hooks that replace a native or a function. |
+| [inline](https://github.com/imshooter/SSI/wiki/SSI-inline) | Inline functions: a function written inside another, that reads and changes the arguments of the outer function and the locals it had where the inline is written, and can be called after the outer function returned, as by a timer. |
+| [iterator](https://github.com/imshooter/SSI/wiki/SSI-iterator) | The ids the server hands out, in collections this script walks with `foreach`, as y_foreach keeps its iterators. |
+| [queue](https://github.com/imshooter/SSI/wiki/SSI-queue) | Queues hand out the rows of an array and take them back first in, first out. |
+| [schedule](https://github.com/imshooter/SSI/wiki/SSI-schedule) | Schedules hold a time for each id. |
+| [string](https://github.com/imshooter/SSI/wiki/SSI-string) | Strings changed in place and compared, beyond the natives of open.mp. |
+| [task](https://github.com/imshooter/SSI/wiki/SSI-task) | Functions that run on their own every so many milliseconds, as the tasks of y_timers. |
+| [test](https://github.com/imshooter/SSI/wiki/SSI-test) | Tests, as in y_testing: functions declared with `test` that the script runs one after another when it starts, with checks that print what failed and where. |
+| [unique](https://github.com/imshooter/SSI/wiki/SSI-unique) | Unique names: every `#include <SSI\unique>` moves on to a new suffix of two characters, and `SSI_UNIQUE<prefix...suffix>` writes the current one where the `...` is. |
+| [va](https://github.com/imshooter/SSI/wiki/SSI-va) | Variable arguments: `___(n)` passes on the arguments a function got, from its `n`th on, anywhere among the arguments of a call, as y_va's `___`. |
+| [version](https://github.com/imshooter/SSI/wiki/SSI-version) | The version shared by the SSI libraries and their startup banner. |
 
 ### SSI_Extra
 
 | Library | Description |
 | --- | --- |
-| [inline-argon2](wiki/SSI_Extra-inline-argon2.md) | Hashing and checking passwords with Argon2id through the async_crypto plugin, answered by an inline. |
-| [inline-bcrypt](wiki/SSI_Extra-inline-bcrypt.md) | Hashing and checking passwords with bcrypt, answered by an inline. |
-| [inline-dialog](wiki/SSI_Extra-inline-dialog.md) | Dialogs answered by an inline. |
-| [inline-mysql](wiki/SSI_Extra-inline-mysql.md) | Queries of the mysql plugin answered by an inline. |
-| [inline-object](wiki/SSI_Extra-inline-object.md) | Dynamic objects that call an inline when they finish moving, while a player edits them, or when a player selects one. |
-| [inline-pg](wiki/SSI_Extra-inline-pg.md) | Queries of the omp-postgresql component answered by an inline, with every value sent apart from the query, so nothing is ever escaped. |
-| [inline-timers](wiki/SSI_Extra-inline-timers.md) | Timers that call an inline. |
+| [inline-argon2](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-argon2) | Hashing and checking passwords with Argon2id through the async_crypto plugin, answered by an inline. |
+| [inline-bcrypt](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-bcrypt) | Hashing and checking passwords with bcrypt, answered by an inline. |
+| [inline-dialog](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-dialog) | Dialogs answered by an inline. |
+| [inline-mysql](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-mysql) | Queries of the mysql plugin answered by an inline. |
+| [inline-object](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-object) | Dynamic objects that call an inline when they finish moving, while a player edits them, or when a player selects one. |
+| [inline-pg](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-pg) | Queries of the omp-postgresql component answered by an inline, with every value sent apart from the query, so nothing is ever escaped. |
+| [inline-timers](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-timers) | Timers that call an inline. |
 
 ### SSI_Player
 
 | Library | Description |
 | --- | --- |
-| [animation-preload](wiki/SSI_Player-animation-preload.md) | Animation libraries loaded ahead. |
-| [fps](wiki/SSI_Player-fps.md) | Frames per second of each player's game. |
+| [animation-preload](https://github.com/imshooter/SSI/wiki/SSI_Player-animation-preload) | Animation libraries loaded ahead. |
+| [fps](https://github.com/imshooter/SSI/wiki/SSI_Player-fps) | Frames per second of each player's game. |
 
 ### SSI_Vehicle
 
 | Library | Description |
 | --- | --- |
-| [colour](wiki/SSI_Vehicle-colour.md) | The 128 paint colours of the game, from `carcols.dat`, as RGBA for drawing a swatch of them. |
-| [components](wiki/SSI_Vehicle-components.md) | The tuning parts of the game: their type, name, price, shop and pair, and which vehicle models take each one. |
-| [forklift](wiki/SSI_Vehicle-forklift.md) | Crates a forklift lifts, carries and stacks. |
-| [freight](wiki/SSI_Vehicle-freight.md) | Freight that rides in the back of a vehicle, each piece in a slot of a grid set for that vehicle. |
-| [math](wiki/SSI_Vehicle-math.md) | The geometry of a vehicle in the world: its speed, whether it lies on its roof, and where a point of its body, its bonnet, boot or a wheel is as it leans and turns. |
-| [model](wiki/SSI_Vehicle-model.md) | Name, category and flags of every vehicle model, read by model id. |
-| [neon](wiki/SSI_Vehicle-neon.md) | Neon under a vehicle: two tubes of a colour along its sides, or one down the middle of a model narrower than `VEHICLE_NEON_NARROW`, such as a motorbike. |
-| [objective](wiki/SSI_Vehicle-objective.md) | Marks the vehicle a player was sent to with the yellow arrow and a radar blip. |
-| [parts](wiki/SSI_Vehicle-parts.md) | The parts of a vehicle one at a time: some parameters, a door, window, tyre, lamp or panel is set while the others keep what the game has. |
-| [speed-camera](wiki/SSI_Vehicle-speed-camera.md) | Speed cameras: a pole by the road and a sphere of streamer area around it. |
+| [colour](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-colour) | The 128 paint colours of the game, from `carcols.dat`, as RGBA for drawing a swatch of them. |
+| [components](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-components) | The tuning parts of the game: their type, name, price, shop and pair, and which vehicle models take each one. |
+| [forklift](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-forklift) | Crates a forklift lifts, carries and stacks. |
+| [freight](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-freight) | Freight that rides in the back of a vehicle, each piece in a slot of a grid set for that vehicle. |
+| [math](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-math) | The geometry of a vehicle in the world: its speed, whether it lies on its roof, and where a point of its body, its bonnet, boot or a wheel is as it leans and turns. |
+| [model](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-model) | Name, category and flags of every vehicle model, read by model id. |
+| [neon](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-neon) | Neon under a vehicle: two tubes of a colour along its sides, or one down the middle of a model narrower than `VEHICLE_NEON_NARROW`, such as a motorbike. |
+| [objective](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-objective) | Marks the vehicle a player was sent to with the yellow arrow and a radar blip. |
+| [parts](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-parts) | The parts of a vehicle one at a time: some parameters, a door, window, tyre, lamp or panel is set while the others keep what the game has. |
+| [speed-camera](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-speed-camera) | Speed cameras: a pole by the road and a sphere of streamer area around it. |
 
 ### SSI_Visual
 
 | Library | Description |
 | --- | --- |
-| [bar](wiki/SSI_Visual-bar.md) | Bars of a player that fill from one side as a value goes from its minimum to its maximum, as the health and armour of the game do. |
-| [screen-aspect](wiki/SSI_Visual-screen-aspect.md) | The shape of the screen of a player, for textdraws that keep their own shape on any screen. |
+| [bar](https://github.com/imshooter/SSI/wiki/SSI_Visual-bar) | Bars of a player that fill from one side as a value goes from its minimum to its maximum, as the health and armour of the game do. |
+| [screen-aspect](https://github.com/imshooter/SSI/wiki/SSI_Visual-screen-aspect) | The shape of the screen of a player, for textdraws that keep their own shape on any screen. |
 
 ### SSI_World
 
 | Library | Description |
 | --- | --- |
-| [map-file](wiki/SSI_World-map-file.md) | Loads a map file kept in scriptfiles, so a map is changed without touching the gamemode. |
-| [zone](wiki/SSI_World-zone.md) | The named zones of the map of San Andreas, the ones the story mode writes at the corner of the screen. |
+| [map-file](https://github.com/imshooter/SSI/wiki/SSI_World-map-file) | Loads a map file kept in scriptfiles, so a map is changed without touching the gamemode. |
+| [zone](https://github.com/imshooter/SSI/wiki/SSI_World-zone) | The named zones of the map of San Andreas, the ones the story mode writes at the corner of the screen. |
 
 ## Documentation
 
-The [wiki](wiki/Home.md) has a page for each library, with a quick start and every function, macro and event it declares. Each folder also has a `.md` file next to each include that links to its page.
+The [wiki](https://github.com/imshooter/SSI/wiki) has a page for each library, with a quick start and every function, macro and event it declares. Each folder also has a `.md` file next to each include that links to its page. The `demo` folder holds the pictures and animations of the libraries, recorded in the game, and the scripts that draw them.
 
-* [Installation](wiki/Installation.md)
-* [Conventions](wiki/Conventions.md)
-* [Troubleshooting](wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Testing
 

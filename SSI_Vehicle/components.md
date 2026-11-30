@@ -6,11 +6,11 @@ The tuning parts of the game: their type, name, price, shop and pair, and which 
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI_Vehicle-components.md#quick-start) shows how the library is used.
-* [API](../wiki/SSI_Vehicle-components.md#api) lists every function and macro.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-components#quick-start) shows how the library is used.
+* [API](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-components#api) lists every function and macro.

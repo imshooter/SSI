@@ -6,13 +6,13 @@ The named zones of the map of San Andreas, the ones the story mode writes at the
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI_World-zone.md#quick-start) shows how the library is used.
-* [API](../wiki/SSI_World-zone.md#api) lists every function and macro.
-* [Events](../wiki/SSI_World-zone.md#events) lists the callbacks it raises.
-* [Requirements](../wiki/SSI_World-zone.md#requirements) lists what it includes.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI_World-zone#quick-start) shows how the library is used.
+* [API](https://github.com/imshooter/SSI/wiki/SSI_World-zone#api) lists every function and macro.
+* [Events](https://github.com/imshooter/SSI/wiki/SSI_World-zone#events) lists the callbacks it raises.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI_World-zone#requirements) lists what it includes.

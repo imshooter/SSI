@@ -6,12 +6,12 @@ Sets of bits, as y_bit keeps them: one bit for each id up to a size, 32 to a cel
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI-bits.md#quick-start) shows how the library is used.
-* [API](../wiki/SSI-bits.md#api) lists every function and macro.
-* [Requirements](../wiki/SSI-bits.md#requirements) lists what it includes.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI-bits#quick-start) shows how the library is used.
+* [API](https://github.com/imshooter/SSI/wiki/SSI-bits#api) lists every function and macro.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI-bits#requirements) lists what it includes.

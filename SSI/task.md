@@ -6,12 +6,12 @@ Functions that run on their own every so many milliseconds, as the tasks of y_ti
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI-task.md#quick-start) shows how the library is used.
-* [API](../wiki/SSI-task.md#api) lists every function and macro.
-* [Requirements](../wiki/SSI-task.md#requirements) lists what it includes.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI-task#quick-start) shows how the library is used.
+* [API](https://github.com/imshooter/SSI/wiki/SSI-task#api) lists every function and macro.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI-task#requirements) lists what it includes.

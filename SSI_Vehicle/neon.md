@@ -6,12 +6,12 @@ Neon under a vehicle: two tubes of a colour along its sides, or one down the mid
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI_Vehicle-neon.md#quick-start) shows how the library is used.
-* [API](../wiki/SSI_Vehicle-neon.md#api) lists every function and macro.
-* [Requirements](../wiki/SSI_Vehicle-neon.md#requirements) lists what it includes.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-neon#quick-start) shows how the library is used.
+* [API](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-neon#api) lists every function and macro.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-neon#requirements) lists what it includes.

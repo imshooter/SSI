@@ -6,11 +6,11 @@ Access to the memory of the script beyond its data, for the libraries that read 
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI-amx.md#quick-start) shows how the library is used.
-* [Requirements](../wiki/SSI-amx.md#requirements) lists what it includes.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI-amx#quick-start) shows how the library is used.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI-amx#requirements) lists what it includes.

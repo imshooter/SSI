@@ -6,11 +6,11 @@ The parts of a vehicle one at a time: some parameters, a door, window, tyre, lam
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI_Vehicle-parts.md#quick-start) shows how the library is used.
-* [API](../wiki/SSI_Vehicle-parts.md#api) lists every function and macro.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-parts#quick-start) shows how the library is used.
+* [API](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-parts#api) lists every function and macro.

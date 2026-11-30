@@ -6,13 +6,13 @@ Queries of the omp-postgresql component answered by an inline, with every value 
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI_Extra-inline-pg.md#quick-start) shows how the library is used.
-* [API](../wiki/SSI_Extra-inline-pg.md#api) lists every function and macro.
-* [Events](../wiki/SSI_Extra-inline-pg.md#events) lists the callbacks it raises.
-* [Requirements](../wiki/SSI_Extra-inline-pg.md#requirements) lists what it includes.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-pg#quick-start) shows how the library is used.
+* [API](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-pg#api) lists every function and macro.
+* [Events](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-pg#events) lists the callbacks it raises.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-pg#requirements) lists what it includes.

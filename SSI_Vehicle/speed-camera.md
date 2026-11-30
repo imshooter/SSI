@@ -2,17 +2,19 @@
 
 Speed cameras: a pole by the road and a sphere of streamer area around it. A driver who enters the sphere faster than the limit of the camera is caught, and the script is told.
 
+![The flash of a speed camera on a speeding bike](../demo/SSI_Vehicle-speed-camera-1-flash.png) ![The fine shown after the flash, with the camera overhead](../demo/SSI_Vehicle-speed-camera-2-fine.png)
+
 ## SSI
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI_Vehicle-speed-camera.md#quick-start) shows how the library is used.
-* [API](../wiki/SSI_Vehicle-speed-camera.md#api) lists every function and macro.
-* [Events](../wiki/SSI_Vehicle-speed-camera.md#events) lists the callbacks it raises.
-* [Requirements](../wiki/SSI_Vehicle-speed-camera.md#requirements) lists what it includes.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-speed-camera#quick-start) shows how the library is used.
+* [API](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-speed-camera#api) lists every function and macro.
+* [Events](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-speed-camera#events) lists the callbacks it raises.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-speed-camera#requirements) lists what it includes.

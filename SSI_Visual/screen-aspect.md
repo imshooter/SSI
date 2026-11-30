@@ -6,13 +6,13 @@ The shape of the screen of a player, for textdraws that keep their own shape on 
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI_Visual-screen-aspect.md#quick-start) shows how the library is used.
-* [API](../wiki/SSI_Visual-screen-aspect.md#api) lists every function and macro.
-* [Events](../wiki/SSI_Visual-screen-aspect.md#events) lists the callbacks it raises.
-* [Requirements](../wiki/SSI_Visual-screen-aspect.md#requirements) lists what it includes.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI_Visual-screen-aspect#quick-start) shows how the library is used.
+* [API](https://github.com/imshooter/SSI/wiki/SSI_Visual-screen-aspect#api) lists every function and macro.
+* [Events](https://github.com/imshooter/SSI/wiki/SSI_Visual-screen-aspect#events) lists the callbacks it raises.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI_Visual-screen-aspect#requirements) lists what it includes.

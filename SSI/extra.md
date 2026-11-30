@@ -6,13 +6,13 @@ Extra data: values kept on the ids of something else, with a row of cells for ea
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI-extra.md#quick-start) shows how the library is used.
-* [API](../wiki/SSI-extra.md#api) lists every function and macro.
-* [Events](../wiki/SSI-extra.md#events) lists the callbacks it raises.
-* [Requirements](../wiki/SSI-extra.md#requirements) lists what it includes.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI-extra#quick-start) shows how the library is used.
+* [API](https://github.com/imshooter/SSI/wiki/SSI-extra#api) lists every function and macro.
+* [Events](https://github.com/imshooter/SSI/wiki/SSI-extra#events) lists the callbacks it raises.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI-extra#requirements) lists what it includes.

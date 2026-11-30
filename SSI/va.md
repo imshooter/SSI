@@ -6,12 +6,12 @@ Variable arguments: `___(n)` passes on the arguments a function got, from its `n
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI-va.md#quick-start) shows how the library is used.
-* [API](../wiki/SSI-va.md#api) lists every function and macro.
-* [Requirements](../wiki/SSI-va.md#requirements) lists what it includes.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI-va#quick-start) shows how the library is used.
+* [API](https://github.com/imshooter/SSI/wiki/SSI-va#api) lists every function and macro.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI-va#requirements) lists what it includes.

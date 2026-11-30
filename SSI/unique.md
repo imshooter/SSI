@@ -6,11 +6,11 @@ Unique names: every `#include <SSI\unique>` moves on to a new suffix of two char
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI-unique.md#quick-start) shows how the library is used.
-* [Requirements](../wiki/SSI-unique.md#requirements) lists what it includes.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI-unique#quick-start) shows how the library is used.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI-unique#requirements) lists what it includes.

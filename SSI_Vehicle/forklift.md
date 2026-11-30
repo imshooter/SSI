@@ -6,13 +6,13 @@ Crates a forklift lifts, carries and stacks. A crate is a streamer object with a
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI_Vehicle-forklift.md#quick-start) shows how the library is used.
-* [API](../wiki/SSI_Vehicle-forklift.md#api) lists every function and macro.
-* [Events](../wiki/SSI_Vehicle-forklift.md#events) lists the callbacks it raises.
-* [Requirements](../wiki/SSI_Vehicle-forklift.md#requirements) lists what it includes.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-forklift#quick-start) shows how the library is used.
+* [API](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-forklift#api) lists every function and macro.
+* [Events](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-forklift#events) lists the callbacks it raises.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-forklift#requirements) lists what it includes.

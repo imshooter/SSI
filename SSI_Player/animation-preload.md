@@ -6,12 +6,12 @@ Animation libraries loaded ahead. The game loads an animation library the first 
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI_Player-animation-preload.md#quick-start) shows how the library is used.
-* [API](../wiki/SSI_Player-animation-preload.md#api) lists every function and macro.
-* [Requirements](../wiki/SSI_Player-animation-preload.md#requirements) lists what it includes.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI_Player-animation-preload#quick-start) shows how the library is used.
+* [API](https://github.com/imshooter/SSI/wiki/SSI_Player-animation-preload#api) lists every function and macro.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI_Player-animation-preload#requirements) lists what it includes.

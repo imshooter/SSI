@@ -6,12 +6,12 @@ Queues hand out the rows of an array and take them back first in, first out. The
 
 For general SSI information, see the following links:
 
-* [Installation](../wiki/Installation.md)
-* [Conventions](../wiki/Conventions.md)
-* [Troubleshooting](../wiki/Troubleshooting.md)
+* [Installation](https://github.com/imshooter/SSI/wiki/Installation)
+* [Conventions](https://github.com/imshooter/SSI/wiki/Conventions)
+* [Troubleshooting](https://github.com/imshooter/SSI/wiki/Troubleshooting)
 
 ## Documentation
 
-* [Quick Start](../wiki/SSI-queue.md#quick-start) shows how the library is used.
-* [API](../wiki/SSI-queue.md#api) lists every function and macro.
-* [Requirements](../wiki/SSI-queue.md#requirements) lists what it includes.
+* [Quick Start](https://github.com/imshooter/SSI/wiki/SSI-queue#quick-start) shows how the library is used.
+* [API](https://github.com/imshooter/SSI/wiki/SSI-queue#api) lists every function and macro.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI-queue#requirements) lists what it includes.

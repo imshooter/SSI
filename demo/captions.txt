@@ -1,0 +1,8 @@
+SSI_Vehicle-freight-bed.png	Crates on the bed of a flatbed, two side by side in each row
+SSI_Vehicle-freight-box-van.png	Crates in the back of a box van, seen from the forks
+SSI_Vehicle-objective.png	The yellow arrow over a trailer the player was sent to
+SSI_Vehicle-speed-camera-2-fine.png	The fine shown after the flash, with the camera overhead
+SSI_Vehicle-speed-camera-1-flash.png	The flash of a speed camera on a speeding bike
+SSI_Visual-bar-3-cross.gif	Four bars growing out from the centre, one in each direction
+SSI_Visual-bar-1-horizontal.gif	Horizontal bars filling to the right and to the left
+SSI_Visual-bar-2-vertical.gif	Vertical bars filling up and down
