@@ -359,8 +359,8 @@ forward Collection_Redeem(Collection:collection<>, ticket);
 #define SSI_FOREACH_P:%2|||%0|||%1||| %2:%1=%2:(sizeof %0@SSI_next-1);_:(%1=%2:%0@SSI_next[_:%1])!=sizeof %0@SSI_next-1;
 #define SSI_FOREACH_II|||%0|||(%3)|||%1||| %0:SSI@tag %1=%0:SSI@tag (sizeof %0@SSI_next[]-1);_:(%1=%0:SSI@tag %0@SSI_next[(%3)][_:%1])!=sizeof %0@SSI_next[]-1;
 #define SSI_FOREACH_I:%2|||%0|||(%3)|||%1||| %2:%1=%2:(sizeof %0@SSI_next[]-1);_:(%1=%2:%0@SSI_next[(%3)][_:%1])!=sizeof %0@SSI_next[]-1;
-#define SSI_FOREACH_GI|||%0|||(%3)|||%1||| %1=sizeof %0@SSI_group+_:(%3);(%1=%0@SSI_next[%1])!=sizeof %0@SSI_group+_:(%3);
-#define SSI_FOREACH_G:%2|||%0|||(%3)|||%1||| %2:%1=%2:(sizeof %0@SSI_group+_:(%3));_:(%1=%2:%0@SSI_next[_:%1])!=sizeof %0@SSI_group+_:(%3);
+#define SSI_FOREACH_GI|||%0|||(%3)|||%1||| %1=(sizeof %0@SSI_group - 1)+_:(%3);(%1=%0@SSI_next[%1])!=(sizeof %0@SSI_group - 1)+_:(%3);
+#define SSI_FOREACH_G:%2|||%0|||(%3)|||%1||| %2:%1=%2:((sizeof %0@SSI_group - 1)+_:(%3));_:(%1=%2:%0@SSI_next[_:%1])!=(sizeof %0@SSI_group - 1)+_:(%3);
 
 /**
  * # Internal
@@ -495,7 +495,7 @@ handle_pool_generation:
         load.s.pri id,
         load.s.alt size,
         add,
-        add.c 1,
+        add.c 2,
         load.s.alt prev,
         idxaddr,
         inc.i,
@@ -555,7 +555,7 @@ handle_pool_generation:
         load.s.pri id,
         load.s.alt size,
         add,
-        add.c 1,
+        add.c 2,
         load.s.alt prev,
         idxaddr,
         inc.i,
@@ -745,7 +745,7 @@ handle_pool_absent:
 stock bool:SSI@HandlePool_Clear(&count, &free, next[], prev[], size, bool:generations) {
     if (generations) {
         for (new id = next[size]; id != size; id = next[id]) {
-            prev[size + 1 + id] += 1;
+            prev[size + 2 + id] += 1;
         }
     }
 
@@ -1174,41 +1174,54 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
  * The same layout holds the ids given to it with `Collection_Add`, such as the
  * players and vehicles of iterator.inc.
  *
- * `Collection<Generation>:Name<SIZE>` has `size` more cells at the end of
- * `prev`, holding the generation of each id. A generation is counted up when
- * its id is taken out, retired or cleared. The calls on generations pass that
- * end of `prev` as an array, so on a pool without it they fail at compile time
- * on the bounds of `prev`.
+ * `prev` has one cell after the anchor that nothing reads. pawncc refuses
+ * `{ 2, 1, ... }` for two cells, and that cell gives the `...` of a pool of
+ * one id something to fill.
+ *
+ * `Collection<Generation>:Name<SIZE>` has `size` more cells after that one,
+ * holding the generation of each id. A generation is counted up when its id is
+ * taken out, retired or cleared. The calls on generations pass that end of
+ * `prev` as an array, so on a pool without it they fail at compile time on the
+ * bounds of `prev`.
  */
 #define SSI_HandlePool_Declare(%0,%1,%2) \
     %0@SSI_next[_:(%1) + 1] = { _:(%1), ... }, \
-    %0@SSI_prev[_:(%1) * (%2 + 1) + 1] = { _:(%1) * 2, _:(%1) * 2 - 1, ... }, \
+    %0@SSI_prev[_:(%1) * (%2 + 1) + 2] = { _:(%1) * 2, _:(%1) * 2 - 1, ... }, \
     %0@SSI_count, \
     %0@SSI_free
 
 #define SSI_HandlePool_Alloc(%0) (%0:SSI@tag SSI@HandlePool_Alloc(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1))
 #define SSI_HandlePool_Add(%0,%1) SSI@HandlePool_Add(%0@SSI_count, %0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
-#define SSI_HandlePool_Remove(%0,%1) SSI@HandlePool_Remove(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)), sizeof %0@SSI_prev != sizeof %0@SSI_next)
-#define SSI_HandlePool_Retire(%0,%1) SSI@HandlePool_Retire(%0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)), sizeof %0@SSI_prev != sizeof %0@SSI_next)
+#define SSI_HandlePool_Remove(%0,%1) SSI@HandlePool_Remove(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)), sizeof %0@SSI_prev != sizeof %0@SSI_next + 1)
+#define SSI_HandlePool_Retire(%0,%1) SSI@HandlePool_Retire(%0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)), sizeof %0@SSI_prev != sizeof %0@SSI_next + 1)
 #define SSI_HandlePool_Recycle(%0,%1) SSI@HandlePool_Recycle(%0@SSI_count, %0@SSI_free, %0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
 #define SSI_HandlePool_Contains(%0,%1) SSI@HandlePool_Contains(%0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
 #define SSI_HandlePool_Count(%0) (%0@SSI_count)
-#define SSI_HandlePool_Clear(%0) SSI@HandlePool_Clear(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, sizeof %0@SSI_prev != sizeof %0@SSI_next)
-#define SSI_HandlePool_Generation(%0,%1) SSI@HandlePool_Generation(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next], sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
-#define SSI_HandlePool_Alive(%0,%1,%2) SSI@HandlePool_Alive(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next], sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)), %2)
-#define SSI_HandlePool_Ticket(%0,%1) SSI@HandlePool_Ticket(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next], sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
-#define SSI_HandlePool_Redeem(%0,%1) (%0:SSI@tag SSI@HandlePool_Redeem(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next], sizeof %0@SSI_next - 1, %1))
+#define SSI_HandlePool_Clear(%0) SSI@HandlePool_Clear(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, sizeof %0@SSI_prev != sizeof %0@SSI_next + 1)
+#define SSI_HandlePool_Generation(%0,%1) SSI@HandlePool_Generation(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
+#define SSI_HandlePool_Alive(%0,%1,%2) SSI@HandlePool_Alive(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)), %2)
+#define SSI_HandlePool_Ticket(%0,%1) SSI@HandlePool_Ticket(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
+#define SSI_HandlePool_Redeem(%0,%1) (%0:SSI@tag SSI@HandlePool_Redeem(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, %1))
 
 /**
  * `Name[COUNT]<SIZE>` is an indexed pool: a handle pool for each index, kept
  * in rows of the same arrays, so the functions of a handle pool run on a row.
  * When the number of indexes is tagged, the index must carry that tag. Every
  * call checks the index and answers as an empty pool when the index is out of
- * range. `foreach` does not check it, so walk only a valid index.
+ * range. `foreach` does not check it, so walk only a valid index. Each row of
+ * `prev` has the cell nothing reads, as a handle pool has, and `next` and
+ * `prev` have a row nothing reads after the last index, for a pool of one
+ * index.
  */
+
+/**
+ * One more than a number of indexes, keeping its tag.
+ */
+#define SSI_COLLECTION_ONE_MORE(%0) ((%0) + (%0) / (%0))
+
 #define SSI_IndexedPool_Declare(%0,%1,%2) \
-    %0@SSI_next[%1][_:(%2) + 1] = { { _:(%2), ... }, ... }, \
-    %0@SSI_prev[%1][_:(%2) + 1] = { { _:(%2) * 2, _:(%2) * 2 - 1, ... }, ... }, \
+    %0@SSI_next[SSI_COLLECTION_ONE_MORE(%1)][_:(%2) + 1] = { { _:(%2), ... }, ... }, \
+    %0@SSI_prev[SSI_COLLECTION_ONE_MORE(%1)][_:(%2) + 2] = { { _:(%2) * 2, _:(%2) * 2 - 1, ... }, ... }, \
     %0@SSI_count[%1], \
     %0@SSI_free[%1]
 
@@ -1216,8 +1229,8 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
 #define SSI_IndexedPool_Add(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@HandlePool_Add(%0@SSI_count[(%1)], %0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2))))
 #define SSI_IndexedPool_Remove(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@HandlePool_Remove(%0@SSI_count[(%1)], %0@SSI_free[(%1)], %0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2)), false))
 #define SSI_IndexedPool_Retire(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@HandlePool_Retire(%0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2)), false))
-#define SSI_IndexedPool_Recycle(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@HandlePool_Recycle(%0@SSI_count[(%1)], %0@SSI_free[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_prev[] - 1, _:(%0:SSI@tag SSI@id = (%2))))
-#define SSI_IndexedPool_Contains(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@HandlePool_Contains(%0@SSI_prev[(%1)], sizeof %0@SSI_prev[] - 1, _:(%0:SSI@tag SSI@id = (%2))))
+#define SSI_IndexedPool_Recycle(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@HandlePool_Recycle(%0@SSI_count[(%1)], %0@SSI_free[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2))))
+#define SSI_IndexedPool_Contains(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@HandlePool_Contains(%0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2))))
 #define SSI_IndexedPool_Count(%0,%1) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? %0@SSI_count[(%1)] : 0)
 #define SSI_IndexedPool_Clear(%0,%1) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@HandlePool_Clear(%0@SSI_count[(%1)], %0@SSI_free[(%1)], %0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, false))
 
@@ -1230,21 +1243,23 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
  * it is in none, and `count` the size of each group. A value goes last in its
  * group. The ids it hands out itself come from a stack held in the `prev` of
  * the ids given back, with `free` holding the top of that stack and the lowest
- * id never used.
+ * id never used. `next`, `prev` and `group` end in a cell nothing reads, so a
+ * pool of one value still leaves each `...` something to fill, and the size is
+ * `sizeof group - 1`.
  */
 #define SSI_GroupPool_Declare(%0,%1,%2) \
-    %0@SSI_next[_:(%2) + _:(%1)] = { 0, 1, ... }, \
-    %0@SSI_prev[_:(%2) + _:(%1)] = { 0, 1, ... }, \
-    %0@SSI_group[_:(%2)] = { -1, ... }, \
+    %0@SSI_next[_:(%2) + _:(%1) + 1] = { 0, 1, ... }, \
+    %0@SSI_prev[_:(%2) + _:(%1) + 1] = { 0, 1, ... }, \
+    %0@SSI_group[_:(%2) + 1] = { -1, ... }, \
     %0@SSI_count[_:(%1)], \
     %0@SSI_free[2] = { -1, 0 }
 
-#define SSI_GroupPool_Alloc(%0,%1) (%0:SSI@tag SSI@GroupPool_Alloc(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], %0@SSI_free[1], sizeof %0@SSI_group, sizeof %0@SSI_count, _:(%1)))
-#define SSI_GroupPool_Add(%0,%1,%2) SSI@GroupPool_Add(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, sizeof %0@SSI_group, sizeof %0@SSI_count, _:(%1), _:(%2))
-#define SSI_GroupPool_Remove(%0,%1,%2) SSI@GroupPool_Remove(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], sizeof %0@SSI_group, _:(%2))
-#define SSI_GroupPool_Clear(%0,%1) SSI@GroupPool_Clear(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], sizeof %0@SSI_group, sizeof %0@SSI_count, _:(%1))
-#define SSI_GroupPool_Group(%0,%1,%2) SSI@GroupPool_Group(%0@SSI_group, sizeof %0@SSI_group, _:(%2))
-#define SSI_GroupPool_Contains(%0,%1,%2) SSI@GroupPool_Contains(%0@SSI_group, sizeof %0@SSI_group, sizeof %0@SSI_count, _:(%1), _:(%2))
+#define SSI_GroupPool_Alloc(%0,%1) (%0:SSI@tag SSI@GroupPool_Alloc(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], %0@SSI_free[1], (sizeof %0@SSI_group - 1), sizeof %0@SSI_count, _:(%1)))
+#define SSI_GroupPool_Add(%0,%1,%2) SSI@GroupPool_Add(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, (sizeof %0@SSI_group - 1), sizeof %0@SSI_count, _:(%1), _:(%2))
+#define SSI_GroupPool_Remove(%0,%1,%2) SSI@GroupPool_Remove(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], (sizeof %0@SSI_group - 1), _:(%2))
+#define SSI_GroupPool_Clear(%0,%1) SSI@GroupPool_Clear(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], (sizeof %0@SSI_group - 1), sizeof %0@SSI_count, _:(%1))
+#define SSI_GroupPool_Group(%0,%1,%2) SSI@GroupPool_Group(%0@SSI_group, (sizeof %0@SSI_group - 1), _:(%2))
+#define SSI_GroupPool_Contains(%0,%1,%2) SSI@GroupPool_Contains(%0@SSI_group, (sizeof %0@SSI_group - 1), sizeof %0@SSI_count, _:(%1), _:(%2))
 #define SSI_GroupPool_Count(%0,%1) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? %0@SSI_count[SSI@index] : 0)
 
 /**
@@ -1320,15 +1335,15 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
 
 #define SSI_HandlePool_None(%0,%1) SSI@HandlePool_Next(%0@SSI_prev, sizeof %0@SSI_next - 1, %1, false)
 #define SSI_HandlePool_All(%0,%1) SSI@HandlePool_Next(%0@SSI_prev, sizeof %0@SSI_next - 1, %1, true)
-#define SSI_IndexedPool_None(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? SSI@HandlePool_Next(%0@SSI_prev[(%1)], sizeof %0@SSI_prev[] - 1, %2, false) : -1)
-#define SSI_IndexedPool_All(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? SSI@HandlePool_Next(%0@SSI_prev[(%1)], sizeof %0@SSI_prev[] - 1, %2, true) : -1)
+#define SSI_IndexedPool_None(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? SSI@HandlePool_Next(%0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, %2, false) : -1)
+#define SSI_IndexedPool_All(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? SSI@HandlePool_Next(%0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, %2, true) : -1)
 #define SSI_IndexedPool_Empty(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 0, 0)
 #define SSI_IndexedPool_NonEmpty(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 1, cellmax)
 #define SSI_IndexedPool_Full(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, sizeof %0@SSI_next[] - 1, cellmax)
 #define SSI_IndexedPool_NonFull(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 0, sizeof %0@SSI_next[] - 2)
-#define SSI_GroupPool_None(%0,%1,%2) SSI@GroupPool_Next(%0@SSI_group, sizeof %0@SSI_group, %2, SSI@GroupPool_Pick(%1), false)
-#define SSI_GroupPool_All(%0,%1,%2) SSI@GroupPool_Next(%0@SSI_group, sizeof %0@SSI_group, %2, SSI@GroupPool_Pick(%1), true)
+#define SSI_GroupPool_None(%0,%1,%2) SSI@GroupPool_Next(%0@SSI_group, (sizeof %0@SSI_group - 1), %2, SSI@GroupPool_Pick(%1), false)
+#define SSI_GroupPool_All(%0,%1,%2) SSI@GroupPool_Next(%0@SSI_group, (sizeof %0@SSI_group - 1), %2, SSI@GroupPool_Pick(%1), true)
 #define SSI_GroupPool_Empty(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 0, 0)
 #define SSI_GroupPool_NonEmpty(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 1, cellmax)
-#define SSI_GroupPool_Full(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, sizeof %0@SSI_group, cellmax)
-#define SSI_GroupPool_NonFull(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 0, sizeof %0@SSI_group - 1)
+#define SSI_GroupPool_Full(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, (sizeof %0@SSI_group - 1), cellmax)
+#define SSI_GroupPool_NonFull(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 0, (sizeof %0@SSI_group - 1) - 1)

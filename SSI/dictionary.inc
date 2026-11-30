@@ -1027,14 +1027,15 @@ stock SSI@StringMap_Clear(&count, &free, next[], prev[], slot[], const hashes[],
  * the keys after it that belong before the hole, so no slot is ever left marked
  * and a search stops at the first empty slot. The entries, which hold the key
  * and the value, form a handle pool: an entry keeps its id while it lives, and
- * `foreach` walks them.
+ * `foreach` walks them. Its `prev` has the cell nothing reads, as a handle pool
+ * has.
  */
 #define SSI_KeyMap_Declare(%0,%1) \
     %0@SSI_slot[_:(%1) * 2] = { -1, ... }, \
     %0@SSI_key[_:(%1)], \
     %0@SSI_value[_:(%1)], \
     %0@SSI_next[_:(%1) + 1] = { _:(%1), ... }, \
-    %0@SSI_prev[_:(%1) + 1] = { _:(%1) * 2, _:(%1) * 2 - 1, ... }, \
+    %0@SSI_prev[_:(%1) + 2] = { _:(%1) * 2, _:(%1) * 2 - 1, ... }, \
     %0@SSI_count, \
     %0@SSI_free
 
@@ -1060,7 +1061,7 @@ stock SSI@StringMap_Clear(&count, &free, next[], prev[], slot[], const hashes[],
     %0@SSI_key[_:(%1) * (((%2) + 1) char)], \
     %0@SSI_value[_:(%1)], \
     %0@SSI_next[_:(%1) + 1] = { _:(%1), ... }, \
-    %0@SSI_prev[_:(%1) + 1] = { _:(%1) * 2, _:(%1) * 2 - 1, ... }, \
+    %0@SSI_prev[_:(%1) + 2] = { _:(%1) * 2, _:(%1) * 2 - 1, ... }, \
     %0@SSI_count, \
     %0@SSI_free, \
     %0@SSI_pack[(%2) + 2]

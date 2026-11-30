@@ -66,7 +66,7 @@
  *             - `false` the id is out of range
  */
 forward bool:Schedule_Set(Schedule:schedule<>, id, time);
-#define Schedule_Set(%0,%1,%2) SSI@Schedule_Set(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], %0@SSI_time, %0@SSI_tick, sizeof %0@SSI_group, _:(%1), _:(%2))
+#define Schedule_Set(%0,%1,%2) SSI@Schedule_Set(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], %0@SSI_time, %0@SSI_tick, (sizeof %0@SSI_group - 1), _:(%1), _:(%2))
 
 /**
  * @brief      Take an id out.
@@ -78,7 +78,7 @@ forward bool:Schedule_Set(Schedule:schedule<>, id, time);
  *             - `false` it was not in, or is out of range
  */
 forward bool:Schedule_Remove(Schedule:schedule<>, id);
-#define Schedule_Remove(%0,%1) SSI@Schedule_Remove(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], %0@SSI_tick, sizeof %0@SSI_group, _:(%1))
+#define Schedule_Remove(%0,%1) SSI@Schedule_Remove(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], %0@SSI_tick, (sizeof %0@SSI_group - 1), _:(%1))
 
 /**
  * @brief      Whether an id has a time.
@@ -90,7 +90,7 @@ forward bool:Schedule_Remove(Schedule:schedule<>, id);
  *             - `false` it has not, or is out of range
  */
 forward bool:Schedule_Contains(Schedule:schedule<>, id);
-#define Schedule_Contains(%0,%1) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_group) && %0@SSI_group[SSI@index] != -1)
+#define Schedule_Contains(%0,%1) ((0 <= (SSI@index = _:(%1)) < (sizeof %0@SSI_group - 1)) && %0@SSI_group[SSI@index] != -1)
 
 /**
  * @brief      The time of an id.
@@ -102,7 +102,7 @@ forward bool:Schedule_Contains(Schedule:schedule<>, id);
  *             - `0` it has none, or is out of range
  */
 forward Schedule_Time(Schedule:schedule<>, id);
-#define Schedule_Time(%0,%1) (((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_group) && %0@SSI_group[SSI@index] != -1) ? %0@SSI_time[SSI@index] : 0)
+#define Schedule_Time(%0,%1) (((0 <= (SSI@index = _:(%1)) < (sizeof %0@SSI_group - 1)) && %0@SSI_group[SSI@index] != -1) ? %0@SSI_time[SSI@index] : 0)
 
 /**
  * @brief      How many ids have a time.
@@ -120,7 +120,7 @@ forward Schedule_Count(Schedule:schedule<>);
  * @param      schedule  The schedule, named by its tag.
  */
 forward Schedule_Clear(Schedule:schedule<>);
-#define Schedule_Clear(%0) SSI@Schedule_Clear(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], %0@SSI_tick, sizeof %0@SSI_group)
+#define Schedule_Clear(%0) SSI@Schedule_Clear(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], %0@SSI_tick, (sizeof %0@SSI_group - 1))
 
 /**
  * # Internal
@@ -401,4 +401,4 @@ stock SSI@Schedule_Clear(next[], prev[], group[], count[], &free, tick[], size) 
  * @param      schedule  The schedule, named by its tag.
  * @param      now       The current time, read once before the walk.
  */
-#define Due@SSI_loop|||%9|||%1|||(%0,%2)||| %9%1,SSI@state%1=_:(%2);_:(%1=%9(SSI@Schedule_Due(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_time, %0@SSI_tick, sizeof %0@SSI_group, SSI@state%1)))!=-1;
+#define Due@SSI_loop|||%9|||%1|||(%0,%2)||| %9%1,SSI@state%1=_:(%2);_:(%1=%9(SSI@Schedule_Due(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_time, %0@SSI_tick, (sizeof %0@SSI_group - 1), SSI@state%1)))!=-1;
