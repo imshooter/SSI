@@ -30,19 +30,20 @@
  *             SendClientMessage(playerid, -1, "Registered %i days ago.", days);
  *         }
  *
- *         MySQL_TQueryFormatInline(
+ *         MySQL_ThreadedQueryInline(
  *             gDatabase,
  *             using inline OnFound,
  *             "SELECT DATEDIFF(NOW(), registered) AS days FROM accounts WHERE name = %q", name
  *         );
  *     }
  *
- * - `MySQL_TQueryInline` and `MySQL_TQueryFormatInline` run a query after the ones sent before it, and
- *   `MySQL_PQueryInline` and `MySQL_PQueryFormatInline` on the pool of the handle, in any order. The `F`
- *   ones format the query, with no length limit, so `%q` quotes and escapes a string.
- * - `MySQL_BuilderTQueryInline` and `MySQL_BuilderPQueryInline` send a query built with
- *   `MySQL_BuilderCreate`, `MySQL_StmtExecuteInline` runs a prepared statement once,
- *   `MySQL_BatchExecuteInline` sends a batch of its rows and `MySQL_TransactionExecuteInline` runs a
+ * - `MySQL_ThreadedQueryInline` runs a query after the ones sent before it, and
+ *   `MySQL_ParallelQueryInline` on the pool of the handle, in any order. Both format the query with
+ *   the values after it, with no length limit, so `%q` quotes and escapes a string, and send it as it
+ *   is without any.
+ * - `MySQL_ThreadedQueryBuilderInline` and `MySQL_ParallelQueryBuilderInline` send a query built with
+ *   `MySQL_CreateBuilder`, `MySQL_ExecuteStatementInline` runs a prepared statement once,
+ *   `MySQL_ExecuteBatchInline` sends a batch of its rows and `MySQL_ExecuteTransactionInline` runs a
  *   transaction.
  * - The inline takes the error of the query, `0` when it ran, and the result is the active cache
  *   while it runs. It is called once. A failed query calls it only when its handle has
@@ -87,23 +88,7 @@
  *
  * @param      handle    The handle.
  * @param      callback  The inline, as `using inline Name`, taking the error, `0` when the query ran.
- * @param      query     The query.
- *
- * @return     - `true` the query is sent
- *             - `false` the inline is freed, when:
- *                 + it could not be captured
- *                 + `handle` does not exist
- *                 + a limit of the handle refused the query
- */
-forward bool:MySQL_TQueryInline(MySQL:handle, Inline:callback<i>, const query[]);
-
-/**
- * @brief      Format and send a query to run after the ones sent before it, then call an inline with
- *             its error.
- *
- * @param      handle    The handle.
- * @param      callback  The inline, as `using inline Name`, taking the error, `0` when the query ran.
- * @param      query     The query, formatted with the values after it.
+ * @param      query     The query, formatted with the values after it, or sent as it is without any.
  *
  * @return     - `true` the query is sent
  *             - `false` the inline is freed, when:
@@ -111,7 +96,7 @@ forward bool:MySQL_TQueryInline(MySQL:handle, Inline:callback<i>, const query[])
  *                 + `handle` does not exist or the format is not valid
  *                 + a limit of the handle refused the query
  */
-forward bool:MySQL_TQueryFormatInline(MySQL:handle, Inline:callback<i>, const query[], MYSQL_TAGS:...);
+forward bool:MySQL_ThreadedQueryInline(MySQL:handle, Inline:callback<i>, const query[], MYSQL_TAGS:...);
 
 /**
  * @brief      Send a query that any connection of the pool may run, out of order with the rest, then
@@ -119,23 +104,7 @@ forward bool:MySQL_TQueryFormatInline(MySQL:handle, Inline:callback<i>, const qu
  *
  * @param      handle    The handle.
  * @param      callback  The inline, as `using inline Name`, taking the error, `0` when the query ran.
- * @param      query     The query.
- *
- * @return     - `true` the query is sent
- *             - `false` the inline is freed, when:
- *                 + it could not be captured
- *                 + `handle` does not exist
- *                 + a limit of the handle refused the query
- */
-forward bool:MySQL_PQueryInline(MySQL:handle, Inline:callback<i>, const query[]);
-
-/**
- * @brief      Format and send a query that any connection of the pool may run, out of order with the
- *             rest, then call an inline with its error.
- *
- * @param      handle    The handle.
- * @param      callback  The inline, as `using inline Name`, taking the error, `0` when the query ran.
- * @param      query     The query, formatted with the values after it.
+ * @param      query     The query, formatted with the values after it, or sent as it is without any.
  *
  * @return     - `true` the query is sent
  *             - `false` the inline is freed, when:
@@ -143,10 +112,10 @@ forward bool:MySQL_PQueryInline(MySQL:handle, Inline:callback<i>, const query[])
  *                 + `handle` does not exist or the format is not valid
  *                 + a limit of the handle refused the query
  */
-forward bool:MySQL_PQueryFormatInline(MySQL:handle, Inline:callback<i>, const query[], MYSQL_TAGS:...);
+forward bool:MySQL_ParallelQueryInline(MySQL:handle, Inline:callback<i>, const query[], MYSQL_TAGS:...);
 
 /**
- * @brief      Send a query built with `MySQL_BuilderCreate` after the ones sent before it, then call an
+ * @brief      Send a query built with `MySQL_CreateBuilder` after the ones sent before it, then call an
  *             inline with its error.
  *
  * @param      builder   The builder, which is forgotten once sent.
@@ -158,10 +127,10 @@ forward bool:MySQL_PQueryFormatInline(MySQL:handle, Inline:callback<i>, const qu
  *                 + `builder` does not exist
  *                 + a limit of the handle refused it
  */
-forward bool:MySQL_BuilderTQueryInline(Builder:builder, Inline:callback<i>);
+forward bool:MySQL_ThreadedQueryBuilderInline(Builder:builder, Inline:callback<i>);
 
 /**
- * @brief      Send a query built with `MySQL_BuilderCreate` that any connection of the pool may run,
+ * @brief      Send a query built with `MySQL_CreateBuilder` that any connection of the pool may run,
  *             then call an inline with its error.
  *
  * @param      builder   The builder, which is forgotten once sent.
@@ -173,13 +142,13 @@ forward bool:MySQL_BuilderTQueryInline(Builder:builder, Inline:callback<i>);
  *                 + `builder` does not exist
  *                 + a limit of the handle refused it
  */
-forward bool:MySQL_BuilderPQueryInline(Builder:builder, Inline:callback<i>);
+forward bool:MySQL_ParallelQueryBuilderInline(Builder:builder, Inline:callback<i>);
 
 /**
  * @brief      Run a prepared statement once, after the queries sent before it, then call an inline
  *             with its error.
  *
- * @param      statement  The statement, from `MySQL_StmtPrepare`.
+ * @param      statement  The statement, from `MySQL_PrepareStatement`.
  * @param      callback   The inline, as `using inline Name`, taking the error, `0` when it ran.
  * @param      ...        A value for each specifier of the statement.
  *
@@ -189,7 +158,7 @@ forward bool:MySQL_BuilderPQueryInline(Builder:builder, Inline:callback<i>);
  *                 + `statement` does not exist or the values do not match it
  *                 + a limit of the handle refused it
  */
-forward bool:MySQL_StmtExecuteInline(Statement:statement, Inline:callback<i>, MYSQL_TAGS:...);
+forward bool:MySQL_ExecuteStatementInline(Statement:statement, Inline:callback<i>, MYSQL_TAGS:...);
 
 /**
  * @brief      Send the rows of a batch, then call an inline with its error.
@@ -204,7 +173,7 @@ forward bool:MySQL_StmtExecuteInline(Statement:statement, Inline:callback<i>, MY
  *                 + `batch` or its statement does not exist
  *                 + a limit of the handle refused it
  */
-forward bool:MySQL_BatchExecuteInline(Batch:batch, Inline:callback<i>);
+forward bool:MySQL_ExecuteBatchInline(Batch:batch, Inline:callback<i>);
 
 /**
  * @brief      Run a transaction, then call an inline with its error.
@@ -219,10 +188,10 @@ forward bool:MySQL_BatchExecuteInline(Batch:batch, Inline:callback<i>);
  *                 + `transaction` does not exist or is empty
  *                 + a limit of the handle refused it
  */
-forward bool:MySQL_TransactionExecuteInline(Transaction:transaction, Inline:callback<i>);
+forward bool:MySQL_ExecuteTransactionInline(Transaction:transaction, Inline:callback<i>);
 
 /**
- * @brief      Hash a password with Argon2id, at the costs of `MySQL_Argon2Costs`, then call an inline
+ * @brief      Hash a password with Argon2id, at the costs of `MySQL_SetArgon2Costs`, then call an inline
  *             with the hash.
  *
  * @param      callback  The inline, as `using inline Name`, taking the hash, empty when it failed.
@@ -234,7 +203,7 @@ forward bool:MySQL_TransactionExecuteInline(Transaction:transaction, Inline:call
 forward bool:MySQL_HashArgon2Inline(Inline:callback<s>, const password[]);
 
 /**
- * @brief      Hash a password with bcrypt, at the cost of `MySQL_BcryptCost`, then call an inline with
+ * @brief      Hash a password with bcrypt, at the cost of `MySQL_SetBcryptCost`, then call an inline with
  *             the hash.
  *
  * @param      callback  The inline, as `using inline Name`, taking the hash, empty when it failed.
@@ -271,25 +240,7 @@ forward @SSI_MySQLVerified(Inline:closure, bool:match);
  * # External
  */
 
-stock bool:MySQL_TQueryInline(MySQL:handle, Inline:callback<i>, const query[]) {
-    new const
-        Inline:closure = callback
-    ;
-
-    if (!Inline_IsValid(closure)) {
-        return false;
-    }
-
-    if (mysql_tquery(handle, query, "@SSI_MySQLAnswered", "i", _:closure)) {
-        return true;
-    }
-
-    Inline_Free(closure);
-
-    return false;
-}
-
-stock bool:MySQL_TQueryFormatInline(MySQL:handle, Inline:callback<i>, const query[], MYSQL_TAGS:...) {
+stock bool:MySQL_ThreadedQueryInline(MySQL:handle, Inline:callback<i>, const query[], MYSQL_TAGS:...) {
     new const
         Inline:closure = callback
     ;
@@ -307,25 +258,7 @@ stock bool:MySQL_TQueryFormatInline(MySQL:handle, Inline:callback<i>, const quer
     return false;
 }
 
-stock bool:MySQL_PQueryInline(MySQL:handle, Inline:callback<i>, const query[]) {
-    new const
-        Inline:closure = callback
-    ;
-
-    if (!Inline_IsValid(closure)) {
-        return false;
-    }
-
-    if (mysql_pquery(handle, query, "@SSI_MySQLAnswered", "i", _:closure)) {
-        return true;
-    }
-
-    Inline_Free(closure);
-
-    return false;
-}
-
-stock bool:MySQL_PQueryFormatInline(MySQL:handle, Inline:callback<i>, const query[], MYSQL_TAGS:...) {
+stock bool:MySQL_ParallelQueryInline(MySQL:handle, Inline:callback<i>, const query[], MYSQL_TAGS:...) {
     new const
         Inline:closure = callback
     ;
@@ -343,7 +276,7 @@ stock bool:MySQL_PQueryFormatInline(MySQL:handle, Inline:callback<i>, const quer
     return false;
 }
 
-stock bool:MySQL_BuilderTQueryInline(Builder:builder, Inline:callback<i>) {
+stock bool:MySQL_ThreadedQueryBuilderInline(Builder:builder, Inline:callback<i>) {
     new const
         Inline:closure = callback
     ;
@@ -361,7 +294,7 @@ stock bool:MySQL_BuilderTQueryInline(Builder:builder, Inline:callback<i>) {
     return false;
 }
 
-stock bool:MySQL_BuilderPQueryInline(Builder:builder, Inline:callback<i>) {
+stock bool:MySQL_ParallelQueryBuilderInline(Builder:builder, Inline:callback<i>) {
     new const
         Inline:closure = callback
     ;
@@ -379,7 +312,7 @@ stock bool:MySQL_BuilderPQueryInline(Builder:builder, Inline:callback<i>) {
     return false;
 }
 
-stock bool:MySQL_StmtExecuteInline(Statement:statement, Inline:callback<i>, MYSQL_TAGS:...) {
+stock bool:MySQL_ExecuteStatementInline(Statement:statement, Inline:callback<i>, MYSQL_TAGS:...) {
     new const
         Inline:closure = callback
     ;
@@ -397,7 +330,7 @@ stock bool:MySQL_StmtExecuteInline(Statement:statement, Inline:callback<i>, MYSQ
     return false;
 }
 
-stock bool:MySQL_BatchExecuteInline(Batch:batch, Inline:callback<i>) {
+stock bool:MySQL_ExecuteBatchInline(Batch:batch, Inline:callback<i>) {
     new const
         Inline:closure = callback
     ;
@@ -415,7 +348,7 @@ stock bool:MySQL_BatchExecuteInline(Batch:batch, Inline:callback<i>) {
     return false;
 }
 
-stock bool:MySQL_TransactionExecuteInline(Transaction:transaction, Inline:callback<i>) {
+stock bool:MySQL_ExecuteTransactionInline(Transaction:transaction, Inline:callback<i>) {
     new const
         Inline:closure = callback
     ;

@@ -99,7 +99,7 @@
  * thing goes, so an answer that comes later, as from the database, never runs,
  * even when something else took its id by then:
  *
- *     MySQL_TQueryInline(gDatabase, EBC(playerid, using inline OnFound), "SELECT ...");
+ *     MySQL_ThreadedQueryInline(gDatabase, EBC(playerid, using inline OnFound), "SELECT ...");
  *
  * The tag of the owner tells what it is. Without one it is a player, freed when
  * they leave. `Vehicle:`, `Object:` and `Pickup:` are freed by `DestroyVehicle`,
@@ -187,7 +187,7 @@
  * @brief      Give an inline to an owner, as y_ebc does: it is freed, and never
  *             called again, when the owner goes.
  *
- *     MySQL_TQueryInline(gDatabase, EBC(playerid, using inline OnFound), "SELECT ...");
+ *     MySQL_ThreadedQueryInline(gDatabase, EBC(playerid, using inline OnFound), "SELECT ...");
  *     Timer_StartInline(EBC(Vehicle:vehicleid, using inline OnTick), 1000);
  *
  * The owner is a variable, whose tag tells what it is, or an id written with
