@@ -298,6 +298,16 @@ test CreateColours() {
     DestroyPlayerBar(gBot, plainid);
 }
 
+AnswerBytes(address, value, first, last) {
+    for (new i = first; i <= last; ++i) {
+        CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, address + i - 4, (value >>> (i * 8)) & 0xCC);
+    }
+}
+
+AnswerFix(pointer) {
+    AnswerBytes(0x589348, pointer, 0, 3);
+}
+
 test WidescreenFix() {
     new const
         Bar:barid = CreatePlayerBar(gBot, 500.0, 100.0, 100.0, 10.0, 1.5, _, _, _, BAR_DIRECTION_RIGHT, BAR_ANCHOR_RIGHT),
@@ -314,10 +324,10 @@ test WidescreenFix() {
     CallLocalFunction("OnPlayerConnect", "i", gBot);
     gOfficial = false;
 
-    CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, 0x589348 - 8, 200);
+    CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, 0x589348 - 8, 0x40);
     ASSERT_EQ(_:GetPlayerWidescreenFix(gBot), _:SCREEN_FIX_UNKNOWN);
 
-    CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, 0x589348 - 4, 200);
+    AnswerFix(0x72AE8940);
     ASSERT_EQ(_:GetPlayerWidescreenFix(gBot), _:SCREEN_FIX_PRESENT);
     ASSERT(IsPlayerScreenAspectKnown(gBot));
     ASSERT_NEAR(GetPlayerScreenAspect(gBot), 1.3333, 0.0001);
@@ -330,47 +340,129 @@ test WidescreenFix() {
     CallLocalFunction("OnPlayerConnect", "i", gBot);
     gOfficial = false;
 
-    CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, 0x589348 - 4, 4);
+    AnswerFix(0x859524);
     ASSERT_EQ(_:GetPlayerWidescreenFix(gBot), _:SCREEN_FIX_ABSENT);
     gAspect = 1.6;
     ASSERT_FALSE(IsPlayerScreenAspectKnown(gBot));
+
+    gOfficial = true;
+    CallLocalFunction("OnPlayerConnect", "i", gBot);
+    gOfficial = false;
+
+    AnswerFix(0x728B8940);
+    ASSERT_EQ(_:GetPlayerWidescreenFix(gBot), _:SCREEN_FIX_PRESENT);
+    ASSERT(IsPlayerScreenAspectKnown(gBot));
 
     CallLocalFunction("OnPlayerConnect", "i", gBot);
     gAspect = 0.0;
     DestroyPlayerBar(gBot, barid);
 }
 
-AnswerScreen(width, height, fix) {
+/**
+ * The game's font is at 0.5 by 1.0 canvas units and its last print, the HUD's,
+ * at 0.55 by 1.1, both made as the game makes them. A stale print holds the
+ * 0.37 by 1.53 of a textdraw, as a reconnection may keep, and a stale font
+ * too, as a mod drawing text each frame would make it.
+ */
+AnswerScreen(width, height, fix, Float:scale = 0.8, bool:fixLast = false, stale = 0) {
     new const
-        widthBits = _:float(width),
-        heightBits = _:(float(height) / 448.0 * ((fix == 4) ? 1.0 : 0.8)),
-        reads[10] = { 0xC17044, 0xC17045, 0xC71A71, 0xC71A72, 0xC71A73, 0xC17048, 0xC17049, 0xC71A69, 0xC71A6A, 0xC71A6B }
+        Float:column = float(width) * (1.0 / 640.0),
+        Float:row = float(height) * (((fix == 4) ? 1.0 : scale) * (1.0 / 448.0)),
+        Float:printWidth = (fix == 4) ? column * ((stale != 0) ? 0.37 : 0.55) : row * ((stale != 0) ? 1.53 : 1.1) * 0.5,
+        Float:printHeight = row * ((stale != 0) ? 1.53 : 1.1),
+        Float:fontWidth = (stale == 2) ? printWidth : (fix == 4) ? column * 0.5 : row * 0.5,
+        Float:fontHeight = (stale == 2) ? printHeight : row
     ;
-
-    new
-        values[10]
-    ;
-
-    values[0] = width & 0xCC;
-    values[1] = (width >>> 8) & 0xCC;
-    values[2] = (widthBits >>> 8) & 0xCC;
-    values[3] = (widthBits >>> 16) & 0xCC;
-    values[4] = (widthBits >>> 24) & 0xCC;
-    values[5] = height & 0xCC;
-    values[6] = (height >>> 8) & 0xCC;
-    values[7] = (heightBits >>> 8) & 0xCC;
-    values[8] = (heightBits >>> 16) & 0xCC;
-    values[9] = (heightBits >>> 24) & 0xCC;
 
     gOfficial = true;
     CallLocalFunction("OnPlayerConnect", "i", gBot);
     gOfficial = false;
 
-    CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, 0x589348 - 4, fix);
-
-    for (new i; i != sizeof (reads); ++i) {
-        CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, reads[i] - 4, values[i]);
+    if (!fixLast) {
+        AnswerFix((fix == 4) ? 0x859524 : 0x728B8940);
     }
+
+    AnswerBytes(0xC17044, width, 0, 1);
+    AnswerBytes(0xC71A70, _:float(width), 1, 3);
+    AnswerBytes(0xC17048, height, 0, 1);
+    AnswerBytes(0xC71A64, _:fontWidth, 1, 3);
+    AnswerBytes(0xC71A68, _:fontHeight, 1, 3);
+    AnswerBytes(0xC71AAC, _:printWidth, 1, 3);
+    AnswerBytes(0xC71AB0, _:printHeight, 1, 3);
+
+    if (fixLast) {
+        AnswerFix((fix == 4) ? 0x859524 : 0x728B8940);
+    }
+}
+
+ExpectScreen(width, height, fix, Float:scale, Float:aspect, foundWidth, foundHeight, SCREEN_SIZE:source, stale = 0) {
+    new
+        gotWidth,
+        gotHeight
+    ;
+
+    gAspect = aspect;
+    AnswerScreen(width, height, fix, scale, false, stale);
+
+    if (source == SCREEN_SIZE_UNKNOWN) {
+        ASSERT_FALSE(GetPlayerScreenSize(gBot, gotWidth, gotHeight));
+    } else {
+        ASSERT(GetPlayerScreenSize(gBot, gotWidth, gotHeight));
+    }
+
+    ASSERT_EQ(gotWidth, foundWidth);
+    ASSERT_EQ(gotHeight, foundHeight);
+    ASSERT_EQ(_:GetPlayerScreenSizeSource(gBot), _:source);
+}
+
+test ScreenSizeCases() {
+    new const
+        Float:wide = 1.0 + 198.0 / 255.0
+    ;
+
+    ExpectScreen(2560, 1440, 200, 0.8, wide, 2560, 1440, SCREEN_SIZE_GUESSED);
+    ExpectScreen(1920, 1080, 200, 0.8, wide, 1920, 1080, SCREEN_SIZE_READ);
+    ExpectScreen(1500, 844, 200, 0.8, wide, 1500, 844, SCREEN_SIZE_READ);
+    ExpectScreen(900, 1600, 200, 0.8, 1.0 + 145.0 / 255.0, 900, 1600, SCREEN_SIZE_READ);
+    ExpectScreen(900, 1600, 200, 0.8, 1.0 + 145.0 / 255.0, 900, 1601, SCREEN_SIZE_READ, 1);
+    ExpectScreen(1920, 1080, 200, 1.0, wide, 1920, 1080, SCREEN_SIZE_READ);
+    ExpectScreen(1920, 1080, 200, 0.9, wide, 1920, 1080, SCREEN_SIZE_READ);
+    ExpectScreen(2048, 1152, 4, 1.0, wide, 2048, 1152, SCREEN_SIZE_READ);
+    ExpectScreen(1366, 768, 4, 1.0, wide, 1366, 768, SCREEN_SIZE_READ);
+    ExpectScreen(1366, 768, 4, 1.0, wide, 1366, 768, SCREEN_SIZE_GUESSED, 1);
+    ExpectScreen(800, 600, 4, 1.0, 1.3333, 800, 600, SCREEN_SIZE_READ);
+    ExpectScreen(1024, 768, 4, 1.0, 1.3333, 1024, 768, SCREEN_SIZE_READ);
+
+    new
+        widths[4],
+        heights[4]
+    ;
+
+    ASSERT_EQ(GetPlayerUsualScreenSizes(gBot, widths, heights), 1);
+    ASSERT_EQ(widths[0], 1024);
+    ASSERT_EQ(heights[0], 768);
+
+    ExpectScreen(1024, 768, 4, 1.0, 1.3333, 1024, 768, SCREEN_SIZE_GUESSED, 1);
+    ExpectScreen(1024, 768, 4, 1.0, 1.3333, 0, 0, SCREEN_SIZE_UNKNOWN, 2);
+    ASSERT_EQ(GetPlayerUsualScreenSizes(gBot, widths, heights), 0);
+
+    ASSERT(SetPlayerScreenSize(gBot, 1280, 768));
+    ASSERT_EQ(_:GetPlayerScreenSizeSource(gBot), _:SCREEN_SIZE_SET);
+
+    gAspect = wide;
+    AnswerScreen(2560, 1440, 200, 0.8);
+    ASSERT_EQ(GetPlayerUsualScreenSizes(gBot, widths, heights), 2);
+    ASSERT_EQ(widths[0], 2048);
+    ASSERT_EQ(widths[1], 2560);
+
+    AnswerScreen(1920, 1080, 200, 0.8, true);
+    ASSERT(GetPlayerScreenSize(gBot));
+    ASSERT_EQ(_:GetPlayerScreenSizeSource(gBot), _:SCREEN_SIZE_READ);
+
+    CallLocalFunction("OnPlayerConnect", "i", gBot);
+    ASSERT_EQ(_:GetPlayerScreenSizeSource(gBot), _:SCREEN_SIZE_UNKNOWN);
+    ASSERT_EQ(GetPlayerUsualScreenSizes(gBot, widths, heights), 0);
+    gAspect = 0.0;
 }
 
 test ScreenSize() {
@@ -400,7 +492,7 @@ test ScreenSize() {
     Box(PlayerText:2, (1253.0 - 0.25) / across, (204.0 - 0.25) / down, 244.0 / across, 14.0 / down);
     DestroyPlayerBar(gBot, barid);
 
-    AnswerScreen(1024, 768, 4);
+    AnswerScreen(1024, 768, 4, 1.0, false, 2);
     ASSERT_FALSE(GetPlayerScreenSize(gBot, width, height));
     ASSERT_FALSE(SetPlayerScreenSize(gBot, 1600, 900));
     ASSERT(SetPlayerScreenSize(gBot, 1280, 768));
