@@ -27,8 +27,19 @@
  *     }
  *
  * The hooks of a callback run in the order they were declared, from the first
- * include to the last, and the public of the callback, if the script has one,
- * runs last. The callback returns what they all returned, joined with `&` when
+ * include to the last, and then the public of the callback, if the script has
+ * one. `hook early` runs before the other hooks and `hook late` after the
+ * public, each kind in the order it was declared, so a late hook also comes
+ * after a library that hooks the callback with a public of its own, as ALS
+ * does:
+ *
+ *     hook late OnPlayerConnect(playerid) {
+ *         TogglePlayerSpectating(playerid, true);
+ *
+ *         return 1;
+ *     }
+ *
+ * The callback returns what they all returned, joined with `&` when
  * its default return is `1` and with `|` when it is `0`. A hook that returns
  * `~0` or `~1` ends the chain there: the callback returns `0` or `1` and nothing
  * after that hook runs. A hook can be written for a state, as a public can:
@@ -94,9 +105,10 @@
  */
 
 /**
- * @brief      Declare a hook of a callback, with `native` a hook of a native,
- *             or with `function` or `stock` a hook of a function of the
- *             script.
+ * @brief      Declare a hook of a callback, with `early` or `late` one that
+ *             runs before its other hooks or after its public, with `native`
+ *             a hook of a native, or with `function` or `stock` a hook of a
+ *             function of the script.
  *
  *     hook OnPlayerDisconnect(playerid, reason) {
  *         return 1;
@@ -149,6 +161,8 @@
 #define SSI@HNB(%0)(%1)(%2)(%3) %1@Hn@%2(%3);forward @Hi@%1@%2();@Hi@%1@%2(){__emit(sysreq.c %1,call %1@Hn@%2);}%1@Hn@%2(%3)
 #define SSI@HFA(%0)(%1)(%2)(%3) %1:%0@Hn@%2(%3);forward @Hi@%0@%2();@Hi@%0@%2(){__emit(call %0,call %0@Hn@%2);}%1:%0@Hn@%2(%3)
 #define SSI@HFB(%0)(%1)(%2)(%3) %1@Hn@%2(%3);forward @Hi@%1@%2();@Hi@%1@%2(){__emit(call %1,call %1@Hn@%2);}%1@Hn@%2(%3)
+#define @H_early%0@%1(%2);%3>(%4) @H_%0@@E%1(%2);@H_%0@@E%1(%4)
+#define @H_late%0@%1(%2);%3>(%4) @H_%0@@L%1(%2);@H_%0@@L%1(%4)
 
 /**
  * # Internal
@@ -858,7 +872,17 @@ static stock SSI_HooksCallTargetInternal(address, bool:joinAnd) {
     }
 }
 
-static stock SSI_HooksChainInternal(first, last, original, defaultReturn) {
+/**
+ * `early` hooks are named `@H_OnX@@E..` and `late` ones `@H_OnX@@L..`, so the
+ * chain calls the marks `E`, none and `L` in turn, the public before `L`. A
+ * plain hook of the include whose suffix is `@E` or `@L` ends right after it,
+ * where a marked one goes on with its own suffix.
+ */
+static stock SSI_HooksChainInternal(first, last, length, original, defaultReturn) {
+    static const
+        marks[] = {'E', 0, 'L'}
+    ;
+
     new const
         start = SSI@hookAt,
         bool:joinAnd = defaultReturn == 1
@@ -870,36 +894,45 @@ static stock SSI_HooksChainInternal(first, last, original, defaultReturn) {
     SSI_HooksOpInternal(SSI_OP_CALL);
     SSI_HooksEmitInternal(SSI_HooksHereInternal(SSI@hookCopy));
 
-    new
-        previous = -1
-    ;
+    for (new pass; pass != sizeof marks; ++pass) {
+        if (marks[pass] == 'L' && original != -1) {
+            SSI_HooksCallTargetInternal(SSI@Amx_Read(SSI_HooksEntryInternal(original)), joinAnd);
+        }
 
-    for (new emitted = first; emitted != last; ++emitted) {
         new
-            address = cellmax
+            previous = -1
         ;
 
-        for (new i = first; i != last; ++i) {
-            new const
-                here = SSI@Amx_Read(SSI_HooksEntryInternal(i))
+        for (;;) {
+            new
+                address = cellmax
             ;
 
-            if (here > previous && here < address) {
-                address = here;
+            for (new i = first; i != last; ++i) {
+                new const
+                    here = SSI@Amx_Read(SSI_HooksEntryInternal(i)),
+                    bool:marked = SSI_HooksByteInternal(i, 4 + length) == '@' && SSI_HooksByteInternal(i, 6 + length) != 0,
+                    tag = marked ? SSI_HooksByteInternal(i, 5 + length) : 0,
+                    mark = (tag == 'E' || tag == 'L') ? tag : 0
+                ;
+
+                if (here > previous && here < address && mark == marks[pass]) {
+                    address = here;
+                }
             }
+
+            if (address == cellmax) {
+                break;
+            }
+
+            previous = address;
+
+            if (!SSI@hookCounting) {
+                SSI_HooksStateInternal(address, joinAnd ? 1 : 0);
+            }
+
+            SSI_HooksCallTargetInternal(address, joinAnd);
         }
-
-        previous = address;
-
-        if (!SSI@hookCounting) {
-            SSI_HooksStateInternal(address, joinAnd ? 1 : 0);
-        }
-
-        SSI_HooksCallTargetInternal(address, joinAnd);
-    }
-
-    if (original != -1) {
-        SSI_HooksCallTargetInternal(SSI@Amx_Read(SSI_HooksEntryInternal(original)), joinAnd);
     }
 
     SSI_HooksOpInternal(SSI_OP_LOAD_S_PRI);
@@ -1084,7 +1117,7 @@ static stock SSI_HooksBuildInternal(bool:apply) {
             original = SSI_HooksFindInternal(name),
             entry = (original == -1) ? 0 : SSI@Amx_Read(SSI_HooksEntryInternal(original)),
             bool:silent = !init && original != -1 && defaultReturn == 0 && SSI_HooksSilentInternal(entry),
-            chain = SSI_HooksChainInternal(first, last, silent ? -1 : original, defaultReturn)
+            chain = SSI_HooksChainInternal(first, last, length, silent ? -1 : original, defaultReturn)
         ;
 
         if (!apply) {
