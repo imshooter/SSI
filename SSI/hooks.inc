@@ -100,45 +100,6 @@
     #define SSI_HOOKS_FUNCTIONS (64)
 #endif
 
-static enum {
-    SSI_OP_LOAD_PRI = 1,
-    SSI_OP_LOAD_S_PRI = 3,
-    SSI_OP_LOAD_S_ALT = 4,
-    SSI_OP_CONST_PRI = 11,
-    SSI_OP_CONST_ALT = 12,
-    SSI_OP_STOR_PRI = 15,
-    SSI_OP_STOR_S_PRI = 17,
-    SSI_OP_LCTRL = 31,
-    SSI_OP_SCTRL = 32,
-    SSI_OP_MOVE_PRI = 33,
-    SSI_OP_MOVE_ALT = 34,
-    SSI_OP_XCHG = 35,
-    SSI_OP_PUSH_C = 39,
-    SSI_OP_POP_PRI = 42,
-    SSI_OP_STACK = 44,
-    SSI_OP_PROC = 46,
-    SSI_OP_RETN = 48,
-    SSI_OP_CALL = 49,
-    SSI_OP_JUMP = 51,
-    SSI_OP_JZER = 53,
-    SSI_OP_JEQ = 55,
-    SSI_OP_JSLESS = 61,
-    SSI_OP_SUB = 79,
-    SSI_OP_AND = 81,
-    SSI_OP_OR = 82,
-    SSI_OP_INVERT = 86,
-    SSI_OP_ADD_C = 87,
-    SSI_OP_ZERO_PRI = 89,
-    SSI_OP_ZERO_ALT = 90,
-    SSI_OP_MOVS = 117,
-    SSI_OP_HALT = 120,
-    SSI_OP_SYSREQ_C = 123,
-    SSI_OP_SWITCH = 129,
-    SSI_OP_CASETBL = 130,
-    SSI_OP_NOP = 134,
-    SSI_OP_BREAK = 137
-};
-
 static enum E_SSI_HOOK_FUNCTION {
     E_SSI_HOOK_TARGET,
     bool:E_SSI_HOOK_NATIVE,
@@ -157,9 +118,6 @@ static stock
     SSI@hookRareOr,
     SSI@hookTail,
     SSI@hookNeutral[2],
-    SSI@hookPublics,
-    SSI@hookCount,
-    SSI@hookSize,
     SSI@hookGameModeInit,
     SSI@hookFilterScriptInit,
     bool:SSI@hookPlain,
@@ -491,18 +449,14 @@ static stock SSI_HooksHereInternal(index) {
     return SSI@hookStart + index * 4 + SSI@amxDelta;
 }
 
-static stock SSI_HooksEntryInternal(index) {
-    return SSI@amxBase + SSI@hookPublics + index * SSI@hookSize;
-}
-
 static stock SSI_HooksByteInternal(index, offset) {
-    return SSI@Amx_ReadByte(SSI@amxBase + SSI@Amx_Read(SSI_HooksEntryInternal(index) + 4) + offset);
+    return SSI@Amx_ReadByte(SSI@Amx_PublicName(index) + offset);
 }
 
 static stock SSI_HooksCompareInternal(left, right) {
     new const
-        a = SSI@amxBase + SSI@Amx_Read(SSI_HooksEntryInternal(left) + 4),
-        b = SSI@amxBase + SSI@Amx_Read(SSI_HooksEntryInternal(right) + 4)
+        a = SSI@Amx_PublicName(left),
+        b = SSI@Amx_PublicName(right)
     ;
 
     for (new i; i != 64; ++i) {
@@ -544,7 +498,7 @@ static stock SSI_HooksMatchInternal(index, const name[]) {
 static stock SSI_HooksFindInternal(const name[]) {
     new
         low,
-        high = SSI@hookCount - 1
+        high = SSI@amxPublicCount - 1
     ;
 
     while (low <= high) {
@@ -565,16 +519,6 @@ static stock SSI_HooksFindInternal(const name[]) {
     }
 
     return -1;
-}
-
-static stock bool:SSI_HooksPrefixInternal(index, const prefix[]) {
-    for (new i; prefix[i] != EOS; ++i) {
-        if (SSI_HooksByteInternal(index, i) != prefix[i]) {
-            return false;
-        }
-    }
-
-    return true;
 }
 
 static stock bool:SSI_HooksServerInternal(const callback[]) {
@@ -846,18 +790,18 @@ static stock SSI_HooksStateInternal(address, neutral) {
         return;
     }
 
-    if (SSI@Amx_Read(fallback + 4) != 13) {
+    if (SSI@Amx_Read(fallback + 4) != SSI_AMX_ERR_INVSTATE) {
         return;
     }
 
     SSI@Amx_Write(table + 8, SSI_HooksHereInternal(SSI@hookNeutral[neutral]));
 }
 
-static stock SSI_HooksCallTargetInternal(address, bool:joinAnd) {
+static stock SSI_HooksCallTargetInternal(address, defaultReturn) {
     SSI_HooksOpInternal(SSI_OP_CALL);
     SSI_HooksEmitInternal(address + SSI@amxDelta);
 
-    if (joinAnd) {
+    if (defaultReturn == 1) {
         SSI_HooksOpInternal(SSI_OP_CONST_ALT);
         SSI_HooksEmitInternal(1);
         SSI_HooksOpInternal(SSI_OP_JEQ);
@@ -878,19 +822,18 @@ static stock SSI_HooksChainInternal(first, last, length, original, defaultReturn
     ;
 
     new const
-        start        = SSI@hookAt,
-        bool:joinAnd = defaultReturn == 1
+        start = SSI@hookAt
     ;
 
     SSI_HooksOpInternal(SSI_OP_PROC);
     SSI_HooksOpInternal(SSI_OP_PUSH_C);
-    SSI_HooksEmitInternal(joinAnd ? 1 : 0);
+    SSI_HooksEmitInternal(defaultReturn);
     SSI_HooksOpInternal(SSI_OP_CALL);
     SSI_HooksEmitInternal(SSI_HooksHereInternal(SSI@hookCopy));
 
     for (new pass; pass != sizeof marks; ++pass) {
         if (marks[pass] == 'L' && original != -1) {
-            SSI_HooksCallTargetInternal(SSI@Amx_Read(SSI_HooksEntryInternal(original)), joinAnd);
+            SSI_HooksCallTargetInternal(SSI@Amx_Read(SSI@Amx_Public(original)), defaultReturn);
         }
 
         new
@@ -904,10 +847,11 @@ static stock SSI_HooksChainInternal(first, last, length, original, defaultReturn
 
             for (new i = first; i != last; ++i) {
                 new const
-                    here        = SSI@Amx_Read(SSI_HooksEntryInternal(i)),
-                    bool:marked = SSI_HooksByteInternal(i, 4 + length) == '@' && SSI_HooksByteInternal(i, 6 + length) != 0,
-                    tag         = marked ? SSI_HooksByteInternal(i, 5 + length) : 0,
-                    mark        = (tag == 'E' || tag == 'L') ? tag : 0
+                    here   = SSI@Amx_Read(SSI@Amx_Public(i)),
+                    marker = SSI_HooksByteInternal(i, 4 + length),
+                    kind   = SSI_HooksByteInternal(i, 5 + length),
+                    rest   = SSI_HooksByteInternal(i, 6 + length),
+                    mark   = (marker == '@' && rest != EOS && (kind == 'E' || kind == 'L')) ? kind : 0
                 ;
 
                 if (here > previous && here < address && mark == marks[pass]) {
@@ -922,10 +866,10 @@ static stock SSI_HooksChainInternal(first, last, length, original, defaultReturn
             previous = address;
 
             if (!SSI@hookCounting) {
-                SSI_HooksStateInternal(address, joinAnd ? 1 : 0);
+                SSI_HooksStateInternal(address, defaultReturn);
             }
 
-            SSI_HooksCallTargetInternal(address, joinAnd);
+            SSI_HooksCallTargetInternal(address, defaultReturn);
         }
     }
 
@@ -964,7 +908,7 @@ static stock SSI_HooksCallbackInternal(index, name[], size = sizeof name) {
 }
 
 static stock bool:SSI_HooksSameInternal(index, const name[], length) {
-    if (!SSI_HooksPrefixInternal(index, "@H_")) {
+    if (!SSI@Amx_StartsWith(SSI@Amx_PublicName(index), "@H_")) {
         return false;
     }
 
@@ -978,14 +922,14 @@ static stock bool:SSI_HooksSameInternal(index, const name[], length) {
 }
 
 static stock SSI_HooksSortInternal() {
-    for (new i = 1; i != SSI@hookCount; ++i) {
+    for (new i = 1; i != SSI@amxPublicCount; ++i) {
         if (SSI_HooksCompareInternal(i - 1, i) <= 0) {
             continue;
         }
 
         new const
-            address = SSI@Amx_Read(SSI_HooksEntryInternal(i)),
-            name    = SSI@Amx_Read(SSI_HooksEntryInternal(i) + 4)
+            address = SSI@Amx_Read(SSI@Amx_Public(i)),
+            name    = SSI@Amx_Read(SSI@Amx_Public(i) + 4)
         ;
 
         new
@@ -994,7 +938,7 @@ static stock SSI_HooksSortInternal() {
 
         while (j != 0) {
             new const
-                before = SSI_HooksEntryInternal(j - 1),
+                before = SSI@Amx_Public(j - 1),
                 a      = SSI@amxBase + SSI@Amx_Read(before + 4),
                 b      = SSI@amxBase + name
             ;
@@ -1024,13 +968,13 @@ static stock SSI_HooksSortInternal() {
                 break;
             }
 
-            SSI@Amx_Write(SSI_HooksEntryInternal(j), SSI@Amx_Read(before));
-            SSI@Amx_Write(SSI_HooksEntryInternal(j) + 4, SSI@Amx_Read(before + 4));
+            SSI@Amx_Write(SSI@Amx_Public(j), SSI@Amx_Read(before));
+            SSI@Amx_Write(SSI@Amx_Public(j) + 4, SSI@Amx_Read(before + 4));
             --j;
         }
 
-        SSI@Amx_Write(SSI_HooksEntryInternal(j), address);
-        SSI@Amx_Write(SSI_HooksEntryInternal(j) + 4, name);
+        SSI@Amx_Write(SSI@Amx_Public(j), address);
+        SSI@Amx_Write(SSI@Amx_Public(j) + 4, name);
     }
 }
 
@@ -1071,8 +1015,8 @@ static stock SSI_HooksBuildInternal(bool:apply) {
         bool:renamed
     ;
 
-    for (new first; first != SSI@hookCount; ) {
-        if (!SSI_HooksPrefixInternal(first, "@H_")) {
+    for (new first; first != SSI@amxPublicCount; ) {
+        if (!SSI@Amx_StartsWith(SSI@Amx_PublicName(first), "@H_")) {
             ++first;
             continue;
         }
@@ -1086,7 +1030,7 @@ static stock SSI_HooksBuildInternal(bool:apply) {
             defaultReturn = _:SSI_HooksServerInternal(callback)
         ;
 
-        while (last < SSI@hookCount && SSI_HooksSameInternal(last, callback, length)) {
+        while (last < SSI@amxPublicCount && SSI_HooksSameInternal(last, callback, length)) {
             ++last;
         }
 
@@ -1098,7 +1042,7 @@ static stock SSI_HooksBuildInternal(bool:apply) {
         ;
 
         if (setter != -1) {
-            defaultReturn = _:(SSI_HooksCallInternal(SSI@Amx_Read(SSI_HooksEntryInternal(setter))) == 1);
+            defaultReturn = _:(SSI_HooksCallInternal(SSI@Amx_Read(SSI@Amx_Public(setter))) == 1);
         }
 
         if (init) {
@@ -1108,10 +1052,10 @@ static stock SSI_HooksBuildInternal(bool:apply) {
         }
 
         new const
-            original    = SSI_HooksFindInternal(name),
-            entry       = (original == -1) ? 0 : SSI@Amx_Read(SSI_HooksEntryInternal(original)),
-            bool:silent = !init && original != -1 && defaultReturn == 0 && SSI_HooksSilentInternal(entry),
-            chain       = SSI_HooksChainInternal(first, last, length, silent ? -1 : original, defaultReturn)
+            original = SSI_HooksFindInternal(name),
+            entry    = (original == -1) ? 0 : SSI@Amx_Read(SSI@Amx_Public(original)),
+            called   = (!init && original != -1 && defaultReturn == 0 && SSI_HooksSilentInternal(entry)) ? -1 : original,
+            chain    = SSI_HooksChainInternal(first, last, length, called, defaultReturn)
         ;
 
         if (!apply) {
@@ -1126,14 +1070,14 @@ static stock SSI_HooksBuildInternal(bool:apply) {
                 SSI@hookFilterScriptInit = chain;
             }
         } else if (original != -1) {
-            SSI@Amx_Write(SSI_HooksEntryInternal(original), chain);
+            SSI@Amx_Write(SSI@Amx_Public(original), chain);
 
-            if (silent) {
+            if (called == -1) {
                 SSI@Amx_Write(SSI@amxCode + entry, SSI@amxOpcode[SSI_OP_JUMP]);
                 SSI@Amx_Write(SSI@amxCode + entry + 4, chain + SSI@amxDelta);
             }
         } else {
-            SSI@Amx_Write(SSI_HooksEntryInternal(first), chain);
+            SSI@Amx_Write(SSI@Amx_Public(first), chain);
             renamed = true;
         }
 
@@ -1150,7 +1094,7 @@ static stock SSI_HooksBuildInternal(bool:apply) {
         ;
 
         if (original != -1) {
-            SSI@hookGameModeInit = SSI@Amx_Read(SSI_HooksEntryInternal(original));
+            SSI@hookGameModeInit = SSI@Amx_Read(SSI@Amx_Public(original));
         }
     }
 
@@ -1160,7 +1104,7 @@ static stock SSI_HooksBuildInternal(bool:apply) {
         ;
 
         if (original != -1) {
-            SSI@hookFilterScriptInit = SSI@Amx_Read(SSI_HooksEntryInternal(original));
+            SSI@hookFilterScriptInit = SSI@Amx_Read(SSI@Amx_Public(original));
         }
     }
 
@@ -1173,22 +1117,22 @@ static stock SSI_HooksBuildInternal(bool:apply) {
         high = SSI@hookStart + SSI@hookCapacity * 4
     ;
 
-    for (new i; i != SSI@hookCount; ++i) {
-        if (!(low <= SSI@Amx_Read(SSI_HooksEntryInternal(i)) < high)) {
+    for (new i; i != SSI@amxPublicCount; ++i) {
+        if (!(low <= SSI@Amx_Read(SSI@Amx_Public(i)) < high)) {
             continue;
         }
 
-        if (!SSI_HooksPrefixInternal(i, "@H_")) {
+        if (!SSI@Amx_StartsWith(SSI@Amx_PublicName(i), "@H_")) {
             continue;
         }
 
         new const
-            nameOffset = SSI@Amx_Read(SSI_HooksEntryInternal(i) + 4),
+            nameOffset = SSI@Amx_Read(SSI@Amx_Public(i) + 4),
             length     = SSI_HooksCallbackInternal(i, callback)
         ;
 
         SSI@Amx_WriteByte(SSI@amxBase + nameOffset + 3 + length, 0);
-        SSI@Amx_Write(SSI_HooksEntryInternal(i) + 4, nameOffset + 3);
+        SSI@Amx_Write(SSI@Amx_Public(i) + 4, nameOffset + 3);
     }
 
     SSI_HooksSortInternal();
@@ -1203,8 +1147,8 @@ static stock bool:SSI_HooksSameTargetInternal(left, right) {
 }
 
 static stock bool:SSI_HooksCollectInternal() {
-    for (new i; i != SSI@hookCount; ++i) {
-        if (!SSI_HooksPrefixInternal(i, "@Hi@")) {
+    for (new i; i != SSI@amxPublicCount; ++i) {
+        if (!SSI@Amx_StartsWith(SSI@Amx_PublicName(i), "@Hi@")) {
             continue;
         }
 
@@ -1215,7 +1159,7 @@ static stock bool:SSI_HooksCollectInternal() {
         }
 
         new const
-            code = SSI@Amx_Entry(SSI@Amx_Read(SSI_HooksEntryInternal(i))) + SSI@amxCode,
+            code = SSI@Amx_Entry(SSI@Amx_Read(SSI@Amx_Public(i))) + SSI@amxCode,
             kind = SSI_HooksDecodeInternal(SSI@Amx_Read(code)),
             body = SSI@Amx_Read(code + 12) - SSI@amxDelta
         ;
@@ -1363,9 +1307,6 @@ static stock SSI_HooksReadyInternal() {
         return;
     }
 
-    SSI@hookPublics = SSI@Amx_Header(32);
-    SSI@hookSize = (SSI@Amx_Header(8) >>> 16) & 0xFFFF;
-    SSI@hookCount = (SSI@Amx_Header(36) - SSI@hookPublics) / SSI@hookSize;
     SSI_HooksOpcodesInternal();
 
     new

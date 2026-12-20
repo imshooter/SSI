@@ -225,12 +225,6 @@ forward InlineSite:EBC(owner, InlineSite:callback);
 #define SSI_Inline_Image(%0) (SSI@inlineDataBase + _:(%0) * SSI_INLINE_IMAGE_BYTES)
 
 static enum {
-    SSI_INLINE_OP_PUSH_C = 39,
-    SSI_INLINE_OP_STACK = 44,
-    SSI_INLINE_OP_CALL = 49,
-    SSI_INLINE_OP_JZER = 53,
-    SSI_INLINE_OP_MOVS = 117,
-    SSI_INLINE_OP_FILL = 119,
     SSI_INLINE_FAST = 8,
     SSI_INLINE_NAME = 32,
     SSI_INLINE_NO_OWNER = -1,
@@ -579,7 +573,7 @@ stock SSI@Inline_Start(&InlineSite:site, const name[]) {
         opcode = SSI@Amx_Read(ret + SSI@amxCode)
     ;
 
-    if (opcode != SSI@amxOpcode[SSI_INLINE_OP_JZER]) {
+    if (opcode != SSI@amxOpcode[SSI_OP_JZER]) {
         return SSI_InlineLayoutInternal(opcode);
     }
 
@@ -619,15 +613,15 @@ inline_loop_register:
 
     SSI@inlineRegistering = INVALID_INLINE_SITE;
 
-    if (SSI@Amx_Read(ret + SSI@amxCode) != SSI@amxOpcode[SSI_INLINE_OP_JZER]) {
+    if (SSI@Amx_Read(ret + SSI@amxCode) != SSI@amxOpcode[SSI_OP_JZER]) {
         return SSI_InlineLayoutInternal(SSI@Amx_Read(ret + SSI@amxCode));
     }
 
-    if (SSI@Amx_Read(condition + SSI@amxCode) != SSI@amxOpcode[SSI_INLINE_OP_PUSH_C]) {
+    if (SSI@Amx_Read(condition + SSI@amxCode) != SSI@amxOpcode[SSI_OP_PUSH_C]) {
         return SSI_InlineLayoutInternal(SSI@Amx_Read(condition + SSI@amxCode));
     }
 
-    if (SSI@Amx_Read(condition + 8 + SSI@amxCode) != SSI@amxOpcode[SSI_INLINE_OP_CALL]) {
+    if (SSI@Amx_Read(condition + 8 + SSI@amxCode) != SSI@amxOpcode[SSI_OP_CALL]) {
         return SSI_InlineLayoutInternal(SSI@Amx_Read(condition + 8 + SSI@amxCode));
     }
 
@@ -647,9 +641,9 @@ inline_loop_register:
             return SSI_InlineLayoutInternal(-1);
         }
 
-        if (opcode == SSI_INLINE_OP_STACK || opcode == SSI_INLINE_OP_PUSH_C) {
+        if (opcode == SSI_OP_STACK || opcode == SSI_OP_PUSH_C) {
             new const
-                size = (opcode == SSI_INLINE_OP_STACK) ? -SSI@Amx_Read(address + 4 + SSI@amxCode) : 4
+                size = (opcode == SSI_OP_STACK) ? -SSI@Amx_Read(address + 4 + SSI@amxCode) : 4
             ;
 
             if (params == SSI_INLINE_PARAMS) {
@@ -1130,10 +1124,10 @@ stock Inline_Count() {
 static stock SSI_InlinePatchInternal() {
     SSI@inlineRecordBase = __emit(const.pri SSI@inlineRecord) + sizeof SSI@inlineRecord * 4;
     SSI@inlineDataBase = __emit(const.pri SSI@inlineData) + sizeof SSI@inlineData * 4;
-    SSI@inlinePatchIn = SSI_InlineOperandInternal(__addressof(Inline_Call), SSI_INLINE_OP_MOVS);
-    SSI@inlinePatchOut = SSI_InlineOperandInternal(SSI@inlinePatchIn - SSI@amxCode + 4, SSI_INLINE_OP_MOVS);
-    SSI@inlinePatchOnce = SSI_InlineOperandInternal(__addressof(Inline_CallOnce), SSI_INLINE_OP_MOVS);
-    SSI@inlinePatchFill = SSI_InlineOperandInternal(__addressof(SSI_InlineParamInternal), SSI_INLINE_OP_FILL);
+    SSI@inlinePatchIn = SSI_InlineOperandInternal(__addressof(Inline_Call), SSI_OP_MOVS);
+    SSI@inlinePatchOut = SSI_InlineOperandInternal(SSI@inlinePatchIn - SSI@amxCode + 4, SSI_OP_MOVS);
+    SSI@inlinePatchOnce = SSI_InlineOperandInternal(__addressof(Inline_CallOnce), SSI_OP_MOVS);
+    SSI@inlinePatchFill = SSI_InlineOperandInternal(__addressof(SSI_InlineParamInternal), SSI_OP_FILL);
 }
 
 /**

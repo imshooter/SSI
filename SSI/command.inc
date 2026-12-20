@@ -361,20 +361,6 @@ static stock bool:SSI_CommandKeyInternal(const name[], key[], size = sizeof (key
     return length != 0;
 }
 
-static stock bool:SSI_CommandPublicInternal(name) {
-    new const
-        prefix[] = "@cmd_"
-    ;
-
-    for (new i; i != sizeof (prefix) - 1; ++i) {
-        if (SSI@Amx_ReadByte(name + i) != prefix[i]) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
 static stock SSI_CommandReadyInternal() {
     if (gCommandReady) {
         return;
@@ -386,23 +372,16 @@ static stock SSI_CommandReadyInternal() {
         return;
     }
 
-    new const
-        publics = SSI@Amx_Header(32),
-        size    = (SSI@Amx_Header(8) >>> 16) & 0xFFFF,
-        count   = (SSI@Amx_Header(36) - publics) / size
-    ;
-
     new
         key[MAX_COMMAND_NAME]
     ;
 
-    for (new index; index != count; ++index) {
+    for (new i; i != SSI@amxPublicCount; ++i) {
         new const
-            entry = SSI@amxBase + publics + index * size,
-            name  = SSI@amxBase + SSI@Amx_Read(entry + 4)
+            name = SSI@Amx_PublicName(i)
         ;
 
-        if (!SSI_CommandPublicInternal(name)) {
+        if (!SSI@Amx_StartsWith(name, "@cmd_")) {
             continue;
         }
 
@@ -434,7 +413,7 @@ static stock SSI_CommandReadyInternal() {
         ;
 
         strcopy(gCommandData[commandid][E_COMMAND_NAME], key, MAX_COMMAND_NAME);
-        gCommandData[commandid][E_COMMAND_ADDRESS]    = SSI@Amx_Read(entry);
+        gCommandData[commandid][E_COMMAND_ADDRESS]    = SSI@Amx_Read(SSI@Amx_Public(i));
         gCommandData[commandid][E_COMMAND_FLAGS]      = 0;
         gCommandData[commandid][E_COMMAND_RESTRICTED] = false;
 

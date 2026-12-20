@@ -364,28 +364,12 @@ stock SSI@VehiclePassenger(vehicleid = INVALID_VEHICLE_ID) {
     return SSI@VehicleOccupant(vehicleid, false, true);
 }
 
-stock SSI@PlayerExcept(playerid) {
+stock SSI@Iterator_Except(const next[], playerid, size = sizeof (next)) {
     new const
-        anchor = sizeof (Player@SSI_next) - 1
+        anchor = size - 1
     ;
 
-    for (new otherid = Player@SSI_next[(SSI@carry == -1) ? anchor : SSI@carry]; otherid != anchor; otherid = Player@SSI_next[otherid]) {
-        if (otherid != playerid) {
-            SSI@carry = otherid;
-
-            return otherid;
-        }
-    }
-
-    return INVALID_PLAYER_ID;
-}
-
-stock SSI@CharacterExcept(playerid) {
-    new const
-        anchor = sizeof (Character@SSI_next) - 1
-    ;
-
-    for (new otherid = Character@SSI_next[(SSI@carry == -1) ? anchor : SSI@carry]; otherid != anchor; otherid = Character@SSI_next[otherid]) {
+    for (new otherid = next[(SSI@carry == -1) ? anchor : SSI@carry]; otherid != anchor; otherid = next[otherid]) {
         if (otherid != playerid) {
             SSI@carry = otherid;
 
@@ -544,14 +528,14 @@ stock SSI@CharacterExcept(playerid) {
  *
  * @param      playerid  The player left out.
  */
-#define PlayerExcept@SSI_loop|||%9|||%1|||(%3)||| SSI_OCCUPANT|||SSI@PlayerExcept|||%9|||%1|||(%3)|||
+#define PlayerExcept@SSI_loop|||%9|||%1|||(%3)||| SSI_OCCUPANT|||SSI@Iterator_Except|||%9|||%1|||(Player@SSI_next,%3)|||
 
 /**
  * @brief      Walk the players and NPCs but one.
  *
  * @param      playerid  The player or NPC left out.
  */
-#define CharacterExcept@SSI_loop|||%9|||%1|||(%3)||| SSI_OCCUPANT|||SSI@CharacterExcept|||%9|||%1|||(%3)|||
+#define CharacterExcept@SSI_loop|||%9|||%1|||(%3)||| SSI_OCCUPANT|||SSI@Iterator_Except|||%9|||%1|||(Character@SSI_next,%3)|||
 
 #define SSI_OCCUPANT|||%8|||%9|||%1|||(%3)||| %9%1,SSI@state%1=-1;(SSI@carry=SSI@state%1,%1=%9(%8(%3)),SSI@state%1=SSI@carry,_:%1)!=INVALID_PLAYER_ID;
 

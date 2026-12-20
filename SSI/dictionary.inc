@@ -954,11 +954,15 @@ stock SSI@DictionaryText_Key(key[], size, &first) {
     );
 }
 
-stock SSI@Dictionary_Clear(&count, &free, next[], prev[], slot[], const keys[], slots, size) {
+stock SSI@Dictionary_Clear(&count, &free, next[], prev[], slot[], const hashes[], slots, size, bool:numbers) {
     for (new entry = next[size]; entry != size; entry = next[entry]) {
+        new const
+            mixed = hashes[entry] * -1640531535,
+            hash  = numbers ? mixed ^ (mixed >>> 16) : hashes[entry]
+        ;
+
         new
-            mixed = keys[entry] * -1640531535,
-            at = ((mixed ^ (mixed >>> 16)) >>> 1) % slots
+            at = (hash >>> 1) % slots
         ;
 
         while (slot[at] != entry) {
@@ -968,35 +972,9 @@ stock SSI@Dictionary_Clear(&count, &free, next[], prev[], slot[], const keys[], 
         }
 
         slot[at] = -1;
-        prev[entry] = size * 2 + 1 - free;
-        free = entry;
     }
 
-    count = 0;
-    next[size] = size;
-    prev[size] = size;
-}
-
-stock SSI@DictionaryText_Clear(&count, &free, next[], prev[], slot[], const hashes[], slots, size) {
-    for (new entry = next[size]; entry != size; entry = next[entry]) {
-        new
-            at = (hashes[entry] >>> 1) % slots
-        ;
-
-        while (slot[at] != entry) {
-            if (++at == slots) {
-                at = 0;
-            }
-        }
-
-        slot[at] = -1;
-        prev[entry] = size * 2 + 1 - free;
-        free = entry;
-    }
-
-    count = 0;
-    next[size] = size;
-    prev[size] = size;
+    SSI@Collection_Clear(count, free, next, prev, size, false);
 }
 
 /**
@@ -1026,25 +1004,23 @@ stock SSI@DictionaryText_Clear(&count, &free, next[], prev[], slot[], const hash
  * its hash points to and takes the next empty one. Removing a key pulls back
  * the keys after it that belong before the hole, so no slot is ever left marked
  * and a search stops at the first empty slot. The entries, which hold the key
- * and the value, form a `Collection:Name<SIZE>`: an entry keeps its id while it
- * lives, and `foreach` walks them. Its `prev` has the cell nothing reads, as a
- * collection has.
+ * and the value, are a `Collection:Name<SIZE>`, declared and cleared by it and
+ * walked by `foreach`. An entry keeps its id while it lives. Setting and
+ * removing a key take and give back an entry inline, as `Collection_Alloc` and
+ * `Collection_Remove` do, since a call there costs a quarter of the time.
  */
 #define SSI_Dictionary_Declare(%0,%1) \
     %0@SSI_slot[_:(%1) * 2] = { -1, ... }, \
     %0@SSI_key[_:(%1)], \
     %0@SSI_value[_:(%1)], \
-    %0@SSI_next[_:(%1) + 1] = { _:(%1), ... }, \
-    %0@SSI_prev[_:(%1) + 2] = { _:(%1) * 2, _:(%1) * 2 - 1, ... }, \
-    %0@SSI_count, \
-    %0@SSI_free
+    SSI_Collection_Declare(%0,%1,0)
 
 #define SSI_Dictionary_Set(%0,%1,%2) SSI@Dictionary_Set(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_key, %0@SSI_value, sizeof %0@SSI_slot, sizeof %0@SSI_key, _:(%1), _:(%2))
 #define SSI_Dictionary_Get(%0,%1,%2) SSI@Dictionary_Get(%0@SSI_slot, %0@SSI_key, %0@SSI_value, sizeof %0@SSI_slot, _:(%1), _:%2)
 #define SSI_Dictionary_Contains(%0,%1) (SSI@Dictionary_Slot(%0@SSI_slot, %0@SSI_key, sizeof %0@SSI_slot, _:(%1)) >= 0)
 #define SSI_Dictionary_Remove(%0,%1) SSI@Dictionary_Remove(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_key, sizeof %0@SSI_slot, sizeof %0@SSI_key, _:(%1))
 #define SSI_Dictionary_Count(%0) (%0@SSI_count)
-#define SSI_Dictionary_Clear(%0) SSI@Dictionary_Clear(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_key, sizeof %0@SSI_slot, sizeof %0@SSI_key)
+#define SSI_Dictionary_Clear(%0) SSI@Dictionary_Clear(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_key, sizeof %0@SSI_slot, sizeof %0@SSI_key, true)
 #define SSI_Dictionary_Key(%0,%1) (%0@SSI_key[_:(%1)])
 #define SSI_Dictionary_Value(%0,%1) (%0@SSI_value[_:(%1)])
 
@@ -1060,10 +1036,7 @@ stock SSI@DictionaryText_Clear(&count, &free, next[], prev[], slot[], const hash
     %0@SSI_hash[_:(%1)], \
     %0@SSI_key[_:(%1) * (((%2) + 1) char)], \
     %0@SSI_value[_:(%1)], \
-    %0@SSI_next[_:(%1) + 1] = { _:(%1), ... }, \
-    %0@SSI_prev[_:(%1) + 2] = { _:(%1) * 2, _:(%1) * 2 - 1, ... }, \
-    %0@SSI_count, \
-    %0@SSI_free, \
+    SSI_Collection_Declare(%0,%1,0), \
     %0@SSI_pack[(%2) + 2]
 
 #define SSI_DictionaryText_Set(%0,%1,%2) SSI@DictionaryText_Set(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, sizeof %0@SSI_hash, (sizeof %0@SSI_pack - 1) char, sizeof %0@SSI_pack - 2, %1, _:(%2))
@@ -1071,6 +1044,6 @@ stock SSI@DictionaryText_Clear(&count, &free, next[], prev[], slot[], const hash
 #define SSI_DictionaryText_Contains(%0,%1) (SSI@DictionaryText_Find(%0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, (sizeof %0@SSI_pack - 1) char, %1, SSI@value) >= 0)
 #define SSI_DictionaryText_Remove(%0,%1) SSI@DictionaryText_Remove(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, sizeof %0@SSI_hash, (sizeof %0@SSI_pack - 1) char, %1)
 #define SSI_DictionaryText_Count(%0) (%0@SSI_count)
-#define SSI_DictionaryText_Clear(%0) SSI@DictionaryText_Clear(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_hash, sizeof %0@SSI_slot, sizeof %0@SSI_hash)
+#define SSI_DictionaryText_Clear(%0) SSI@Dictionary_Clear(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_hash, sizeof %0@SSI_slot, sizeof %0@SSI_hash, false)
 #define SSI_DictionaryText_Key(%0,%1,%2) SSI@DictionaryText_Key(%2, sizeof (%2), %0@SSI_key[_:(%1) * ((sizeof %0@SSI_pack - 1) char)])
 #define SSI_DictionaryText_Value(%0,%1) (%0@SSI_value[_:(%1)])

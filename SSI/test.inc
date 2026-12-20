@@ -398,40 +398,22 @@ static stock SSI_TestListInternal(output[], const values[], count, size = sizeof
     strcat(output, "}", size);
 }
 
-static stock bool:SSI_TestPrefixInternal(name, const prefix[], offset) {
-    for (new i; prefix[i] != EOS; ++i) {
-        if (SSI@Amx_ReadByte(name + offset + i) != prefix[i]) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-static stock SSI_TestEntryInternal(index) {
-    return SSI@amxBase + SSI@Amx_Header(32) + index * ((SSI@Amx_Header(8) >>> 16) & 0xFFFF);
-}
-
 static stock SSI_TestCollectInternal() {
-    new const
-        count = (SSI@Amx_Header(36) - SSI@Amx_Header(32)) / ((SSI@Amx_Header(8) >>> 16) & 0xFFFF)
-    ;
-
     new
         skipped
     ;
 
-    for (new i; i != count; ++i) {
+    for (new i; i != SSI@amxPublicCount; ++i) {
         new const
-            name = SSI@amxBase + SSI@Amx_Read(SSI_TestEntryInternal(i) + 4)
+            name = SSI@Amx_PublicName(i)
         ;
 
-        if (!SSI_TestPrefixInternal(name, "@Ts_", 0)) {
+        if (!SSI@Amx_StartsWith(name, "@Ts_")) {
             continue;
         }
 
         #if defined SSI_TEST_ONLY
-            if (!SSI_TestPrefixInternal(name, SSI_TEST_ONLY, 4)) {
+            if (!SSI@Amx_StartsWith(name + 4, SSI_TEST_ONLY)) {
                 continue;
             }
         #endif
@@ -443,14 +425,14 @@ static stock SSI_TestCollectInternal() {
         }
 
         new const
-            address = SSI@Amx_Read(SSI_TestEntryInternal(i))
+            address = SSI@Amx_Read(SSI@Amx_Public(i))
         ;
 
         new
             k = SSI@testCount++
         ;
 
-        while (k != 0 && SSI@Amx_Read(SSI_TestEntryInternal(SSI@testPublic[k - 1])) > address) {
+        while (k != 0 && SSI@Amx_Read(SSI@Amx_Public(SSI@testPublic[k - 1])) > address) {
             SSI@testPublic[k] = SSI@testPublic[--k];
         }
 
@@ -469,7 +451,7 @@ static stock SSI_TestCollectInternal() {
 
 static stock SSI_TestNameInternal(index) {
     new const
-        name = SSI@amxBase + SSI@Amx_Read(SSI_TestEntryInternal(index) + 4)
+        name = SSI@Amx_PublicName(index)
     ;
 
     for (new i; i != sizeof (SSI@testName) - 1; ++i) {
@@ -666,14 +648,16 @@ stock SSI@Test_Log(const want[], line, const text[], count = sizeof (want)) {
     ++SSI@testChecks;
 
     new
-        bool:same = (SSI@testLogCount == count && count <= SSI_TEST_LOG)
+        matched
     ;
 
-    for (new i; same && i != count; ++i) {
-        same = (SSI@testLog[i] == want[i]);
+    if (SSI@testLogCount == count && count <= SSI_TEST_LOG) {
+        while (matched != count && SSI@testLog[matched] == want[matched]) {
+            ++matched;
+        }
     }
 
-    if (!same) {
+    if (matched != count) {
         new
             got[128],
             wanted[128],

@@ -182,25 +182,25 @@ static stock bool:SSI_VaReadyInternal() {
         first
     ;
 
-    for (address = SSI@vaNestedEntry; SSI_VaReadInternal(address) != SSI@amxOpcode[117]; ) {
+    for (address = SSI@vaNestedEntry; SSI_VaReadInternal(address) != SSI@amxOpcode[SSI_OP_MOVS]; ) {
         new const
             opcode = SSI@Amx_Opcode(SSI_VaReadInternal(address))
         ;
 
         switch (opcode) {
-            case 51: {
+            case SSI_OP_JUMP: {
                 jumpAt[jumps++] = address;
             }
-            case 42: {
+            case SSI_OP_POP_PRI: {
                 tail = address;
             }
-            case 64: {
+            case SSI_OP_JSGEQ: {
                 branch = address;
             }
-            case 89: {
+            case SSI_OP_ZERO_PRI: {
                 skip = address + 4;
             }
-            case 121: {
+            case SSI_OP_BOUNDS: {
                 bound = address;
             }
         }
@@ -249,7 +249,7 @@ static stock SSI_VaPatchInternal(first) {
         return SSI_VaFailInternal(call);
     }
 
-    if (SSI_VaReadInternal(call - 8) != SSI@amxOpcode[49]) {
+    if (SSI_VaReadInternal(call - 8) != SSI@amxOpcode[SSI_OP_CALL]) {
         return SSI_VaFailInternal(call);
     }
 
@@ -257,7 +257,7 @@ static stock SSI_VaPatchInternal(first) {
         return SSI_VaFailInternal(call);
     }
 
-    if (SSI_VaReadInternal(call - 16) != SSI@amxOpcode[39]) {
+    if (SSI_VaReadInternal(call - 16) != SSI@amxOpcode[SSI_OP_PUSH_C]) {
         return SSI_VaFailInternal(call);
     }
 
@@ -265,11 +265,11 @@ static stock SSI_VaPatchInternal(first) {
         start
     ;
 
-    if (SSI_VaReadInternal(call - 20) == SSI@amxOpcode[36] && SSI_VaReadInternal(call - 24) == first && SSI_VaReadInternal(call - 28) == SSI@amxOpcode[11]) {
+    if (SSI_VaReadInternal(call - 20) == SSI@amxOpcode[SSI_OP_PUSH_PRI] && SSI_VaReadInternal(call - 24) == first && SSI_VaReadInternal(call - 28) == SSI@amxOpcode[SSI_OP_CONST_PRI]) {
         start = call - 28;
-    } else if (SSI_VaReadInternal(call - 20) == SSI@amxOpcode[36] && first == 0 && SSI_VaReadInternal(call - 24) == SSI@amxOpcode[89]) {
+    } else if (SSI_VaReadInternal(call - 20) == SSI@amxOpcode[SSI_OP_PUSH_PRI] && first == 0 && SSI_VaReadInternal(call - 24) == SSI@amxOpcode[SSI_OP_ZERO_PRI]) {
         start = call - 24;
-    } else if (SSI_VaReadInternal(call - 20) == first && SSI_VaReadInternal(call - 24) == SSI@amxOpcode[39]) {
+    } else if (SSI_VaReadInternal(call - 20) == first && SSI_VaReadInternal(call - 24) == SSI@amxOpcode[SSI_OP_PUSH_C]) {
         start = call - 24;
     } else {
         return SSI_VaFailInternal(call);
@@ -286,10 +286,10 @@ static stock SSI_VaPatchInternal(first) {
         ;
 
         switch (opcode) {
-            case 36, 37: {
+            case SSI_OP_PUSH_PRI, SSI_OP_PUSH_ALT: {
                 end = address + 4;
             }
-            case 45, 23, 33, 34: {
+            case SSI_OP_HEAP, SSI_OP_STOR_I, SSI_OP_MOVE_PRI, SSI_OP_MOVE_ALT: {
             }
             default: {
                 return SSI_VaFailInternal(call);
@@ -338,13 +338,13 @@ static stock SSI_VaPatchInternal(first) {
         ;
 
         switch (opcode) {
-            case 39: {
+            case SSI_OP_PUSH_C: {
                 new const
                     following = SSI@Amx_Opcode(SSI_VaReadInternal(next)),
                     count     = SSI_VaReadInternal(address + 4)
                 ;
 
-                if ((following == 49 || following == 123) && count / 4 >= depth) {
+                if ((following == SSI_OP_CALL || following == SSI_OP_SYSREQ_C) && count / 4 >= depth) {
                     countAt = address;
                     callAt = next;
                 } else {
@@ -352,7 +352,7 @@ static stock SSI_VaPatchInternal(first) {
                     ++depth;
                 }
             }
-            case 49: {
+            case SSI_OP_CALL: {
                 new const
                     target = SSI_VaReadInternal(address + 4)
                 ;
@@ -368,19 +368,19 @@ static stock SSI_VaPatchInternal(first) {
                     depth -= lastCount / 4 + 1;
                 }
             }
-            case 123: {
+            case SSI_OP_SYSREQ_C: {
                 nested = true;
             }
-            case 36, 37, 40, 41, 133: {
+            case SSI_OP_PUSH_PRI, SSI_OP_PUSH_ALT, SSI_OP_PUSH, SSI_OP_PUSH_S, SSI_OP_PUSH_ADR: {
                 ++depth;
             }
-            case 42, 43: {
+            case SSI_OP_POP_PRI, SSI_OP_POP_ALT: {
                 --depth;
             }
-            case 44: {
+            case SSI_OP_STACK: {
                 depth -= SSI_VaReadInternal(address + 4) / 4;
             }
-            case 47, 48, 50, 120, 122, 128, 129, 130: {
+            case SSI_OP_RET, SSI_OP_RETN, SSI_OP_CALL_PRI, SSI_OP_HALT, SSI_OP_SYSREQ_PRI, SSI_OP_JUMP_PRI, SSI_OP_SWITCH, SSI_OP_CASETBL: {
                 return SSI_VaFailInternal(call);
             }
         }
@@ -402,21 +402,21 @@ static stock SSI_VaPatchInternal(first) {
             callOpcode = SSI@Amx_Opcode(SSI_VaReadInternal(callAt))
         ;
 
-        if (callOpcode == 123) {
-            if (SSI@Amx_Opcode(SSI_VaReadInternal(callAt + 8)) != 44) {
+        if (callOpcode == SSI_OP_SYSREQ_C) {
+            if (SSI@Amx_Opcode(SSI_VaReadInternal(callAt + 8)) != SSI_OP_STACK) {
                 return SSI_VaFailInternal(call);
             }
 
-            SSI_VaWriteInternal(callAt + 8, SSI@amxOpcode[49]);
+            SSI_VaWriteInternal(callAt + 8, SSI@amxOpcode[SSI_OP_CALL]);
             SSI_VaWriteInternal(callAt + 12, SSI@vaPopEntry + SSI@amxDelta);
-        } else if (callOpcode != 49) {
+        } else if (callOpcode != SSI_OP_CALL) {
             return SSI_VaFailInternal(call);
         }
 
         right = SSI_VaReadInternal(countAt + 4) - depth * 4;
         entry = nested ? SSI@vaNestedEntry : SSI@vaPlainEntry;
 
-        SSI_VaWriteInternal(countAt, SSI@amxOpcode[49]);
+        SSI_VaWriteInternal(countAt, SSI@amxOpcode[SSI_OP_CALL]);
         SSI_VaWriteInternal(countAt + 4, (nested ? SSI@vaNestedCountEntry : SSI@vaPlainCountEntry) + SSI@amxDelta);
     }
 
@@ -425,19 +425,19 @@ static stock SSI_VaPatchInternal(first) {
     ;
 
     if (code - start >= 8) {
-        SSI_VaWriteInternal(start, SSI@amxOpcode[51]);
+        SSI_VaWriteInternal(start, SSI@amxOpcode[SSI_OP_JUMP]);
         SSI_VaWriteInternal(start + 4, code + SSI@amxDelta);
     } else if (code != start) {
-        SSI_VaWriteInternal(start, SSI@amxOpcode[134]);
+        SSI_VaWriteInternal(start, SSI@amxOpcode[SSI_OP_NOP]);
     }
 
-    SSI_VaWriteInternal(code, SSI@amxOpcode[45]);
+    SSI_VaWriteInternal(code, SSI@amxOpcode[SSI_OP_HEAP]);
     SSI_VaWriteInternal(code + 4, 4);
-    SSI_VaWriteInternal(code + 8, SSI@amxOpcode[13]);
+    SSI_VaWriteInternal(code + 8, SSI@amxOpcode[SSI_OP_ADDR_PRI]);
     SSI_VaWriteInternal(code + 12, 8 + first * 4);
-    SSI_VaWriteInternal(code + 16, SSI@amxOpcode[12]);
+    SSI_VaWriteInternal(code + 16, SSI@amxOpcode[SSI_OP_CONST_ALT]);
     SSI_VaWriteInternal(code + 20, right);
-    SSI_VaWriteInternal(code + 24, SSI@amxOpcode[49]);
+    SSI_VaWriteInternal(code + 24, SSI@amxOpcode[SSI_OP_CALL]);
     SSI_VaWriteInternal(code + 28, entry + SSI@amxDelta);
 
     return start;
