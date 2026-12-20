@@ -151,7 +151,7 @@ stock bool:SSI@Schedule_Set(next[], prev[], group[], count[], &free, time[], tic
     if (group[id] == -1) {
         tick[2] += 1;
     } else {
-        SSI@GroupPool_Remove(next, prev, group, count, free, size, id);
+        SSI@CollectionGroup_Remove(next, prev, group, count, free, size, id);
     }
 
     if (tick[1] == id) {
@@ -164,7 +164,7 @@ stock bool:SSI@Schedule_Set(next[], prev[], group[], count[], &free, time[], tic
         slot = ((at - tick[0] > 0) ? at : tick[0] + 1) & (SSI_SCHEDULE_SLOTS - 1)
     ;
 
-    SSI@GroupPool_Add(next, prev, group, count, size, SSI_SCHEDULE_SLOTS, slot, id);
+    SSI@CollectionGroup_Add(next, prev, group, count, size, SSI_SCHEDULE_SLOTS, slot, id);
 
     return true;
 }
@@ -178,7 +178,7 @@ stock bool:SSI@Schedule_Remove(next[], prev[], group[], count[], &free, tick[], 
         return false;
     }
 
-    if (!SSI@GroupPool_Remove(next, prev, group, count, free, size, id)) {
+    if (!SSI@CollectionGroup_Remove(next, prev, group, count, free, size, id)) {
         return false;
     }
 
@@ -357,7 +357,7 @@ schedule_none:
 
 stock SSI@Schedule_Clear(next[], prev[], group[], count[], &free, tick[], size) {
     for (new slot; slot != SSI_SCHEDULE_SLOTS; ++slot) {
-        SSI@GroupPool_Clear(next, prev, group, count, free, size, SSI_SCHEDULE_SLOTS, slot);
+        SSI@CollectionGroup_Clear(next, prev, group, count, free, size, SSI_SCHEDULE_SLOTS, slot);
     }
 
     tick[1] = -1;
@@ -372,8 +372,8 @@ stock SSI@Schedule_Clear(next[], prev[], group[], count[], &free, tick[], size) 
 
 /**
  * Declares the schedule tagged `%0`, for the ids from `0` to `%1 - 1`, static
- * when the declaration is. It is a wheel: the group layout of collections with
- * one group for each slot, the slot of an id being its time masked by the
+ * when the declaration is. It is a wheel: a `Collection:Name<GROUPS, SIZE>`
+ * with one group for each slot, the slot of an id being its time masked by the
  * slots. `time` holds the time of each id, and `tick` the last unit walked,
  * the id the walk of the next slot goes on from, the count, and the time that
  * id was passed over at.
@@ -383,7 +383,7 @@ stock SSI@Schedule_Clear(next[], prev[], group[], count[], &free, tick[], size) 
  *     ;
  */
 #define Schedule:%0<%1> \
-    SSI_GroupPool_Declare(%0,SSI_SCHEDULE_SLOTS,%1), \
+    SSI_CollectionGroup_Declare(%0,SSI_SCHEDULE_SLOTS,%1), \
     %0@SSI_time[_:(%1)], \
     %0@SSI_tick[4] = { 0, -1, 0, 0 }
 

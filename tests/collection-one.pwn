@@ -24,7 +24,7 @@ static
 main() {
 }
 
-test HandlePoolOfOne() {
+test PlainCollectionOfOne() {
     ASSERT_EQ(Collection_Alloc(Single), Single:0);
     ASSERT_EQ(Collection_Alloc(Single), Single:-1);
     ASSERT_EQ(Collection_Count(Single), 1);
@@ -36,7 +36,7 @@ test HandlePoolOfOne() {
     ASSERT_EQ(Collection_Alloc(Single), Single:0);
 }
 
-test GenerationPoolOfOne() {
+test GenerationCollectionOfOne() {
     new const
         Aged:id = Collection_Alloc(Aged),
         generation = Collection_Generation(Aged, id)
@@ -50,7 +50,7 @@ test GenerationPoolOfOne() {
     ASSERT_FALSE(Collection_Alive(Aged, id, generation));
 }
 
-test IndexedPoolOfOne() {
+test IndexedCollectionOfOne() {
     ASSERT_EQ(Collection_Alloc(Row[1]), Row:0);
     ASSERT_EQ(Collection_Alloc(Row[1]), Row:-1);
     ASSERT_EQ(Collection_Alloc(Row[2]), Row:0);
@@ -71,14 +71,14 @@ test IndexedPoolOfOne() {
     ASSERT_EQ(walked, 1);
 }
 
-test TaggedIndexedPoolOfOne() {
+test TaggedIndexedCollectionOfOne() {
     ASSERT_EQ(Collection_Alloc(Tagged[0]), Tagged:0);
     ASSERT_EQ(Collection_Alloc(Tagged[0]), Tagged:-1);
     ASSERT(Collection_Clear(Tagged[0]));
     ASSERT_EQ(Collection_Alloc(Tagged[0]), Tagged:0);
 }
 
-test IndexedPoolOfOneRow() {
+test IndexedCollectionOfOneRow() {
     ASSERT_EQ(Collection_Alloc(OneRow[0]), OneRow:0);
     ASSERT_EQ(Collection_Alloc(OneRow[0]), OneRow:1);
     new
@@ -91,7 +91,7 @@ test IndexedPoolOfOneRow() {
     ASSERT_EQ(Collection_Count(Faction[Clan:0]), 1);
 }
 
-test GroupPoolOfOne() {
+test GroupCollectionOfOne() {
     ASSERT(Collection_Add(Shared<0>, 0));
     ASSERT_FALSE(Collection_Add(Shared<0>, 0));
     ASSERT(Collection_Contains(Shared<0>, 0));

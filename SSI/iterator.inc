@@ -117,7 +117,7 @@ forward @SSI_VehicleDestroyed(vehicleid);
 forward @SSI_ActorCreated(actorid);
 forward @SSI_ActorDestroyed(actorid);
 
-static stock AddLocalVehicleInternal(vehicleid) {
+static stock SSI_IteratorAddLocalVehicleInternal(vehicleid) {
     if (!IsValidVehicle(vehicleid)) {
         return;
     }
@@ -126,7 +126,7 @@ static stock AddLocalVehicleInternal(vehicleid) {
     CallRemoteFunction("@SSI_VehicleCreated", "i", vehicleid);
 }
 
-static stock ForgetCharacterInternal(playerid) {
+static stock SSI_IteratorForgetCharacterInternal(playerid) {
     Collection_Remove(Character, playerid);
     Collection_Remove(Player, playerid);
     Collection_Remove(Bot, playerid);
@@ -147,7 +147,7 @@ static stock ForgetCharacterInternal(playerid) {
     #endif
 }
 
-static stock AddCharacterInternal(playerid) {
+static stock SSI_IteratorAddCharacterInternal(playerid) {
     Collection_Add(Character, playerid);
 
     if (IsPlayerNPC(playerid)) {
@@ -164,7 +164,7 @@ static stock AddCharacterInternal(playerid) {
 }
 
 #if defined SSI_ITERATOR_STREAMED
-    static stock AddStreamedCharacterInternal(playerid, forplayerid) {
+    static stock SSI_IteratorAddStreamedCharacterInternal(playerid, forplayerid) {
         Collection_Add(StreamedCharacter[forplayerid], playerid);
 
         if (IsPlayerNPC(playerid)) {
@@ -176,7 +176,7 @@ static stock AddCharacterInternal(playerid) {
         Collection_Add(StreamedPlayer[forplayerid], playerid);
     }
 
-    static stock CollectStreamedIdsInternal() {
+    static stock SSI_IteratorCollectStreamedIdsInternal() {
         foreach (new forplayerid : Character) {
             foreach (new playerid : Character) {
                 if (playerid == forplayerid) {
@@ -187,7 +187,7 @@ static stock AddCharacterInternal(playerid) {
                     continue;
                 }
 
-                AddStreamedCharacterInternal(playerid, forplayerid);
+                SSI_IteratorAddStreamedCharacterInternal(playerid, forplayerid);
             }
 
             foreach (new vehicleid : Vehicle) {
@@ -209,13 +209,13 @@ static stock AddCharacterInternal(playerid) {
     }
 #endif
 
-static stock CollectServerIdsInternal() {
+static stock SSI_IteratorCollectServerIdsInternal() {
     for (new i; i != MAX_PLAYERS; ++i) {
         if (!IsPlayerConnected(i)) {
             continue;
         }
 
-        AddCharacterInternal(i);
+        SSI_IteratorAddCharacterInternal(i);
     }
 
     for (new i = 1; i != MAX_VEHICLES; ++i) {
@@ -235,7 +235,7 @@ static stock CollectServerIdsInternal() {
     }
 
     #if defined SSI_ITERATOR_STREAMED
-        CollectStreamedIdsInternal();
+        SSI_IteratorCollectStreamedIdsInternal();
     #endif
 }
 
@@ -561,21 +561,21 @@ stock SSI@CharacterExcept(playerid) {
 
 #if defined FILTERSCRIPT
     hook OnFilterScriptInit() {
-        CollectServerIdsInternal();
+        SSI_IteratorCollectServerIdsInternal();
 
         return 1;
     }
 #else
     hook OnGameModeInit() {
-        CollectServerIdsInternal();
+        SSI_IteratorCollectServerIdsInternal();
 
         return 1;
     }
 #endif
 
 hook OnPlayerConnect(playerid) {
-    ForgetCharacterInternal(playerid);
-    AddCharacterInternal(playerid);
+    SSI_IteratorForgetCharacterInternal(playerid);
+    SSI_IteratorAddCharacterInternal(playerid);
 
     return 1;
 }
@@ -591,7 +591,7 @@ public OnPlayerDisconnect(playerid, reason) {
         ;
     #endif
 
-    ForgetCharacterInternal(playerid);
+    SSI_IteratorForgetCharacterInternal(playerid);
 
     return result;
 }
@@ -630,7 +630,7 @@ hook native CreateVehicle(modelid, Float:spawnX, Float:spawnY, Float:spawnZ, Flo
         vehicleid = CreateVehicle(modelid, spawnX, spawnY, spawnZ, angle, colour1, colour2, respawnDelay, addSiren)
     ;
 
-    AddLocalVehicleInternal(vehicleid);
+    SSI_IteratorAddLocalVehicleInternal(vehicleid);
 
     return vehicleid;
 }
@@ -640,7 +640,7 @@ hook native AddStaticVehicle(modelid, Float:spawnX, Float:spawnY, Float:spawnZ, 
         vehicleid = AddStaticVehicle(modelid, spawnX, spawnY, spawnZ, angle, colour1, colour2)
     ;
 
-    AddLocalVehicleInternal(vehicleid);
+    SSI_IteratorAddLocalVehicleInternal(vehicleid);
 
     return vehicleid;
 }
@@ -650,7 +650,7 @@ hook native AddStaticVehicleEx(modelid, Float:spawnX, Float:spawnY, Float:spawnZ
         vehicleid = AddStaticVehicleEx(modelid, spawnX, spawnY, spawnZ, angle, colour1, colour2, respawnDelay, addSiren)
     ;
 
-    AddLocalVehicleInternal(vehicleid);
+    SSI_IteratorAddLocalVehicleInternal(vehicleid);
 
     return vehicleid;
 }
@@ -750,7 +750,7 @@ public @SSI_ActorDestroyed(actorid) {
 
 #if defined SSI_ITERATOR_STREAMED
     hook OnPlayerStreamIn(playerid, forplayerid) {
-        AddStreamedCharacterInternal(playerid, forplayerid);
+        SSI_IteratorAddStreamedCharacterInternal(playerid, forplayerid);
 
         return 1;
     }

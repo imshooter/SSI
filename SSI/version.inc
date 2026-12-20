@@ -35,7 +35,7 @@ static
  * # Internal
  */
 
-static stock SSI@Version_Show() {
+static stock SSI_VersionShowInternal() {
     if (SSI@versionShown) {
         return;
     }
@@ -100,7 +100,7 @@ public OnJITCompile() {
 #endif
 
 public OnGameModeInit() {
-    SSI@Version_Show();
+    SSI_VersionShowInternal();
 
     #if defined SSI@Version_OnGameModeInit
         return SSI@Version_OnGameModeInit();
@@ -121,7 +121,7 @@ public OnGameModeInit() {
 #endif
 
 public OnFilterScriptInit() {
-    SSI@Version_Show();
+    SSI_VersionShowInternal();
 
     #if defined SSI@Version_OnFilterScriptInit
         return SSI@Version_OnFilterScriptInit();

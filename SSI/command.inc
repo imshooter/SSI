@@ -322,7 +322,7 @@ event OnPlayerUnknownCommand(playerid, const name[], const params[]);
  * # Internal
  */
 
-static stock SSI@Command_Call(address, playerid, const params[]) {
+static stock SSI_CommandCallInternal(address, playerid, const params[]) {
     #pragma unused address, playerid, params
 
     __emit(
@@ -340,7 +340,7 @@ static stock SSI@Command_Call(address, playerid, const params[]) {
     return 0;
 }
 
-static stock bool:SSI@Command_Key(const name[], key[], size = sizeof (key)) {
+static stock bool:SSI_CommandKeyInternal(const name[], key[], size = sizeof (key)) {
     new
         length,
         c
@@ -361,7 +361,7 @@ static stock bool:SSI@Command_Key(const name[], key[], size = sizeof (key)) {
     return length != 0;
 }
 
-static stock bool:SSI@Command_Public(name) {
+static stock bool:SSI_CommandPublicInternal(name) {
     new const
         prefix[] = "@cmd_"
     ;
@@ -375,7 +375,7 @@ static stock bool:SSI@Command_Public(name) {
     return true;
 }
 
-static stock SSI@Command_Ready() {
+static stock SSI_CommandReadyInternal() {
     if (gCommandReady) {
         return;
     }
@@ -402,7 +402,7 @@ static stock SSI@Command_Ready() {
             name  = SSI@amxBase + SSI@Amx_Read(entry + 4)
         ;
 
-        if (!SSI@Command_Public(name)) {
+        if (!SSI_CommandPublicInternal(name)) {
             continue;
         }
 
@@ -442,12 +442,12 @@ static stock SSI@Command_Ready() {
     }
 }
 
-static stock bool:SSI@Command_Alias(Command:commandid, const alias[]) {
+static stock bool:SSI_CommandAliasInternal(Command:commandid, const alias[]) {
     new
         key[MAX_COMMAND_NAME]
     ;
 
-    if (!SSI@Command_Key(alias, key)) {
+    if (!SSI_CommandKeyInternal(alias, key)) {
         return false;
     }
 
@@ -462,7 +462,7 @@ static stock bool:SSI@Command_Alias(Command:commandid, const alias[]) {
     return Dictionary_Set(CommandByName<>, key, commandid);
 }
 
-static stock bool:SSI@Command_Allowed(playerid, Command:commandid) {
+static stock bool:SSI_CommandAllowedInternal(playerid, Command:commandid) {
     if (Bits_Test(PlayerCommandAllowed[playerid], commandid)) {
         return true;
     }
@@ -491,14 +491,14 @@ static stock bool:SSI@Command_Allowed(playerid, Command:commandid) {
  */
 
 stock Command:Command_GetByName(const name[]) {
-    SSI@Command_Ready();
+    SSI_CommandReadyInternal();
 
     new
         key[MAX_COMMAND_NAME],
         Command:commandid
     ;
 
-    if (!SSI@Command_Key(name, key)) {
+    if (!SSI_CommandKeyInternal(name, key)) {
         return INVALID_COMMAND_ID;
     }
 
@@ -510,13 +510,13 @@ stock Command:Command_GetByName(const name[]) {
 }
 
 stock bool:Command_IsValid(Command:commandid) {
-    SSI@Command_Ready();
+    SSI_CommandReadyInternal();
 
     return (0 <= _:commandid < _:gCommandCount);
 }
 
 stock Command_Count() {
-    SSI@Command_Ready();
+    SSI_CommandReadyInternal();
 
     return _:gCommandCount;
 }
@@ -544,7 +544,7 @@ stock Command_AddAlias(const command[], const alias[], ...) {
         added
     ;
 
-    if (SSI@Command_Alias(commandid, alias)) {
+    if (SSI_CommandAliasInternal(commandid, alias)) {
         ++added;
     }
 
@@ -567,7 +567,7 @@ stock Command_AddAlias(const command[], const alias[], ...) {
             continue;
         }
 
-        if (SSI@Command_Alias(commandid, extra)) {
+        if (SSI_CommandAliasInternal(commandid, extra)) {
             ++added;
         }
     }
@@ -659,7 +659,7 @@ stock bool:Command_IsAllowed(const command[], playerid) {
         return false;
     }
 
-    return SSI@Command_Allowed(playerid, commandid);
+    return SSI_CommandAllowedInternal(playerid, commandid);
 }
 
 stock bool:Command_Run(playerid, const text[]) {
@@ -671,14 +671,14 @@ stock bool:Command_Run(playerid, const text[]) {
         return false;
     }
 
-    SSI@Command_Ready();
+    SSI_CommandReadyInternal();
 
     new
         key[MAX_COMMAND_NAME],
         at = 1
     ;
 
-    SSI@Command_Key(text[1], key);
+    SSI_CommandKeyInternal(text[1], key);
 
     while (text[at] > ' ') {
         ++at;
@@ -700,7 +700,7 @@ stock bool:Command_Run(playerid, const text[]) {
         return call OnPlayerUnknownCommand(playerid, key, text[at]) != 0;
     }
 
-    if (!SSI@Command_Allowed(playerid, commandid)) {
+    if (!SSI_CommandAllowedInternal(playerid, commandid)) {
         if (call OnPlayerCommandDenied(playerid, commandid, text[at])) {
             return true;
         }
@@ -717,7 +717,7 @@ stock bool:Command_Run(playerid, const text[]) {
     }
 
     new const
-        result = SSI@Command_Call(gCommandData[commandid][E_COMMAND_ADDRESS], playerid, text[at])
+        result = SSI_CommandCallInternal(gCommandData[commandid][E_COMMAND_ADDRESS], playerid, text[at])
     ;
 
     call OnPlayerUsedCommand(playerid, commandid, text[at], result, flags);
@@ -730,13 +730,13 @@ stock bool:Command_Run(playerid, const text[]) {
  */
 
 hook OnGameModeInit() {
-    SSI@Command_Ready();
+    SSI_CommandReadyInternal();
 
     return 1;
 }
 
 hook OnFilterScriptInit() {
-    SSI@Command_Ready();
+    SSI_CommandReadyInternal();
 
     return 1;
 }

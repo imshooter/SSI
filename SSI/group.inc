@@ -335,7 +335,7 @@ event OnPlayerLeftGroup(playerid, Group:groupid);
  * # Internal
  */
 
-static stock bool:SSI@Group_Key(const name[], key[], size = sizeof (key)) {
+static stock bool:SSI_GroupKeyInternal(const name[], key[], size = sizeof (key)) {
     new
         length,
         c
@@ -354,7 +354,7 @@ static stock bool:SSI@Group_Key(const name[], key[], size = sizeof (key)) {
     return length != 0;
 }
 
-static stock SSI@Group_Close() {
+static stock SSI_GroupCloseInternal() {
     for (new Group:groupid; groupid != gGroupCount; ++groupid) {
         Bits_Clear(GroupClosure[groupid]);
 
@@ -364,7 +364,7 @@ static stock SSI@Group_Close() {
     }
 }
 
-static stock SSI@Group_Members(playerid) {
+static stock SSI_GroupMembersInternal(playerid) {
     new
         Bits:member<MAX_GROUPS>
     ;
@@ -393,11 +393,11 @@ static stock SSI@Group_Members(playerid) {
     Bits_Copy(PlayerMemberGroup[playerid], member);
 }
 
-static stock SSI@Group_Rebuild() {
-    SSI@Group_Close();
+static stock SSI_GroupRebuildInternal() {
+    SSI_GroupCloseInternal();
 
     foreach (new playerid : Character) {
-        SSI@Group_Members(playerid);
+        SSI_GroupMembersInternal(playerid);
     }
 }
 
@@ -414,7 +414,7 @@ stock Group:Group_Create(const name[]) {
         key[MAX_GROUP_NAME]
     ;
 
-    if (!SSI@Group_Key(name, key)) {
+    if (!SSI_GroupKeyInternal(name, key)) {
         return INVALID_GROUP_ID;
     }
 
@@ -448,7 +448,7 @@ stock Group:Group_GetByName(const name[]) {
         Group:groupid
     ;
 
-    if (!SSI@Group_Key(name, key)) {
+    if (!SSI_GroupKeyInternal(name, key)) {
         return INVALID_GROUP_ID;
     }
 
@@ -476,7 +476,7 @@ stock bool:Group_SetParent(Group:groupid, Group:parent) {
 
     if (parent == INVALID_GROUP_ID) {
         gGroupData[groupid][E_GROUP_PARENT] = INVALID_GROUP_ID;
-        SSI@Group_Rebuild();
+        SSI_GroupRebuildInternal();
 
         return true;
     }
@@ -492,7 +492,7 @@ stock bool:Group_SetParent(Group:groupid, Group:parent) {
     }
 
     gGroupData[groupid][E_GROUP_PARENT] = parent;
-    SSI@Group_Rebuild();
+    SSI_GroupRebuildInternal();
 
     return true;
 }
@@ -523,7 +523,7 @@ stock bool:Group_AddPlayer(Group:groupid, playerid) {
     }
 
     Bits_Let(PlayerDirectGroup[playerid], groupid);
-    SSI@Group_Members(playerid);
+    SSI_GroupMembersInternal(playerid);
 
     call OnPlayerJoinedGroup(playerid, groupid);
 
@@ -544,7 +544,7 @@ stock bool:Group_RemovePlayer(Group:groupid, playerid) {
     }
 
     Bits_Vet(PlayerDirectGroup[playerid], groupid);
-    SSI@Group_Members(playerid);
+    SSI_GroupMembersInternal(playerid);
 
     call OnPlayerLeftGroup(playerid, groupid);
 

@@ -34,20 +34,21 @@
  *     foreach (new House:houseid : OwnedHouse<playerid>) {
  *     }
  *
- * - `Name<SIZE>` is a handle pool: the ids from `0` to `SIZE - 1`.
- * - `Collection<Generation>:Name<SIZE>` declares a handle pool that also
+ * - `Name<SIZE>` is a plain collection: the ids from `0` to `SIZE - 1`.
+ * - `Collection<Generation>:Name<SIZE>` declares a plain collection that also
  *   counts the generations of its ids, for `Collection_Generation`,
  *   `Collection_Alive`, `Collection_Ticket` and `Collection_Redeem`.
- * - `Name[COUNT]<SIZE>` is an indexed pool: a pool of `SIZE` ids for each
- *   index, so one id lives in several of them.
- * - `Name<GROUPS, SIZE>` is one range of `SIZE` values shared out among
- *   `GROUPS` groups, each value in one group at most.
+ * - `Name[COUNT]<SIZE>` is an indexed collection: a plain collection of `SIZE`
+ *   ids for each index, so one id lives in several of them.
+ * - `Name<GROUPS, SIZE>` is a group collection: one range of `SIZE` values
+ *   shared out among `GROUPS` groups, each value in one group at most.
  *
  * A collection either hands out its own ids with `Collection_Alloc`, or holds
  * the values given to it with `Collection_Add`. `Collection_Remove` serves both
  * cases. Using both in one collection breaks its stack of free ids.
  *
- * The ids of a pool carry the tag of the collection, and the calls check it.
+ * The ids of a plain or an indexed collection carry its tag, and the calls
+ * check it.
  * The values of groups are plain numbers, and `Collection_Alloc` gives them the
  * tag of the collection. A collection of plain numbers, such as the players of
  * iterator.inc, defines its tag away after the declaration, or to another tag
@@ -230,7 +231,7 @@ forward Collection_Group(Collection:collection<>, value);
  *
  * It changes each time the id is taken out, retired or cleared, so an id kept
  * with its generation can be checked with `Collection_Alive` before it is used
- * again. Only for a pool declared as `Collection<Generation>:Name<SIZE>`.
+ * again. Only for a collection declared as `Collection<Generation>:Name<SIZE>`.
  *
  *     new const
  *         generation = Collection_Generation(Report, reportid)
@@ -251,7 +252,7 @@ forward Collection_Generation(Collection:collection<>, id);
 /**
  * @brief      Whether an id is in use and still in the generation given.
  *
- * Only for a pool declared as `Collection<Generation>:Name<SIZE>`.
+ * Only for a collection declared as `Collection<Generation>:Name<SIZE>`.
  *
  * @param      collection  `Name`.
  * @param      id          The id.
@@ -270,7 +271,7 @@ forward bool:Collection_Alive(Collection:collection<>, id, generation);
  * timer. `Collection_Redeem` gives the id back while the id is still in the
  * same generation. The ticket holds the generation modulo `cellmax / SIZE`, so
  * it could pass for its id again only after that many more generations: 262143
- * for 8192 ids. Only for a pool declared as
+ * for 8192 ids. Only for a collection declared as
  * `Collection<Generation>:Name<SIZE>`.
  *
  *     SetTimerEx("@Report_Expire", 300000, false, "i", Collection_Ticket(Report, reportid));
@@ -293,7 +294,7 @@ forward Collection_Ticket(Collection:collection<>, id);
 /**
  * @brief      The id of a ticket from `Collection_Ticket`.
  *
- * Only for a pool declared as `Collection<Generation>:Name<SIZE>`.
+ * Only for a collection declared as `Collection<Generation>:Name<SIZE>`.
  *
  * @param      collection  `Name`.
  * @param      ticket      The ticket.
@@ -306,11 +307,11 @@ forward Collection_Redeem(Collection:collection<>, ticket);
 #define Collection_Redeem(%0,%1) SSI_COLLECTION_A:%0<>Y|||Redeem|||(,%1)
 
 #define SSI_COLLECTION_A:%0<%1>%2|||%3|||(%4) SSI_COLLECTION_B%2|||%0|||(%1)|||%3|||(%4)
-#define SSI_COLLECTION_B<>Y|||%0|||(%1)|||%3|||(%4) SSI_GroupPool_%3(%0,%1%4)
+#define SSI_COLLECTION_B<>Y|||%0|||(%1)|||%3|||(%4) SSI_CollectionGroup_%3(%0,%1%4)
 #define SSI_COLLECTION_BY|||%0|||(%1)|||%3|||(%4) SSI_COLLECTION_C:%0[]C|||%3|||(%4)
 #define SSI_COLLECTION_C:%0[%1]%2|||%3|||(%4) SSI_COLLECTION_D%2|||%0|||(%1)|||%3|||(%4)
-#define SSI_COLLECTION_D[]C|||%0|||(%1)|||%3|||(%4) SSI_IndexedPool_%3(%0,%1%4)
-#define SSI_COLLECTION_DC|||%0|||(%1)|||%3|||(%4) SSI_HandlePool_%3(%0%4)
+#define SSI_COLLECTION_D[]C|||%0|||(%1)|||%3|||(%4) SSI_CollectionIndex_%3(%0,%1%4)
+#define SSI_COLLECTION_DC|||%0|||(%1)|||%3|||(%4) SSI_Collection_%3(%0%4)
 
 /**
  * @brief      Walk what a collection holds: all of it, one index of it, or one
@@ -375,11 +376,11 @@ forward Collection_Redeem(Collection:collection<>, ticket);
  * # Internal
  */
 
-stock SSI@HandlePool_Alloc(&count, &free, next[], prev[], size) {
+stock SSI@Collection_Alloc(&count, &free, next[], prev[], size) {
     __emit(
         lref.s.pri free,
         load.s.alt size,
-        jeq handle_pool_full,
+        jeq collection_full,
         push.pri,
         load.s.alt next,
         lidx,
@@ -387,7 +388,7 @@ stock SSI@HandlePool_Alloc(&count, &free, next[], prev[], size) {
         load.s.alt prev,
         lidx,
         load.s.alt size,
-        jsgrtr handle_pool_last,
+        jsgrtr collection_last,
         push.pri,
         load.s.alt next,
         idxaddr,
@@ -421,7 +422,7 @@ stock SSI@HandlePool_Alloc(&count, &free, next[], prev[], size) {
         retn
     );
 
-handle_pool_last:
+collection_last:
     new const
         id     = free,
         before = prev[size]
@@ -436,21 +437,21 @@ handle_pool_last:
 
     return id;
 
-handle_pool_full:
+collection_full:
     return -1;
 }
 
-stock bool:SSI@HandlePool_Remove(&count, &free, next[], prev[], size, id, bool:generations) {
+stock bool:SSI@Collection_Remove(&count, &free, next[], prev[], size, id, bool:generations) {
     __emit(
         load.s.pri id,
         zero.alt,
-        jsless handle_pool_refused,
+        jsless collection_refuse,
         load.s.alt size,
-        jsgeq handle_pool_refused,
+        jsgeq collection_refuse,
         load.s.alt prev,
         lidx,
         load.s.alt size,
-        jsgrtr handle_pool_refused,
+        jsgrtr collection_refuse,
         push.pri,
         load.s.pri id,
         load.s.alt next,
@@ -484,13 +485,13 @@ stock bool:SSI@HandlePool_Remove(&count, &free, next[], prev[], size, id, bool:g
         load.s.pri count,
         dec.i,
         load.s.pri generations,
-        jnz handle_pool_generation,
+        jnz collection_generation,
         const.pri 1,
         stack 8,
         retn
     );
 
-handle_pool_generation:
+collection_generation:
     __emit(
         load.s.pri id,
         load.s.alt size,
@@ -503,21 +504,21 @@ handle_pool_generation:
         retn
     );
 
-handle_pool_refused:
+collection_refuse:
     return false;
 }
 
-stock bool:SSI@HandlePool_Retire(next[], prev[], size, id, bool:generations) {
+stock bool:SSI@Collection_Retire(next[], prev[], size, id, bool:generations) {
     __emit(
         load.s.pri id,
         zero.alt,
-        jsless handle_pool_refused,
+        jsless collection_refuse,
         load.s.alt size,
-        jsgeq handle_pool_refused,
+        jsgeq collection_refuse,
         load.s.alt prev,
         lidx,
         load.s.alt size,
-        jsgrtr handle_pool_refused,
+        jsgrtr collection_refuse,
         push.pri,
         load.s.pri id,
         load.s.alt next,
@@ -544,13 +545,13 @@ stock bool:SSI@HandlePool_Retire(next[], prev[], size, id, bool:generations) {
         add.c 2,
         stor.i,
         load.s.pri generations,
-        jnz handle_pool_generation,
+        jnz collection_generation,
         const.pri 1,
         stack 8,
         retn
     );
 
-handle_pool_generation:
+collection_generation:
     __emit(
         load.s.pri id,
         load.s.alt size,
@@ -563,17 +564,17 @@ handle_pool_generation:
         retn
     );
 
-handle_pool_refused:
+collection_refuse:
     return false;
 }
 
-stock bool:SSI@HandlePool_Recycle(&count, &free, prev[], size, id) {
+stock bool:SSI@Collection_Recycle(&count, &free, prev[], size, id) {
     __emit(
         load.s.pri id,
         zero.alt,
-        jsless handle_pool_refused,
+        jsless collection_refuse,
         load.s.alt size,
-        jsgeq handle_pool_refused,
+        jsgeq collection_refuse,
         load.s.alt prev,
         idxaddr,
         push.pri,
@@ -582,7 +583,7 @@ stock bool:SSI@HandlePool_Recycle(&count, &free, prev[], size, id) {
         load.s.pri size,
         shl.c.pri 1,
         add.c 2,
-        jneq handle_pool_refused,
+        jneq collection_refuse,
         lref.s.alt free,
         load.s.pri size,
         shl.c.pri 1,
@@ -598,17 +599,17 @@ stock bool:SSI@HandlePool_Recycle(&count, &free, prev[], size, id) {
         retn
     );
 
-handle_pool_refused:
+collection_refuse:
     return false;
 }
 
-stock bool:SSI@HandlePool_Contains(const prev[], size, id) {
+stock bool:SSI@Collection_Contains(const prev[], size, id) {
     __emit(
         load.s.pri id,
         zero.alt,
-        jsless handle_pool_absent,
+        jsless collection_absent,
         load.s.alt size,
-        jsgeq handle_pool_absent,
+        jsgeq collection_absent,
         load.s.alt prev,
         lidx,
         load.s.alt size,
@@ -616,21 +617,21 @@ stock bool:SSI@HandlePool_Contains(const prev[], size, id) {
         retn
     );
 
-handle_pool_absent:
+collection_absent:
     return false;
 }
 
-stock SSI@HandlePool_Generation(const prev[], const generations[], size, id) {
+stock SSI@Collection_Generation(const prev[], const generations[], size, id) {
     __emit(
         load.s.pri id,
         zero.alt,
-        jsless handle_pool_absent,
+        jsless collection_absent,
         load.s.alt size,
-        jsgeq handle_pool_absent,
+        jsgeq collection_absent,
         load.s.alt prev,
         lidx,
         load.s.alt size,
-        jsgrtr handle_pool_absent,
+        jsgrtr collection_absent,
         load.s.pri id,
         load.s.alt generations,
         lidx,
@@ -639,21 +640,21 @@ stock SSI@HandlePool_Generation(const prev[], const generations[], size, id) {
         retn
     );
 
-handle_pool_absent:
+collection_absent:
     return -1;
 }
 
-stock bool:SSI@HandlePool_Alive(const prev[], const generations[], size, id, generation) {
+stock bool:SSI@Collection_Alive(const prev[], const generations[], size, id, generation) {
     __emit(
         load.s.pri id,
         zero.alt,
-        jsless handle_pool_absent,
+        jsless collection_absent,
         load.s.alt size,
-        jsgeq handle_pool_absent,
+        jsgeq collection_absent,
         load.s.alt prev,
         lidx,
         load.s.alt size,
-        jsgrtr handle_pool_absent,
+        jsgrtr collection_absent,
         load.s.pri id,
         load.s.alt generations,
         lidx,
@@ -664,21 +665,21 @@ stock bool:SSI@HandlePool_Alive(const prev[], const generations[], size, id, gen
         retn
     );
 
-handle_pool_absent:
+collection_absent:
     return false;
 }
 
-stock SSI@HandlePool_Ticket(const prev[], const generations[], size, id) {
+stock SSI@Collection_Ticket(const prev[], const generations[], size, id) {
     __emit(
         load.s.pri id,
         zero.alt,
-        jsless handle_pool_absent,
+        jsless collection_absent,
         load.s.alt size,
-        jsgeq handle_pool_absent,
+        jsgeq collection_absent,
         load.s.alt prev,
         lidx,
         load.s.alt size,
-        jsgrtr handle_pool_absent,
+        jsgrtr collection_absent,
         const.pri cellmax,
         load.s.alt size,
         xchg,
@@ -699,15 +700,15 @@ stock SSI@HandlePool_Ticket(const prev[], const generations[], size, id) {
         retn
     );
 
-handle_pool_absent:
+collection_absent:
     return -1;
 }
 
-stock SSI@HandlePool_Redeem(const prev[], const generations[], size, ticket) {
+stock SSI@Collection_Redeem(const prev[], const generations[], size, ticket) {
     __emit(
         load.s.pri ticket,
         zero.alt,
-        jsless handle_pool_absent,
+        jsless collection_absent,
         load.s.alt size,
         xchg,
         sdiv.alt,
@@ -717,7 +718,7 @@ stock SSI@HandlePool_Redeem(const prev[], const generations[], size, ticket) {
         load.s.alt prev,
         lidx,
         load.s.alt size,
-        jsgrtr handle_pool_absent,
+        jsgrtr collection_absent,
         const.pri cellmax,
         load.s.alt size,
         xchg,
@@ -732,17 +733,17 @@ stock SSI@HandlePool_Redeem(const prev[], const generations[], size, ticket) {
         xchg,
         sdiv.alt,
         load.s.pri -8,
-        jneq handle_pool_absent,
+        jneq collection_absent,
         load.s.pri -4,
         stack 8,
         retn
     );
 
-handle_pool_absent:
+collection_absent:
     return -1;
 }
 
-stock bool:SSI@HandlePool_Clear(&count, &free, next[], prev[], size, bool:generations) {
+stock bool:SSI@Collection_Clear(&count, &free, next[], prev[], size, bool:generations) {
     if (generations) {
         for (new id = next[size]; id != size; id = next[id]) {
             prev[size + 2 + id] += 1;
@@ -761,7 +762,7 @@ stock bool:SSI@HandlePool_Clear(&count, &free, next[], prev[], size, bool:genera
     return true;
 }
 
-stock bool:SSI@HandlePool_Add(&count, next[], prev[], size, id) {
+stock bool:SSI@Collection_Add(&count, next[], prev[], size, id) {
     if (id < 0) {
         return false;
     }
@@ -788,19 +789,19 @@ stock bool:SSI@HandlePool_Add(&count, next[], prev[], size, id) {
     return true;
 }
 
-stock bool:SSI@GroupPool_Add(next[], prev[], group[], count[], size, groups, groupid, value) {
+stock bool:SSI@CollectionGroup_Add(next[], prev[], group[], count[], size, groups, groupid, value) {
     __emit(
         load.s.pri value,
         load.s.alt size,
-        jgeq group_set_refuse,
+        jgeq collection_group_refuse,
         load.s.pri groupid,
         load.s.alt groups,
-        jgeq group_set_refuse,
+        jgeq collection_group_refuse,
         load.s.pri value,
         load.s.alt group,
         lidx,
         const.alt -1,
-        jneq group_set_refuse,
+        jneq collection_group_refuse,
         load.s.pri size,
         load.s.alt groupid,
         add,
@@ -845,33 +846,33 @@ stock bool:SSI@GroupPool_Add(next[], prev[], group[], count[], size, groups, gro
         retn
     );
 
-group_set_refuse:
+collection_group_refuse:
     return false;
 }
 
-stock SSI@GroupPool_Group(const group[], size, value) {
+stock SSI@CollectionGroup_Group(const group[], size, value) {
     __emit(
         load.s.pri value,
         load.s.alt size,
-        jgeq group_set_none,
+        jgeq collection_group_none,
         load.s.pri value,
         load.s.alt group,
         lidx,
         retn
     );
 
-group_set_none:
+collection_group_none:
     return -1;
 }
 
-stock bool:SSI@GroupPool_Contains(const group[], size, groups, groupid, value) {
+stock bool:SSI@CollectionGroup_Contains(const group[], size, groups, groupid, value) {
     __emit(
         load.s.pri value,
         load.s.alt size,
-        jgeq group_set_refuse,
+        jgeq collection_group_refuse,
         load.s.pri groupid,
         load.s.alt groups,
-        jgeq group_set_refuse,
+        jgeq collection_group_refuse,
         load.s.pri value,
         load.s.alt group,
         lidx,
@@ -880,37 +881,37 @@ stock bool:SSI@GroupPool_Contains(const group[], size, groups, groupid, value) {
         retn
     );
 
-group_set_refuse:
+collection_group_refuse:
     return false;
 }
 
-stock SSI@GroupPool_Alloc(next[], prev[], group[], count[], &free, &fresh, size, groups, groupid) {
+stock SSI@CollectionGroup_Alloc(next[], prev[], group[], count[], &free, &fresh, size, groups, groupid) {
     __emit(
         load.s.pri groupid,
         load.s.alt groups,
-        jgeq group_pool_refuse,
+        jgeq collection_group_refuse,
         lref.s.pri free,
         const.alt -1,
-        jeq group_pool_fresh,
+        jeq collection_group_fresh,
         stor.pri SSI@member,
         load.s.alt prev,
         lidx,
         sref.s.pri free,
-        jump group_pool_link
+        jump collection_group_link
     );
 
-group_pool_fresh:
+collection_group_fresh:
     __emit(
         lref.s.pri fresh,
         load.s.alt size,
-        jeq group_pool_refuse,
+        jeq collection_group_refuse,
         stor.pri SSI@member,
         add.c 1,
         sref.s.pri fresh,
-        jump group_pool_link
+        jump collection_group_link
     );
 
-group_pool_link:
+collection_group_link:
     __emit(
         load.s.pri size,
         load.s.alt groupid,
@@ -956,22 +957,22 @@ group_pool_link:
         retn
     );
 
-group_pool_refuse:
+collection_group_refuse:
     return -1;
 }
 
-stock bool:SSI@GroupPool_Remove(next[], prev[], group[], count[], &free, size, id) {
+stock bool:SSI@CollectionGroup_Remove(next[], prev[], group[], count[], &free, size, id) {
     __emit(
         load.s.pri id,
         load.s.alt size,
-        jgeq group_pool_refuse,
+        jgeq collection_group_refuse,
         load.s.pri id,
         load.s.alt group,
         idxaddr,
         stor.pri SSI@cell,
         load.i,
         const.alt -1,
-        jeq group_pool_refuse,
+        jeq collection_group_refuse,
         load.s.alt count,
         idxaddr,
         dec.i,
@@ -1011,15 +1012,15 @@ stock bool:SSI@GroupPool_Remove(next[], prev[], group[], count[], &free, size, i
         retn
     );
 
-group_pool_refuse:
+collection_group_refuse:
     return false;
 }
 
-stock bool:SSI@GroupPool_Clear(next[], prev[], group[], count[], &free, size, groups, groupid) {
+stock bool:SSI@CollectionGroup_Clear(next[], prev[], group[], count[], &free, size, groups, groupid) {
     __emit(
         load.s.pri groupid,
         load.s.alt groups,
-        jgeq group_pool_refuse,
+        jgeq collection_group_refuse,
         load.s.pri size,
         load.s.alt groupid,
         add,
@@ -1031,7 +1032,7 @@ stock bool:SSI@GroupPool_Clear(next[], prev[], group[], count[], &free, size, gr
         stor.pri SSI@loop,
         load.pri SSI@member,
         load.alt SSI@anchor,
-        jeq group_pool_cleared,
+        jeq collection_group_cleared,
         load.s.alt group,
         idxaddr,
         move.alt,
@@ -1052,7 +1053,7 @@ stock bool:SSI@GroupPool_Clear(next[], prev[], group[], count[], &free, size, gr
         sctrl 6
     );
 
-group_pool_cleared:
+collection_group_cleared:
     __emit(
         load.pri SSI@anchor,
         load.s.alt next,
@@ -1076,11 +1077,11 @@ group_pool_cleared:
         retn
     );
 
-group_pool_refuse:
+collection_group_refuse:
     return false;
 }
 
-stock SSI@HandlePool_Next(const prev[], size, id, bool:used) {
+stock SSI@Collection_Next(const prev[], size, id, bool:used) {
     while (++id < size) {
         if ((prev[id] <= size) == used) {
             return id;
@@ -1090,11 +1091,11 @@ stock SSI@HandlePool_Next(const prev[], size, id, bool:used) {
     return -1;
 }
 
-stock SSI@GroupPool_Pick(groupid = -1) {
+stock SSI@CollectionGroup_Pick(groupid = -1) {
     return groupid;
 }
 
-stock SSI@GroupPool_Next(const group[], size, value, groupid, bool:used) {
+stock SSI@CollectionGroup_Next(const group[], size, value, groupid, bool:used) {
     if (groupid == -1) {
         while (++value < size) {
             if ((group[value] != -1) == used) {
@@ -1132,9 +1133,9 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
 
 /**
  * Declares the collection `%0`, with the structure picked by the brackets,
- * static when the declaration is. `Collection<Generation>:` declares a handle
- * pool that counts generations. On an indexed pool or a group collection it is
- * an error.
+ * static when the declaration is. `Collection<Generation>:` declares a plain
+ * collection that counts generations. On an indexed or a group collection it
+ * is an error.
  *
  *     static
  *         Collection:Business<MAX_BUSINESSES>,
@@ -1153,55 +1154,55 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
 #define SSI_COLLECTION_KIND_Generation|||%0|||%1||| SSI_COLLECTION_DECLARE_A:%0[]C|||%1,,|||1|||
 
 #define SSI_COLLECTION_DECLARE_A:%0[%2]%3|||%1|||%6||| SSI_COLLECTION_DECLARE_B%3|||%0|||%2|||%1|||%6|||
-#define SSI_COLLECTION_DECLARE_B[]C|||%0|||%2|||%1,,|||%6||| SSI_COLLECTION_HANDLE_ONLY_%6 SSI_IndexedPool_Declare(%0,%2,%1)
+#define SSI_COLLECTION_DECLARE_B[]C|||%0|||%2|||%1,,|||%6||| SSI_COLLECTION_NO_GENERATION_%6 SSI_CollectionIndex_Declare(%0,%2,%1)
 #define SSI_COLLECTION_DECLARE_BC|||%0|||%2|||%1,%4,%5|||%6||| SSI_COLLECTION_DECLARE_C%5X|||%0|||%1|||%4|||%6|||
-#define SSI_COLLECTION_DECLARE_CX|||%0|||%1|||%4|||%6||| SSI_HandlePool_Declare(%0,%1,%6)
-#define SSI_COLLECTION_DECLARE_C,X|||%0|||%1|||%4|||%6||| SSI_COLLECTION_HANDLE_ONLY_%6 SSI_GroupPool_Declare(%0,%1,%4)
-#define SSI_COLLECTION_HANDLE_ONLY_0
-#define SSI_COLLECTION_HANDLE_ONLY_1 SSI@generation[Generation_works_on_handle_pools_only],
+#define SSI_COLLECTION_DECLARE_CX|||%0|||%1|||%4|||%6||| SSI_Collection_Declare(%0,%1,%6)
+#define SSI_COLLECTION_DECLARE_C,X|||%0|||%1|||%4|||%6||| SSI_COLLECTION_NO_GENERATION_%6 SSI_CollectionGroup_Declare(%0,%1,%4)
+#define SSI_COLLECTION_NO_GENERATION_0
+#define SSI_COLLECTION_NO_GENERATION_1 SSI@generation[Generation_works_on_plain_collections_only],
 
 /**
- * `Name<SIZE>` is a handle pool. It hands out the ids of one tag, takes them
- * back, checks them and walks them. Each of these takes the same time with ten
- * ids in use or with a hundred thousand, and a walk costs one step for each id
- * in use. The ids in use form a doubly linked list: `next` holds the id after
- * each one, and its last cell is the anchor, where a walk starts and ends.
- * `prev` holds the id before each id in use, never more than `size`. For an id
- * not in use, it holds the next free id written as `size * 2 + 1 - id`, always
- * more than `size`, so the free ids form a stack. A retired id holds
- * `size * 2 + 2`. The next id handed out is the one given back last, or else
- * the lowest never used, and it goes back in front of the id that was after it.
- * The same layout holds the ids given to it with `Collection_Add`, such as the
- * players and vehicles of iterator.inc.
+ * `Name<SIZE>` hands out the ids of one tag, takes them back, checks them and
+ * walks them. Each of these takes the same time with ten ids in use or with a
+ * hundred thousand, and a walk costs one step for each id in use. The ids in
+ * use form a doubly linked list: `next` holds the id after each one, and its
+ * last cell is the anchor, where a walk starts and ends. `prev` holds the id
+ * before each id in use, never more than `size`. For an id not in use, it
+ * holds the next free id written as `size * 2 + 1 - id`, always more than
+ * `size`, so the free ids form a stack. A retired id holds `size * 2 + 2`. The
+ * next id handed out is the one given back last, or else the lowest never
+ * used, and it goes back in front of the id that was after it. The same layout
+ * holds the ids given to it with `Collection_Add`, such as the players and
+ * vehicles of iterator.inc.
  *
  * `prev` has one cell after the anchor that nothing reads. pawncc refuses
- * `{ 2, 1, ... }` for two cells, and that cell gives the `...` of a pool of
- * one id something to fill.
+ * `{ 2, 1, ... }` for two cells, and that cell gives the `...` of a collection
+ * of one id something to fill.
  *
  * `Collection<Generation>:Name<SIZE>` has `size` more cells after that one,
  * holding the generation of each id. A generation is counted up when its id is
  * taken out, retired or cleared. The calls on generations pass that end of
- * `prev` as an array, so on a pool without it they fail at compile time on the
- * bounds of `prev`.
+ * `prev` as an array, so on a collection without it they fail at compile time
+ * on the bounds of `prev`.
  */
-#define SSI_HandlePool_Declare(%0,%1,%2) \
+#define SSI_Collection_Declare(%0,%1,%2) \
     %0@SSI_next[_:(%1) + 1] = { _:(%1), ... }, \
     %0@SSI_prev[_:(%1) * (%2 + 1) + 2] = { _:(%1) * 2, _:(%1) * 2 - 1, ... }, \
     %0@SSI_count, \
     %0@SSI_free
 
-#define SSI_HandlePool_Alloc(%0) (%0:SSI@tag SSI@HandlePool_Alloc(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1))
-#define SSI_HandlePool_Add(%0,%1) SSI@HandlePool_Add(%0@SSI_count, %0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
-#define SSI_HandlePool_Remove(%0,%1) SSI@HandlePool_Remove(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)), sizeof %0@SSI_prev != sizeof %0@SSI_next + 1)
-#define SSI_HandlePool_Retire(%0,%1) SSI@HandlePool_Retire(%0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)), sizeof %0@SSI_prev != sizeof %0@SSI_next + 1)
-#define SSI_HandlePool_Recycle(%0,%1) SSI@HandlePool_Recycle(%0@SSI_count, %0@SSI_free, %0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
-#define SSI_HandlePool_Contains(%0,%1) SSI@HandlePool_Contains(%0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
-#define SSI_HandlePool_Count(%0) (%0@SSI_count)
-#define SSI_HandlePool_Clear(%0) SSI@HandlePool_Clear(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, sizeof %0@SSI_prev != sizeof %0@SSI_next + 1)
-#define SSI_HandlePool_Generation(%0,%1) SSI@HandlePool_Generation(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
-#define SSI_HandlePool_Alive(%0,%1,%2) SSI@HandlePool_Alive(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)), %2)
-#define SSI_HandlePool_Ticket(%0,%1) SSI@HandlePool_Ticket(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
-#define SSI_HandlePool_Redeem(%0,%1) (%0:SSI@tag SSI@HandlePool_Redeem(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, %1))
+#define SSI_Collection_Alloc(%0) (%0:SSI@tag SSI@Collection_Alloc(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1))
+#define SSI_Collection_Add(%0,%1) SSI@Collection_Add(%0@SSI_count, %0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
+#define SSI_Collection_Remove(%0,%1) SSI@Collection_Remove(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)), sizeof %0@SSI_prev != sizeof %0@SSI_next + 1)
+#define SSI_Collection_Retire(%0,%1) SSI@Collection_Retire(%0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)), sizeof %0@SSI_prev != sizeof %0@SSI_next + 1)
+#define SSI_Collection_Recycle(%0,%1) SSI@Collection_Recycle(%0@SSI_count, %0@SSI_free, %0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
+#define SSI_Collection_Contains(%0,%1) SSI@Collection_Contains(%0@SSI_prev, sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
+#define SSI_Collection_Count(%0) (%0@SSI_count)
+#define SSI_Collection_Clear(%0) SSI@Collection_Clear(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, sizeof %0@SSI_next - 1, sizeof %0@SSI_prev != sizeof %0@SSI_next + 1)
+#define SSI_Collection_Generation(%0,%1) SSI@Collection_Generation(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
+#define SSI_Collection_Alive(%0,%1,%2) SSI@Collection_Alive(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)), %2)
+#define SSI_Collection_Ticket(%0,%1) SSI@Collection_Ticket(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
+#define SSI_Collection_Redeem(%0,%1) (%0:SSI@tag SSI@Collection_Redeem(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, %1))
 
 /**
  * One more than a number of indexes, keeping its tag.
@@ -1209,29 +1210,28 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
 #define SSI_COLLECTION_ONE_MORE(%0) ((%0) + (%0) / (%0))
 
 /**
- * `Name[COUNT]<SIZE>` is an indexed pool: a handle pool for each index, kept
- * in rows of the same arrays, so the functions of a handle pool run on a row.
- * When the number of indexes is tagged, the index must carry that tag. Every
- * call checks the index and answers as an empty pool when the index is out of
- * range. `foreach` does not check it, so walk only a valid index. Each row of
- * `prev` has the cell nothing reads, as a handle pool has, and `next` and
- * `prev` have a row nothing reads after the last index, for a pool of one
- * index.
+ * `Name[COUNT]<SIZE>` is a `Name<SIZE>` for each index, kept in rows of the
+ * same arrays, so the functions of `Name<SIZE>` run on a row. When the number
+ * of indexes is tagged, the index must carry that tag. Every call checks the
+ * index and answers as an empty collection when the index is out of range.
+ * `foreach` does not check it, so walk only a valid index. Each row of `prev`
+ * has the cell nothing reads, as `Name<SIZE>` has, and `next` and `prev` have
+ * a row nothing reads after the last index, for a collection of one index.
  */
-#define SSI_IndexedPool_Declare(%0,%1,%2) \
+#define SSI_CollectionIndex_Declare(%0,%1,%2) \
     %0@SSI_next[SSI_COLLECTION_ONE_MORE(%1)][_:(%2) + 1] = { { _:(%2), ... }, ... }, \
     %0@SSI_prev[SSI_COLLECTION_ONE_MORE(%1)][_:(%2) + 2] = { { _:(%2) * 2, _:(%2) * 2 - 1, ... }, ... }, \
     %0@SSI_count[%1], \
     %0@SSI_free[%1]
 
-#define SSI_IndexedPool_Alloc(%0,%1) (%0:SSI@tag ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? SSI@HandlePool_Alloc(%0@SSI_count[(%1)], %0@SSI_free[(%1)], %0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1) : -1))
-#define SSI_IndexedPool_Add(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@HandlePool_Add(%0@SSI_count[(%1)], %0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2))))
-#define SSI_IndexedPool_Remove(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@HandlePool_Remove(%0@SSI_count[(%1)], %0@SSI_free[(%1)], %0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2)), false))
-#define SSI_IndexedPool_Retire(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@HandlePool_Retire(%0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2)), false))
-#define SSI_IndexedPool_Recycle(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@HandlePool_Recycle(%0@SSI_count[(%1)], %0@SSI_free[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2))))
-#define SSI_IndexedPool_Contains(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@HandlePool_Contains(%0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2))))
-#define SSI_IndexedPool_Count(%0,%1) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? %0@SSI_count[(%1)] : 0)
-#define SSI_IndexedPool_Clear(%0,%1) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@HandlePool_Clear(%0@SSI_count[(%1)], %0@SSI_free[(%1)], %0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, false))
+#define SSI_CollectionIndex_Alloc(%0,%1) (%0:SSI@tag ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? SSI@Collection_Alloc(%0@SSI_count[(%1)], %0@SSI_free[(%1)], %0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1) : -1))
+#define SSI_CollectionIndex_Add(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@Collection_Add(%0@SSI_count[(%1)], %0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2))))
+#define SSI_CollectionIndex_Remove(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@Collection_Remove(%0@SSI_count[(%1)], %0@SSI_free[(%1)], %0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2)), false))
+#define SSI_CollectionIndex_Retire(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@Collection_Retire(%0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2)), false))
+#define SSI_CollectionIndex_Recycle(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@Collection_Recycle(%0@SSI_count[(%1)], %0@SSI_free[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2))))
+#define SSI_CollectionIndex_Contains(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@Collection_Contains(%0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, _:(%0:SSI@tag SSI@id = (%2))))
+#define SSI_CollectionIndex_Count(%0,%1) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? %0@SSI_count[(%1)] : 0)
+#define SSI_CollectionIndex_Clear(%0,%1) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@Collection_Clear(%0@SSI_count[(%1)], %0@SSI_free[(%1)], %0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, false))
 
 /**
  * `Name<GROUPS, SIZE>` shares one range of values out among groups, each value
@@ -1243,23 +1243,23 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
  * group. The ids it hands out itself come from a stack held in the `prev` of
  * the ids given back, with `free` holding the top of that stack and the lowest
  * id never used. `next`, `prev` and `group` end in a cell nothing reads, so a
- * pool of one value still leaves each `...` something to fill, and the size is
- * `sizeof group - 1`.
+ * collection of one value still leaves each `...` something to fill, and the
+ * size is `sizeof group - 1`.
  */
-#define SSI_GroupPool_Declare(%0,%1,%2) \
+#define SSI_CollectionGroup_Declare(%0,%1,%2) \
     %0@SSI_next[_:(%2) + _:(%1) + 1] = { 0, 1, ... }, \
     %0@SSI_prev[_:(%2) + _:(%1) + 1] = { 0, 1, ... }, \
     %0@SSI_group[_:(%2) + 1] = { -1, ... }, \
     %0@SSI_count[_:(%1)], \
     %0@SSI_free[2] = { -1, 0 }
 
-#define SSI_GroupPool_Alloc(%0,%1) (%0:SSI@tag SSI@GroupPool_Alloc(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], %0@SSI_free[1], (sizeof %0@SSI_group - 1), sizeof %0@SSI_count, _:(%1)))
-#define SSI_GroupPool_Add(%0,%1,%2) SSI@GroupPool_Add(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, (sizeof %0@SSI_group - 1), sizeof %0@SSI_count, _:(%1), _:(%2))
-#define SSI_GroupPool_Remove(%0,%1,%2) SSI@GroupPool_Remove(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], (sizeof %0@SSI_group - 1), _:(%2))
-#define SSI_GroupPool_Clear(%0,%1) SSI@GroupPool_Clear(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], (sizeof %0@SSI_group - 1), sizeof %0@SSI_count, _:(%1))
-#define SSI_GroupPool_Group(%0,%1,%2) SSI@GroupPool_Group(%0@SSI_group, (sizeof %0@SSI_group - 1), _:(%2))
-#define SSI_GroupPool_Contains(%0,%1,%2) SSI@GroupPool_Contains(%0@SSI_group, (sizeof %0@SSI_group - 1), sizeof %0@SSI_count, _:(%1), _:(%2))
-#define SSI_GroupPool_Count(%0,%1) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? %0@SSI_count[SSI@index] : 0)
+#define SSI_CollectionGroup_Alloc(%0,%1) (%0:SSI@tag SSI@CollectionGroup_Alloc(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], %0@SSI_free[1], (sizeof %0@SSI_group - 1), sizeof %0@SSI_count, _:(%1)))
+#define SSI_CollectionGroup_Add(%0,%1,%2) SSI@CollectionGroup_Add(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, (sizeof %0@SSI_group - 1), sizeof %0@SSI_count, _:(%1), _:(%2))
+#define SSI_CollectionGroup_Remove(%0,%1,%2) SSI@CollectionGroup_Remove(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], (sizeof %0@SSI_group - 1), _:(%2))
+#define SSI_CollectionGroup_Clear(%0,%1) SSI@CollectionGroup_Clear(%0@SSI_next, %0@SSI_prev, %0@SSI_group, %0@SSI_count, %0@SSI_free[0], (sizeof %0@SSI_group - 1), sizeof %0@SSI_count, _:(%1))
+#define SSI_CollectionGroup_Group(%0,%1,%2) SSI@CollectionGroup_Group(%0@SSI_group, (sizeof %0@SSI_group - 1), _:(%2))
+#define SSI_CollectionGroup_Contains(%0,%1,%2) SSI@CollectionGroup_Contains(%0@SSI_group, (sizeof %0@SSI_group - 1), sizeof %0@SSI_count, _:(%1), _:(%2))
+#define SSI_CollectionGroup_Count(%0,%1) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? %0@SSI_count[SSI@index] : 0)
 
 /**
  * Makes `SSI@state` and the name of a loop variable one symbol: the state an
@@ -1270,8 +1270,9 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
 /**
  * @brief      Walk the values a collection does not hold, lowest first.
  *
- * The free ids of a pool or of one index, the values of a group collection in
- * no group with `Name<>`, or the values not in one group with `Name<group>`.
+ * The free ids of a plain collection or of one index, the values of a group
+ * collection in no group with `Name<>`, or the values not in one group with
+ * `Name<group>`.
  *
  *     foreach (new Business:businessid : None(Business)) {
  *     }
@@ -1294,8 +1295,8 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
 #define All@SSI_loop|||%9|||%1|||(%3)||| SSI_COLLECTION_WALK|||All|||%9|||%1|||%3|||
 
 /**
- * @brief      Walk the indexes of an indexed pool, or the groups of a group
- *             collection, that hold nothing.
+ * @brief      Walk the indexes of an indexed collection, or the groups of a
+ *             group collection, that hold nothing.
  *
  *     foreach (new factionid : Empty(FactionVehicle[])) {
  *     }
@@ -1332,17 +1333,17 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
 
 #define SSI_COLLECTION_WALK|||%0|||%9|||%1|||%3||| %9%1=%9(-1);_:(%1=%9(SSI_COLLECTION_A:%3<>Y|||%0|||(,(_:%1))))!=-1;
 
-#define SSI_HandlePool_None(%0,%1) SSI@HandlePool_Next(%0@SSI_prev, sizeof %0@SSI_next - 1, %1, false)
-#define SSI_HandlePool_All(%0,%1) SSI@HandlePool_Next(%0@SSI_prev, sizeof %0@SSI_next - 1, %1, true)
-#define SSI_IndexedPool_None(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? SSI@HandlePool_Next(%0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, %2, false) : -1)
-#define SSI_IndexedPool_All(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? SSI@HandlePool_Next(%0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, %2, true) : -1)
-#define SSI_IndexedPool_Empty(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 0, 0)
-#define SSI_IndexedPool_NonEmpty(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 1, cellmax)
-#define SSI_IndexedPool_Full(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, sizeof %0@SSI_next[] - 1, cellmax)
-#define SSI_IndexedPool_NonFull(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 0, sizeof %0@SSI_next[] - 2)
-#define SSI_GroupPool_None(%0,%1,%2) SSI@GroupPool_Next(%0@SSI_group, (sizeof %0@SSI_group - 1), %2, SSI@GroupPool_Pick(%1), false)
-#define SSI_GroupPool_All(%0,%1,%2) SSI@GroupPool_Next(%0@SSI_group, (sizeof %0@SSI_group - 1), %2, SSI@GroupPool_Pick(%1), true)
-#define SSI_GroupPool_Empty(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 0, 0)
-#define SSI_GroupPool_NonEmpty(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 1, cellmax)
-#define SSI_GroupPool_Full(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, (sizeof %0@SSI_group - 1), cellmax)
-#define SSI_GroupPool_NonFull(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 0, (sizeof %0@SSI_group - 1) - 1)
+#define SSI_Collection_None(%0,%1) SSI@Collection_Next(%0@SSI_prev, sizeof %0@SSI_next - 1, %1, false)
+#define SSI_Collection_All(%0,%1) SSI@Collection_Next(%0@SSI_prev, sizeof %0@SSI_next - 1, %1, true)
+#define SSI_CollectionIndex_None(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? SSI@Collection_Next(%0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, %2, false) : -1)
+#define SSI_CollectionIndex_All(%0,%1,%2) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? SSI@Collection_Next(%0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, %2, true) : -1)
+#define SSI_CollectionIndex_Empty(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 0, 0)
+#define SSI_CollectionIndex_NonEmpty(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 1, cellmax)
+#define SSI_CollectionIndex_Full(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, sizeof %0@SSI_next[] - 1, cellmax)
+#define SSI_CollectionIndex_NonFull(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 0, sizeof %0@SSI_next[] - 2)
+#define SSI_CollectionGroup_None(%0,%1,%2) SSI@CollectionGroup_Next(%0@SSI_group, (sizeof %0@SSI_group - 1), %2, SSI@CollectionGroup_Pick(%1), false)
+#define SSI_CollectionGroup_All(%0,%1,%2) SSI@CollectionGroup_Next(%0@SSI_group, (sizeof %0@SSI_group - 1), %2, SSI@CollectionGroup_Pick(%1), true)
+#define SSI_CollectionGroup_Empty(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 0, 0)
+#define SSI_CollectionGroup_NonEmpty(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 1, cellmax)
+#define SSI_CollectionGroup_Full(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, (sizeof %0@SSI_group - 1), cellmax)
+#define SSI_CollectionGroup_NonFull(%0,%1,%2) SSI@Count_Next(%0@SSI_count, sizeof %0@SSI_count, %2 + SSI@whole%1, 0, (sizeof %0@SSI_group - 1) - 1)

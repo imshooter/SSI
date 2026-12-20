@@ -62,7 +62,7 @@ static stock
  * @param      first  Index of the first argument passed on, a constant.
  */
 forward ___(first);
-#define ___(%0) SSI@VaSpread(%0)
+#define ___(%0) SSI@Va_Spread(%0)
 
 /**
  * # Internal
@@ -87,9 +87,9 @@ static stock SSI_VaSpreadRaw() {
         bounds 0,
         stor.pri SSI@vaTop,
         sref.alt SSI@vaTop,
-        jump ssi_va_raw,
+        jump va_raw,
         stor.pri SSI@vaFrom,
-        jump ssi_va_raw,
+        jump va_raw,
         stor.pri SSI@vaFrom,
         lctrl 4,
         add,
@@ -102,7 +102,7 @@ static stock SSI_VaSpreadRaw() {
         load.alt SSI@vaFrom,
         sub,
         zero.alt,
-        jsgeq ssi_va_raw,
+        jsgeq va_raw,
         addr.pri 8,
         stor.pri SSI@vaFrom,
         zero.pri,
@@ -120,7 +120,7 @@ static stock SSI_VaSpreadRaw() {
         sctrl 6
     );
 
-ssi_va_raw:
+va_raw:
     return 0;
 }
 
@@ -443,7 +443,7 @@ static stock SSI_VaPatchInternal(first) {
     return start;
 }
 
-stock SSI@VaSpread(first) {
+stock SSI@Va_Spread(first) {
     new const
         start = SSI_VaPatchInternal(first)
     ;

@@ -117,19 +117,19 @@ stock SSI@Amx_Sample() {
         retn,
         call SSI@Amx_Sample,
         call.pri,
-        jump ssi_amx_sample,
-        jzer ssi_amx_sample,
-        jnz ssi_amx_sample,
-        jeq ssi_amx_sample,
-        jneq ssi_amx_sample,
-        jless ssi_amx_sample,
-        jleq ssi_amx_sample,
-        jgrtr ssi_amx_sample,
-        jgeq ssi_amx_sample,
-        jsless ssi_amx_sample,
-        jsleq ssi_amx_sample,
-        jsgrtr ssi_amx_sample,
-        jsgeq ssi_amx_sample,
+        jump amx_sample,
+        jzer amx_sample,
+        jnz amx_sample,
+        jeq amx_sample,
+        jneq amx_sample,
+        jless amx_sample,
+        jleq amx_sample,
+        jgrtr amx_sample,
+        jgeq amx_sample,
+        jsless amx_sample,
+        jsleq amx_sample,
+        jsgrtr amx_sample,
+        jsgeq amx_sample,
         shl,
         shr,
         sshr,
@@ -197,7 +197,7 @@ stock SSI@Amx_Sample() {
         break
     );
 
-ssi_amx_sample:
+amx_sample:
     return 0;
 }
 

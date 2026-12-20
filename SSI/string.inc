@@ -332,7 +332,7 @@ forward String_UrlDecode(output[], const input[], size = sizeof (output));
  * # Internal
  */
 
-static stock bool:SSI@String_IsTrimmed(character, const chars[]) {
+static stock bool:SSI_StringIsTrimmedInternal(character, const chars[]) {
     if (chars[0] == EOS) {
         return character != EOS && character <= ' ';
     }
@@ -346,7 +346,7 @@ static stock bool:SSI@String_IsTrimmed(character, const chars[]) {
     return false;
 }
 
-static stock SSI@String_HexDigit(character) {
+static stock SSI_StringHexDigitInternal(character) {
     if ('0' <= character <= '9') {
         return character - '0';
     }
@@ -401,7 +401,7 @@ stock String_Trim(string[], const chars[] = "", STRING_EDGE:edge = STRING_EDGE_B
     ;
 
     if (edge & STRING_EDGE_RIGHT) {
-        while (length != 0 && SSI@String_IsTrimmed(string[length - 1], chars)) {
+        while (length != 0 && SSI_StringIsTrimmedInternal(string[length - 1], chars)) {
             --length;
         }
 
@@ -409,7 +409,7 @@ stock String_Trim(string[], const chars[] = "", STRING_EDGE:edge = STRING_EDGE_B
     }
 
     if (edge & STRING_EDGE_LEFT) {
-        while (start != length && SSI@String_IsTrimmed(string[start], chars)) {
+        while (start != length && SSI_StringIsTrimmedInternal(string[start], chars)) {
             ++start;
         }
 
@@ -676,8 +676,8 @@ stock String_UrlDecode(output[], const input[], size = sizeof (output)) {
             character = ' ';
         } else if (character == '%') {
             new const
-                high = SSI@String_HexDigit(input[i]),
-                low  = (high == -1) ? -1 : SSI@String_HexDigit(input[i + 1])
+                high = SSI_StringHexDigitInternal(input[i]),
+                low  = (high == -1) ? -1 : SSI_StringHexDigitInternal(input[i + 1])
             ;
 
             if (low != -1) {

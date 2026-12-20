@@ -186,14 +186,14 @@ forward Dictionary_Value(Dictionary:dictionary<>, entry);
 #define Dictionary_Value(%0,%1) SSI_DICTIONARY_A:%0<>Y|||Value|||(,%1)
 
 #define SSI_DICTIONARY_A:%0<%1>%2|||%3|||(%4) SSI_DICTIONARY_B%2|||%0|||%3|||(%4)
-#define SSI_DICTIONARY_B<>Y|||%0|||%3|||(%4) SSI_StringMap_%3(%0%4)
-#define SSI_DICTIONARY_BY|||%0|||%3|||(%4) SSI_KeyMap_%3(%0%4)
+#define SSI_DICTIONARY_B<>Y|||%0|||%3|||(%4) SSI_DictionaryText_%3(%0%4)
+#define SSI_DICTIONARY_BY|||%0|||%3|||(%4) SSI_Dictionary_%3(%0%4)
 
 /**
  * # Internal
  */
 
-stock SSI@KeyMap_Slot(const slot[], const keys[], slots, key) {
+stock SSI@Dictionary_Slot(const slot[], const keys[], slots, key) {
     __emit(
         load.s.pri key,
         smul.c -1640531535,
@@ -209,16 +209,16 @@ stock SSI@KeyMap_Slot(const slot[], const keys[], slots, key) {
         load.s.alt slot,
         lidx,
         const.alt -1,
-        jeq key_map_empty,
+        jeq dictionary_empty,
         load.s.alt keys,
         lidx,
         load.s.alt key,
-        jneq key_map_next,
+        jneq dictionary_next,
         load.pri SSI@slot,
         retn
     );
 
-key_map_next:
+dictionary_next:
     __emit(
         load.pri SSI@slot,
         add.c 1,
@@ -230,20 +230,20 @@ key_map_next:
         load.s.alt slot,
         lidx,
         const.alt -1,
-        jeq key_map_empty,
+        jeq dictionary_empty,
         load.s.alt keys,
         lidx,
         load.s.alt key,
-        jneq key_map_next,
+        jneq dictionary_next,
         load.pri SSI@slot,
         retn
     );
 
-key_map_empty:
+dictionary_empty:
     return -2 - SSI@slot;
 }
 
-stock bool:SSI@KeyMap_Get(const slot[], const keys[], const values[], slots, key, &value) {
+stock bool:SSI@Dictionary_Get(const slot[], const keys[], const values[], slots, key, &value) {
     __emit(
         load.s.pri key,
         smul.c -1640531535,
@@ -260,11 +260,11 @@ stock bool:SSI@KeyMap_Get(const slot[], const keys[], const values[], slots, key
         lidx,
         stor.pri SSI@entry,
         const.alt -1,
-        jeq key_map_absent,
+        jeq dictionary_absent,
         load.s.alt keys,
         lidx,
         load.s.alt key,
-        jneq key_map_next,
+        jneq dictionary_next,
         load.pri SSI@entry,
         load.s.alt values,
         lidx,
@@ -273,7 +273,7 @@ stock bool:SSI@KeyMap_Get(const slot[], const keys[], const values[], slots, key
         retn
     );
 
-key_map_next:
+dictionary_next:
     __emit(
         load.pri SSI@slot,
         add.c 1,
@@ -286,11 +286,11 @@ key_map_next:
         lidx,
         stor.pri SSI@entry,
         const.alt -1,
-        jeq key_map_absent,
+        jeq dictionary_absent,
         load.s.alt keys,
         lidx,
         load.s.alt key,
-        jneq key_map_next,
+        jneq dictionary_next,
         load.pri SSI@entry,
         load.s.alt values,
         lidx,
@@ -299,11 +299,11 @@ key_map_next:
         retn
     );
 
-key_map_absent:
+dictionary_absent:
     return false;
 }
 
-stock bool:SSI@KeyMap_Set(&count, &free, next[], prev[], slot[], keys[], values[], slots, size, key, value) {
+stock bool:SSI@Dictionary_Set(&count, &free, next[], prev[], slot[], keys[], values[], slots, size, key, value) {
     __emit(
         load.s.pri key,
         smul.c -1640531535,
@@ -320,11 +320,11 @@ stock bool:SSI@KeyMap_Set(&count, &free, next[], prev[], slot[], keys[], values[
         lidx,
         stor.pri SSI@entry,
         const.alt -1,
-        jeq key_map_insert,
+        jeq dictionary_insert,
         load.s.alt keys,
         lidx,
         load.s.alt key,
-        jneq key_map_next,
+        jneq dictionary_next,
         load.pri SSI@entry,
         load.s.alt values,
         idxaddr,
@@ -335,7 +335,7 @@ stock bool:SSI@KeyMap_Set(&count, &free, next[], prev[], slot[], keys[], values[
         retn
     );
 
-key_map_next:
+dictionary_next:
     __emit(
         load.pri SSI@slot,
         add.c 1,
@@ -348,11 +348,11 @@ key_map_next:
         lidx,
         stor.pri SSI@entry,
         const.alt -1,
-        jeq key_map_insert,
+        jeq dictionary_insert,
         load.s.alt keys,
         lidx,
         load.s.alt key,
-        jneq key_map_next,
+        jneq dictionary_next,
         load.pri SSI@entry,
         load.s.alt values,
         idxaddr,
@@ -363,11 +363,11 @@ key_map_next:
         retn
     );
 
-key_map_insert:
+dictionary_insert:
     __emit(
         lref.s.pri free,
         load.s.alt size,
-        jeq key_map_full,
+        jeq dictionary_full,
         stor.pri SSI@entry,
         load.s.alt next,
         lidx,
@@ -426,11 +426,11 @@ key_map_insert:
         retn
     );
 
-key_map_full:
+dictionary_full:
     return false;
 }
 
-stock bool:SSI@KeyMap_Remove(&count, &free, next[], prev[], slot[], const keys[], slots, size, key) {
+stock bool:SSI@Dictionary_Remove(&count, &free, next[], prev[], slot[], const keys[], slots, size, key) {
     __emit(
         load.s.pri key,
         smul.c -1640531535,
@@ -447,15 +447,15 @@ stock bool:SSI@KeyMap_Remove(&count, &free, next[], prev[], slot[], const keys[]
         lidx,
         stor.pri SSI@entry,
         const.alt -1,
-        jeq key_map_absent,
+        jeq dictionary_absent,
         load.s.alt keys,
         lidx,
         load.s.alt key,
-        jeq key_map_found,
-        jump key_map_next
+        jeq dictionary_found,
+        jump dictionary_next
     );
 
-key_map_next:
+dictionary_next:
     __emit(
         load.pri SSI@hole,
         add.c 1,
@@ -468,15 +468,15 @@ key_map_next:
         lidx,
         stor.pri SSI@entry,
         const.alt -1,
-        jeq key_map_absent,
+        jeq dictionary_absent,
         load.s.alt keys,
         lidx,
         load.s.alt key,
-        jneq key_map_next,
-        jump key_map_found
+        jneq dictionary_next,
+        jump dictionary_found
     );
 
-key_map_found:
+dictionary_found:
     __emit(
         load.pri SSI@entry,
         load.s.alt prev,
@@ -528,7 +528,7 @@ key_map_found:
         lidx,
         stor.pri SSI@entry,
         const.alt -1,
-        jeq key_map_done,
+        jeq dictionary_done,
         load.s.alt keys,
         lidx,
         smul.c -1640531535,
@@ -575,7 +575,7 @@ key_map_found:
         sctrl 6
     );
 
-key_map_done:
+dictionary_done:
     __emit(
         load.pri SSI@hole,
         load.s.alt slot,
@@ -587,11 +587,11 @@ key_map_done:
         retn
     );
 
-key_map_absent:
+dictionary_absent:
     return false;
 }
 
-stock SSI@StringMap_Find(const slot[], const hashes[], const keys[], const values[], pack[], slots, cells, const key[], &value) {
+stock SSI@DictionaryText_Find(const slot[], const hashes[], const keys[], const values[], pack[], slots, cells, const key[], &value) {
     strpack(pack, key, cells + 1);
 
     __emit(
@@ -614,16 +614,16 @@ stock SSI@StringMap_Find(const slot[], const hashes[], const keys[], const value
         stor.pri SSI@hash,
         load.pri SSI@cell,
         shl.c.pri 24,
-        jzer string_map_hashed,
+        jzer dictionary_text_hashed,
         load.pri SSI@loop,
         sctrl 6
     );
 
-string_map_hashed:
+dictionary_text_hashed:
     __emit(
         load.pri SSI@cells,
         load.s.alt cells,
-        jsgrtr string_map_long,
+        jsgrtr dictionary_text_long,
         load.pri SSI@hash,
         shr.c.pri 1,
         load.s.alt slots,
@@ -645,16 +645,16 @@ string_map_hashed:
         lidx,
         stor.pri SSI@entry,
         const.alt -1,
-        jeq string_map_absent,
+        jeq dictionary_text_absent,
         load.s.alt hashes,
         lidx,
         load.alt SSI@hash,
-        jeq string_map_compare,
+        jeq dictionary_text_compare,
         load.pri SSI@loop,
         sctrl 6
     );
 
-string_map_compare:
+dictionary_text_compare:
     __emit(
         load.pri SSI@entry,
         load.s.alt cells,
@@ -672,9 +672,9 @@ string_map_compare:
         move.alt,
         load.pri SSI@from,
         load.i,
-        jneq string_map_differ,
+        jneq dictionary_text_differ,
         shl.c.pri 24,
-        jzer string_map_found,
+        jzer dictionary_text_found,
         load.pri SSI@at,
         add.c 4,
         stor.pri SSI@at,
@@ -685,13 +685,13 @@ string_map_compare:
         sctrl 6
     );
 
-string_map_differ:
+dictionary_text_differ:
     __emit(
         load.pri SSI@loop,
         sctrl 6
     );
 
-string_map_found:
+dictionary_text_found:
     __emit(
         load.pri SSI@entry,
         load.s.alt values,
@@ -701,21 +701,21 @@ string_map_found:
         retn
     );
 
-string_map_absent:
+dictionary_text_absent:
     return -2 - SSI@slot;
 
-string_map_long:
+dictionary_text_long:
     return -1;
 }
 
-stock bool:SSI@StringMap_Set(&count, &free, next[], prev[], slot[], hashes[], keys[], values[], pack[], slots, size, cells, length, const key[], value) {
-    SSI@hole = SSI@StringMap_Find(slot, hashes, keys, values, pack, slots, cells, key, SSI@value);
+stock bool:SSI@DictionaryText_Set(&count, &free, next[], prev[], slot[], hashes[], keys[], values[], pack[], slots, size, cells, length, const key[], value) {
+    SSI@hole = SSI@DictionaryText_Find(slot, hashes, keys, values, pack, slots, cells, key, SSI@value);
 
     __emit(
         load.pri SSI@hole,
         const.alt -1,
-        jeq string_map_refuse,
-        jsgrtr string_map_update,
+        jeq dictionary_text_refuse,
+        jsgrtr dictionary_text_update,
         load.s.pri length,
         const.alt 3,
         and,
@@ -737,10 +737,10 @@ stock bool:SSI@StringMap_Set(&count, &free, next[], prev[], slot[], hashes[], ke
         add.c 1,
         shl.c.pri 1,
         pop.alt,
-        jsless string_map_refuse,
+        jsless dictionary_text_refuse,
         lref.s.pri free,
         load.s.alt size,
-        jeq string_map_refuse,
+        jeq dictionary_text_refuse,
         stor.pri SSI@entry,
         load.s.alt next,
         lidx,
@@ -811,7 +811,7 @@ stock bool:SSI@StringMap_Set(&count, &free, next[], prev[], slot[], hashes[], ke
         retn
     );
 
-string_map_update:
+dictionary_text_update:
     __emit(
         load.pri SSI@entry,
         load.s.alt values,
@@ -823,17 +823,17 @@ string_map_update:
         retn
     );
 
-string_map_refuse:
+dictionary_text_refuse:
     return false;
 }
 
-stock bool:SSI@StringMap_Remove(&count, &free, next[], prev[], slot[], const hashes[], const keys[], const values[], pack[], slots, size, cells, const key[]) {
-    SSI@hole = SSI@StringMap_Find(slot, hashes, keys, values, pack, slots, cells, key, SSI@value);
+stock bool:SSI@DictionaryText_Remove(&count, &free, next[], prev[], slot[], const hashes[], const keys[], const values[], pack[], slots, size, cells, const key[]) {
+    SSI@hole = SSI@DictionaryText_Find(slot, hashes, keys, values, pack, slots, cells, key, SSI@value);
 
     __emit(
         load.pri SSI@hole,
         const.alt 0,
-        jsless string_map_absent,
+        jsless dictionary_text_absent,
         load.pri SSI@entry,
         load.s.alt prev,
         lidx,
@@ -884,7 +884,7 @@ stock bool:SSI@StringMap_Remove(&count, &free, next[], prev[], slot[], const has
         lidx,
         stor.pri SSI@entry,
         const.alt -1,
-        jeq string_map_done,
+        jeq dictionary_text_done,
         load.s.alt hashes,
         lidx,
         shr.c.pri 1,
@@ -927,7 +927,7 @@ stock bool:SSI@StringMap_Remove(&count, &free, next[], prev[], slot[], const has
         sctrl 6
     );
 
-string_map_done:
+dictionary_text_done:
     __emit(
         load.pri SSI@hole,
         load.s.alt slot,
@@ -939,11 +939,11 @@ string_map_done:
         retn
     );
 
-string_map_absent:
+dictionary_text_absent:
     return false;
 }
 
-stock SSI@StringMap_Key(key[], size, &first) {
+stock SSI@DictionaryText_Key(key[], size, &first) {
     __emit(
         push.s size,
         push.s first,
@@ -954,7 +954,7 @@ stock SSI@StringMap_Key(key[], size, &first) {
     );
 }
 
-stock SSI@KeyMap_Clear(&count, &free, next[], prev[], slot[], const keys[], slots, size) {
+stock SSI@Dictionary_Clear(&count, &free, next[], prev[], slot[], const keys[], slots, size) {
     for (new entry = next[size]; entry != size; entry = next[entry]) {
         new
             mixed = keys[entry] * -1640531535,
@@ -977,7 +977,7 @@ stock SSI@KeyMap_Clear(&count, &free, next[], prev[], slot[], const keys[], slot
     prev[size] = size;
 }
 
-stock SSI@StringMap_Clear(&count, &free, next[], prev[], slot[], const hashes[], slots, size) {
+stock SSI@DictionaryText_Clear(&count, &free, next[], prev[], slot[], const hashes[], slots, size) {
     for (new entry = next[size]; entry != size; entry = next[entry]) {
         new
             at = (hashes[entry] >>> 1) % slots
@@ -1017,8 +1017,8 @@ stock SSI@StringMap_Clear(&count, &free, next[], prev[], slot[], const hashes[],
 #define Dictionary:%0<%1> SSI_DICTIONARY_DECLARE_A:%0|||%1,,|||
 
 #define SSI_DICTIONARY_DECLARE_A:%0|||%1,%4,%5||| SSI_DICTIONARY_DECLARE_B%5X|||%0|||%1|||%4|||
-#define SSI_DICTIONARY_DECLARE_BX|||%0|||%1|||%4||| SSI_KeyMap_Declare(%0,%1)
-#define SSI_DICTIONARY_DECLARE_B,X|||%0|||%1|||%4||| SSI_StringMap_Declare(%0,%1,%4)
+#define SSI_DICTIONARY_DECLARE_BX|||%0|||%1|||%4||| SSI_Dictionary_Declare(%0,%1)
+#define SSI_DICTIONARY_DECLARE_B,X|||%0|||%1|||%4||| SSI_DictionaryText_Declare(%0,%1,%4)
 
 /**
  * `Name<SIZE>` keeps its keys in a table with twice as many slots as its
@@ -1026,11 +1026,11 @@ stock SSI@StringMap_Clear(&count, &free, next[], prev[], slot[], const hashes[],
  * its hash points to and takes the next empty one. Removing a key pulls back
  * the keys after it that belong before the hole, so no slot is ever left marked
  * and a search stops at the first empty slot. The entries, which hold the key
- * and the value, form a handle pool: an entry keeps its id while it lives, and
- * `foreach` walks them. Its `prev` has the cell nothing reads, as a handle pool
- * has.
+ * and the value, form a `Collection:Name<SIZE>`: an entry keeps its id while it
+ * lives, and `foreach` walks them. Its `prev` has the cell nothing reads, as a
+ * collection has.
  */
-#define SSI_KeyMap_Declare(%0,%1) \
+#define SSI_Dictionary_Declare(%0,%1) \
     %0@SSI_slot[_:(%1) * 2] = { -1, ... }, \
     %0@SSI_key[_:(%1)], \
     %0@SSI_value[_:(%1)], \
@@ -1039,14 +1039,14 @@ stock SSI@StringMap_Clear(&count, &free, next[], prev[], slot[], const hashes[],
     %0@SSI_count, \
     %0@SSI_free
 
-#define SSI_KeyMap_Set(%0,%1,%2) SSI@KeyMap_Set(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_key, %0@SSI_value, sizeof %0@SSI_slot, sizeof %0@SSI_key, _:(%1), _:(%2))
-#define SSI_KeyMap_Get(%0,%1,%2) SSI@KeyMap_Get(%0@SSI_slot, %0@SSI_key, %0@SSI_value, sizeof %0@SSI_slot, _:(%1), _:%2)
-#define SSI_KeyMap_Contains(%0,%1) (SSI@KeyMap_Slot(%0@SSI_slot, %0@SSI_key, sizeof %0@SSI_slot, _:(%1)) >= 0)
-#define SSI_KeyMap_Remove(%0,%1) SSI@KeyMap_Remove(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_key, sizeof %0@SSI_slot, sizeof %0@SSI_key, _:(%1))
-#define SSI_KeyMap_Count(%0) (%0@SSI_count)
-#define SSI_KeyMap_Clear(%0) SSI@KeyMap_Clear(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_key, sizeof %0@SSI_slot, sizeof %0@SSI_key)
-#define SSI_KeyMap_Key(%0,%1) (%0@SSI_key[_:(%1)])
-#define SSI_KeyMap_Value(%0,%1) (%0@SSI_value[_:(%1)])
+#define SSI_Dictionary_Set(%0,%1,%2) SSI@Dictionary_Set(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_key, %0@SSI_value, sizeof %0@SSI_slot, sizeof %0@SSI_key, _:(%1), _:(%2))
+#define SSI_Dictionary_Get(%0,%1,%2) SSI@Dictionary_Get(%0@SSI_slot, %0@SSI_key, %0@SSI_value, sizeof %0@SSI_slot, _:(%1), _:%2)
+#define SSI_Dictionary_Contains(%0,%1) (SSI@Dictionary_Slot(%0@SSI_slot, %0@SSI_key, sizeof %0@SSI_slot, _:(%1)) >= 0)
+#define SSI_Dictionary_Remove(%0,%1) SSI@Dictionary_Remove(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_key, sizeof %0@SSI_slot, sizeof %0@SSI_key, _:(%1))
+#define SSI_Dictionary_Count(%0) (%0@SSI_count)
+#define SSI_Dictionary_Clear(%0) SSI@Dictionary_Clear(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_key, sizeof %0@SSI_slot, sizeof %0@SSI_key)
+#define SSI_Dictionary_Key(%0,%1) (%0@SSI_key[_:(%1)])
+#define SSI_Dictionary_Value(%0,%1) (%0@SSI_value[_:(%1)])
 
 /**
  * `Name<SIZE, LENGTH>` packs a key four characters to a cell and hashes it one
@@ -1055,7 +1055,7 @@ stock SSI@StringMap_Clear(&count, &free, next[], prev[], slot[], const hashes[],
  * matches. The packing buffer holds two cells more than `LENGTH`, so the
  * functions read `LENGTH` back with `sizeof`. A packed key uses fewer cells.
  */
-#define SSI_StringMap_Declare(%0,%1,%2) \
+#define SSI_DictionaryText_Declare(%0,%1,%2) \
     %0@SSI_slot[_:(%1) * 2] = { -1, ... }, \
     %0@SSI_hash[_:(%1)], \
     %0@SSI_key[_:(%1) * (((%2) + 1) char)], \
@@ -1066,11 +1066,11 @@ stock SSI@StringMap_Clear(&count, &free, next[], prev[], slot[], const hashes[],
     %0@SSI_free, \
     %0@SSI_pack[(%2) + 2]
 
-#define SSI_StringMap_Set(%0,%1,%2) SSI@StringMap_Set(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, sizeof %0@SSI_hash, (sizeof %0@SSI_pack - 1) char, sizeof %0@SSI_pack - 2, %1, _:(%2))
-#define SSI_StringMap_Get(%0,%1,%2) (SSI@found = SSI@StringMap_Find(%0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, (sizeof %0@SSI_pack - 1) char, %1, _:%2) >= 0)
-#define SSI_StringMap_Contains(%0,%1) (SSI@StringMap_Find(%0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, (sizeof %0@SSI_pack - 1) char, %1, SSI@value) >= 0)
-#define SSI_StringMap_Remove(%0,%1) SSI@StringMap_Remove(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, sizeof %0@SSI_hash, (sizeof %0@SSI_pack - 1) char, %1)
-#define SSI_StringMap_Count(%0) (%0@SSI_count)
-#define SSI_StringMap_Clear(%0) SSI@StringMap_Clear(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_hash, sizeof %0@SSI_slot, sizeof %0@SSI_hash)
-#define SSI_StringMap_Key(%0,%1,%2) SSI@StringMap_Key(%2, sizeof (%2), %0@SSI_key[_:(%1) * ((sizeof %0@SSI_pack - 1) char)])
-#define SSI_StringMap_Value(%0,%1) (%0@SSI_value[_:(%1)])
+#define SSI_DictionaryText_Set(%0,%1,%2) SSI@DictionaryText_Set(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, sizeof %0@SSI_hash, (sizeof %0@SSI_pack - 1) char, sizeof %0@SSI_pack - 2, %1, _:(%2))
+#define SSI_DictionaryText_Get(%0,%1,%2) (SSI@found = SSI@DictionaryText_Find(%0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, (sizeof %0@SSI_pack - 1) char, %1, _:%2) >= 0)
+#define SSI_DictionaryText_Contains(%0,%1) (SSI@DictionaryText_Find(%0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, (sizeof %0@SSI_pack - 1) char, %1, SSI@value) >= 0)
+#define SSI_DictionaryText_Remove(%0,%1) SSI@DictionaryText_Remove(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, sizeof %0@SSI_hash, (sizeof %0@SSI_pack - 1) char, %1)
+#define SSI_DictionaryText_Count(%0) (%0@SSI_count)
+#define SSI_DictionaryText_Clear(%0) SSI@DictionaryText_Clear(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_hash, sizeof %0@SSI_slot, sizeof %0@SSI_hash)
+#define SSI_DictionaryText_Key(%0,%1,%2) SSI@DictionaryText_Key(%2, sizeof (%2), %0@SSI_key[_:(%1) * ((sizeof %0@SSI_pack - 1) char)])
+#define SSI_DictionaryText_Value(%0,%1) (%0@SSI_value[_:(%1)])
