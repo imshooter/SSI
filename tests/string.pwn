@@ -218,3 +218,32 @@ test Urls() {
     ASSERT_EQ(String_UrlEncode(small, "ab c"), 2);
     ASSERT_SAME(small, "ab");
 }
+
+test UrlEncodeFull() {
+    new
+        small[3],
+        encoded[32]
+    ;
+
+    ASSERT_EQ(String_UrlEncode(small, "abc"), 2);
+    ASSERT_SAME(small, "ab");
+    ASSERT_EQ(String_UrlEncode(small, "a~"), 2);
+    ASSERT_SAME(small, "a~");
+    ASSERT_EQ(String_UrlEncode(encoded, "Az09-_.~"), 8);
+    ASSERT_SAME(encoded, "Az09-_.~");
+    ASSERT_EQ(String_UrlEncode(encoded, "a\233b"), 5);
+    ASSERT_SAME(encoded, "a%E9b");
+}
+
+test PadLeftMany() {
+    new
+        text[8] = "ab"
+    ;
+
+    ASSERT_EQ(String_Pad(text, 6, "xy", STRING_EDGE_LEFT), 6);
+    ASSERT_SAME(text, "xyxyab");
+
+    text = "abc";
+    ASSERT_EQ(String_Pad(text, 6, "-", STRING_EDGE_BOTH), 6);
+    ASSERT_SAME(text, "-abc--");
+}
