@@ -39,10 +39,10 @@
  *         return 1;
  *     }
  *
- * The callback returns what they all returned, joined with `&` when
- * its default return is `1` and with `|` when it is `0`. A hook that returns
- * `~0` or `~1` ends the chain there: the callback returns `0` or `1` and nothing
- * after that hook runs. A hook can be written for a state, as a public can:
+ * The callback returns what they all returned, joined with `&` when its default
+ * return is `1` and with `|` when it is `0`. A hook that returns `~0` or `~1`
+ * ends the chain there: the callback returns `0` or `1` and nothing after that
+ * hook runs. A hook can be written for a state, as a public can:
  * `hook OnPlayerSpawn(playerid) <round:running>`. In a state it does not name,
  * the hook does nothing.
  *
@@ -100,74 +100,6 @@
     #define SSI_HOOKS_FUNCTIONS (64)
 #endif
 
-/**
- * # Functions
- */
-
-/**
- * @brief      Declare a hook of a callback, with `early` or `late` one that
- *             runs before its other hooks or after its public, with `native`
- *             a hook of a native, or with `function` or `stock` a hook of a
- *             function of the script.
- *
- *     hook OnPlayerDisconnect(playerid, reason) {
- *         return 1;
- *     }
- */
-#define hook%0(%1) forward SSI_UNIQUE<@H_%0@...>(%1);SSI_UNIQUE<@H_%0@...>(%1)
-
-/**
- * @brief      Set the default return of a callback: `1` joins the returns of its
- *             hooks with `&`, `0` with `|`.
- *
- *     DEFINE_HOOK_RETURN__(OnPlayerReachGoal, 1);
- */
-#define DEFINE_HOOK_RETURN__(%0,%1) forward @Hr_%0();@Hr_%0(){return(%1);}forward @Hr_%0()
-
-/**
- * @brief      Declare an event: a callback the script raises itself by calling
- *             it as a function, which runs its hooks.
- *
- *     event OnPlayerReachGoal(playerid, goal);
- *
- *     ReachGoal(playerid, goal) {
- *         return call OnPlayerReachGoal(playerid, goal);
- *     }
- *
- * The event is a public that returns `0`, so it answers `0` until a hook
- * answers. Raising it costs about 1.8 us less than `CallLocalFunction`, keeps
- * the tags of its arguments, passes strings by reference and is checked by the
- * compiler. The script answers it with hooks, never with a public.
- */
-#define event%0(%1) forward%0(%1);public%0(%1){return 0;}forward%0(%1)
-
-/**
- * @brief      Raise an event declared with `event`: its hooks run, and it
- *             answers what they joined. A plain call does the same, and `call`
- *             marks the call as an event.
- *
- *     call OnPlayerReachGoal(playerid, goal);
- *
- * The event's name starts with `On`, as callbacks do.
- */
-#define call%0\32;On%1(%2) On%1(%2)
-
-#define @H_%0\32; @H_
-#define @H_native%0@%1(%2);%3>(%4) SSI@HT%0:A:B:;(N)(%1)(%2)
-#define @H_function%0@%1(%2);%3>(%4) SSI@HT%0:A:B:;(F)(%1)(%2)
-#define @H_stock%0@%1(%2);%3>(%4) SSI@HT%0:A:B:;(F)(%1)(%2)
-#define SSI@HT%9\32;%0:%1:%2:%3;(%4)(%5)(%6) SSI@H%4%2(%1)(%0)(%5)(%6)
-#define SSI@HNA(%0)(%1)(%2)(%3) %1:%0@Hn@%2(%3);forward @Hi@%0@%2();@Hi@%0@%2(){__emit(sysreq.c %0,call %0@Hn@%2);}%1:%0@Hn@%2(%3)
-#define SSI@HNB(%0)(%1)(%2)(%3) %1@Hn@%2(%3);forward @Hi@%1@%2();@Hi@%1@%2(){__emit(sysreq.c %1,call %1@Hn@%2);}%1@Hn@%2(%3)
-#define SSI@HFA(%0)(%1)(%2)(%3) %1:%0@Hn@%2(%3);forward @Hi@%0@%2();@Hi@%0@%2(){__emit(call %0,call %0@Hn@%2);}%1:%0@Hn@%2(%3)
-#define SSI@HFB(%0)(%1)(%2)(%3) %1@Hn@%2(%3);forward @Hi@%1@%2();@Hi@%1@%2(){__emit(call %1,call %1@Hn@%2);}%1@Hn@%2(%3)
-#define @H_early%0@%1(%2);%3>(%4) @H_%0@@E%1(%2);@H_%0@@E%1(%4)
-#define @H_late%0@%1(%2);%3>(%4) @H_%0@@L%1(%2);@H_%0@@L%1(%4)
-
-/**
- * # Internal
- */
-
 static enum {
     SSI_OP_LOAD_PRI = 1,
     SSI_OP_LOAD_S_PRI = 3,
@@ -205,7 +137,7 @@ static enum {
     SSI_OP_CASETBL = 130,
     SSI_OP_NOP = 134,
     SSI_OP_BREAK = 137
-}
+};
 
 static enum E_SSI_HOOK_FUNCTION {
     E_SSI_HOOK_TARGET,
@@ -213,7 +145,7 @@ static enum E_SSI_HOOK_FUNCTION {
     E_SSI_HOOK_BODY,
     E_SSI_HOOK_NEXT,
     E_SSI_HOOK_HEAD
-}
+};
 
 static stock
     SSI@hookAt,
@@ -358,6 +290,74 @@ static stock const SSI@hookCallbacks[][] = {
     !"Streamer_OnItemStreamOut",
     !"Streamer_OnPluginError"
 };
+
+/**
+ * # Functions
+ */
+
+/**
+ * @brief      Declare a hook of a callback, with `early` or `late` one that
+ *             runs before its other hooks or after its public, with `native`
+ *             a hook of a native, or with `function` or `stock` a hook of a
+ *             function of the script.
+ *
+ *     hook OnPlayerDisconnect(playerid, reason) {
+ *         return 1;
+ *     }
+ */
+#define hook%0(%1) forward SSI_UNIQUE<@H_%0@...>(%1);SSI_UNIQUE<@H_%0@...>(%1)
+
+/**
+ * @brief      Set the default return of a callback: `1` joins the returns of its
+ *             hooks with `&`, `0` with `|`.
+ *
+ *     DEFINE_HOOK_RETURN__(OnPlayerReachGoal, 1);
+ */
+#define DEFINE_HOOK_RETURN__(%0,%1) forward @Hr_%0();@Hr_%0(){return(%1);}forward @Hr_%0()
+
+/**
+ * @brief      Declare an event: a callback the script raises itself by calling
+ *             it as a function, which runs its hooks.
+ *
+ *     event OnPlayerReachGoal(playerid, goal);
+ *
+ *     ReachGoal(playerid, goal) {
+ *         return call OnPlayerReachGoal(playerid, goal);
+ *     }
+ *
+ * The event is a public that returns `0`, so it answers `0` until a hook
+ * answers. Raising it costs about 1.8 us less than `CallLocalFunction`, keeps
+ * the tags of its arguments, passes strings by reference and is checked by the
+ * compiler. The script answers it with hooks, never with a public.
+ */
+#define event%0(%1) forward%0(%1);public%0(%1){return 0;}forward%0(%1)
+
+/**
+ * @brief      Raise an event declared with `event`: its hooks run, and it
+ *             answers what they joined. A plain call does the same, and `call`
+ *             marks the call as an event.
+ *
+ *     call OnPlayerReachGoal(playerid, goal);
+ *
+ * The event's name starts with `On`, as callbacks do.
+ */
+#define call%0\32;On%1(%2) On%1(%2)
+
+#define @H_%0\32; @H_
+#define @H_native%0@%1(%2);%3>(%4) SSI@HT%0:A:B:;(N)(%1)(%2)
+#define @H_function%0@%1(%2);%3>(%4) SSI@HT%0:A:B:;(F)(%1)(%2)
+#define @H_stock%0@%1(%2);%3>(%4) SSI@HT%0:A:B:;(F)(%1)(%2)
+#define SSI@HT%9\32;%0:%1:%2:%3;(%4)(%5)(%6) SSI@H%4%2(%1)(%0)(%5)(%6)
+#define SSI@HNA(%0)(%1)(%2)(%3) %1:%0@Hn@%2(%3);forward @Hi@%0@%2();@Hi@%0@%2(){__emit(sysreq.c %0,call %0@Hn@%2);}%1:%0@Hn@%2(%3)
+#define SSI@HNB(%0)(%1)(%2)(%3) %1@Hn@%2(%3);forward @Hi@%1@%2();@Hi@%1@%2(){__emit(sysreq.c %1,call %1@Hn@%2);}%1@Hn@%2(%3)
+#define SSI@HFA(%0)(%1)(%2)(%3) %1:%0@Hn@%2(%3);forward @Hi@%0@%2();@Hi@%0@%2(){__emit(call %0,call %0@Hn@%2);}%1:%0@Hn@%2(%3)
+#define SSI@HFB(%0)(%1)(%2)(%3) %1@Hn@%2(%3);forward @Hi@%1@%2();@Hi@%1@%2(){__emit(call %1,call %1@Hn@%2);}%1@Hn@%2(%3)
+#define @H_early%0@%1(%2);%3>(%4) @H_%0@@E%1(%2);@H_%0@@E%1(%4)
+#define @H_late%0@%1(%2);%3>(%4) @H_%0@@L%1(%2);@H_%0@@L%1(%4)
+
+/**
+ * # Internal
+ */
 
 #define SSI@NOP8 nop, nop, nop, nop, nop, nop, nop, nop
 #define SSI@NOP64 SSI@NOP8, SSI@NOP8, SSI@NOP8, SSI@NOP8, SSI@NOP8, SSI@NOP8, SSI@NOP8, SSI@NOP8
@@ -550,7 +550,7 @@ static stock SSI_HooksFindInternal(const name[]) {
     while (low <= high) {
         new const
             middle = (low + high) >>> 1,
-            order = SSI_HooksMatchInternal(middle, name)
+            order  = SSI_HooksMatchInternal(middle, name)
         ;
 
         if (order == 0) {
@@ -586,7 +586,7 @@ static stock bool:SSI_HooksServerInternal(const callback[]) {
     while (low <= high) {
         new const
             middle = (low + high) >>> 1,
-            order = strcmp(callback, SSI@hookCallbacks[middle])
+            order  = strcmp(callback, SSI@hookCallbacks[middle])
         ;
 
         if (order == 0) {
@@ -655,7 +655,7 @@ static stock SSI_HooksOpcodesInternal() {
 
     for (new i = 1; i != SSI@hookCellCount; ++i) {
         new const
-            cell = SSI@hookCells[i][0],
+            cell   = SSI@hookCells[i][0],
             opcode = SSI@hookCells[i][1]
         ;
 
@@ -687,7 +687,7 @@ static stock SSI_HooksDecodeInternal(cell) {
     while (low <= high) {
         new const
             middle = (low + high) >>> 1,
-            value = SSI@hookCells[middle][0]
+            value  = SSI@hookCells[middle][0]
         ;
 
         if (value == cell) {
@@ -872,19 +872,13 @@ static stock SSI_HooksCallTargetInternal(address, bool:joinAnd) {
     }
 }
 
-/**
- * `early` hooks are named `@H_OnX@@E..` and `late` ones `@H_OnX@@L..`, so the
- * chain calls the marks `E`, none and `L` in turn, the public before `L`. A
- * plain hook of the include whose suffix is `@E` or `@L` ends right after it,
- * where a marked one goes on with its own suffix.
- */
 static stock SSI_HooksChainInternal(first, last, length, original, defaultReturn) {
     static const
         marks[] = {'E', 0, 'L'}
     ;
 
     new const
-        start = SSI@hookAt,
+        start        = SSI@hookAt,
         bool:joinAnd = defaultReturn == 1
     ;
 
@@ -910,10 +904,10 @@ static stock SSI_HooksChainInternal(first, last, length, original, defaultReturn
 
             for (new i = first; i != last; ++i) {
                 new const
-                    here = SSI@Amx_Read(SSI_HooksEntryInternal(i)),
+                    here        = SSI@Amx_Read(SSI_HooksEntryInternal(i)),
                     bool:marked = SSI_HooksByteInternal(i, 4 + length) == '@' && SSI_HooksByteInternal(i, 6 + length) != 0,
-                    tag = marked ? SSI_HooksByteInternal(i, 5 + length) : 0,
-                    mark = (tag == 'E' || tag == 'L') ? tag : 0
+                    tag         = marked ? SSI_HooksByteInternal(i, 5 + length) : 0,
+                    mark        = (tag == 'E' || tag == 'L') ? tag : 0
                 ;
 
                 if (here > previous && here < address && mark == marks[pass]) {
@@ -984,14 +978,14 @@ static stock bool:SSI_HooksSameInternal(index, const name[], length) {
 }
 
 static stock SSI_HooksSortInternal() {
-    for (new i = 1; i < SSI@hookCount; ++i) {
+    for (new i = 1; i != SSI@hookCount; ++i) {
         if (SSI_HooksCompareInternal(i - 1, i) <= 0) {
             continue;
         }
 
         new const
             address = SSI@Amx_Read(SSI_HooksEntryInternal(i)),
-            name = SSI@Amx_Read(SSI_HooksEntryInternal(i) + 4)
+            name    = SSI@Amx_Read(SSI_HooksEntryInternal(i) + 4)
         ;
 
         new
@@ -1001,8 +995,8 @@ static stock SSI_HooksSortInternal() {
         while (j != 0) {
             new const
                 before = SSI_HooksEntryInternal(j - 1),
-                a = SSI@amxBase + SSI@Amx_Read(before + 4),
-                b = SSI@amxBase + name
+                a      = SSI@amxBase + SSI@Amx_Read(before + 4),
+                b      = SSI@amxBase + name
             ;
 
             new
@@ -1077,7 +1071,7 @@ static stock SSI_HooksBuildInternal(bool:apply) {
         bool:renamed
     ;
 
-    for (new first; first < SSI@hookCount; ) {
+    for (new first; first != SSI@hookCount; ) {
         if (!SSI_HooksPrefixInternal(first, "@H_")) {
             ++first;
             continue;
@@ -1099,7 +1093,7 @@ static stock SSI_HooksBuildInternal(bool:apply) {
         format(name, sizeof name, "@Hr_%s", callback);
 
         new const
-            setter = SSI_HooksFindInternal(name),
+            setter    = SSI_HooksFindInternal(name),
             bool:init = strequal(callback, "OnGameModeInit") || strequal(callback, "OnFilterScriptInit")
         ;
 
@@ -1114,10 +1108,10 @@ static stock SSI_HooksBuildInternal(bool:apply) {
         }
 
         new const
-            original = SSI_HooksFindInternal(name),
-            entry = (original == -1) ? 0 : SSI@Amx_Read(SSI_HooksEntryInternal(original)),
+            original    = SSI_HooksFindInternal(name),
+            entry       = (original == -1) ? 0 : SSI@Amx_Read(SSI_HooksEntryInternal(original)),
             bool:silent = !init && original != -1 && defaultReturn == 0 && SSI_HooksSilentInternal(entry),
-            chain = SSI_HooksChainInternal(first, last, length, silent ? -1 : original, defaultReturn)
+            chain       = SSI_HooksChainInternal(first, last, length, silent ? -1 : original, defaultReturn)
         ;
 
         if (!apply) {
@@ -1175,7 +1169,7 @@ static stock SSI_HooksBuildInternal(bool:apply) {
     }
 
     new const
-        low = SSI@hookStart,
+        low  = SSI@hookStart,
         high = SSI@hookStart + SSI@hookCapacity * 4
     ;
 
@@ -1190,7 +1184,7 @@ static stock SSI_HooksBuildInternal(bool:apply) {
 
         new const
             nameOffset = SSI@Amx_Read(SSI_HooksEntryInternal(i) + 4),
-            length = SSI_HooksCallbackInternal(i, callback)
+            length     = SSI_HooksCallbackInternal(i, callback)
         ;
 
         SSI@Amx_WriteByte(SSI@amxBase + nameOffset + 3 + length, 0);

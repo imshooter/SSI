@@ -7,6 +7,7 @@
 #include <SSI\bits>
 #include <SSI\collection>
 #include <SSI\dictionary>
+#include <SSI\iterator>
 #include <SSI\hooks>
 
 /**
@@ -52,8 +53,8 @@
  *   player leaves the walks when they leave the server, and
  *   `Group_HasPlayer` still answers for them until the hooks of
  *   `OnPlayerDisconnect` are over.
- * - With `SSI\command` included before this file, a group allows or
- *   denies commands. `Group_AllowCommand` restricts the command, so a player may use
+ * - With `SSI\command` included before this file, a group allows or denies
+ *   commands. `Group_AllowCommand` restricts the command, so a player may use
  *   it while they count as a member of a group that allows it.
  *   `Group_DenyCommand` takes a command from the members of a group, and a
  *   denial wins over any allowance, as `DENY` does in y_groups. The groups
@@ -82,6 +83,11 @@ static enum _:E_GROUP_DATA {
 };
 
 static
+    gGroupData[MAX_GROUPS][E_GROUP_DATA],
+    Group:gGroupCount
+;
+
+static
     Dictionary:GroupByName<MAX_GROUPS, MAX_GROUP_NAME>
 ;
 
@@ -90,11 +96,6 @@ new
 ;
 
 #define GroupMember:SSI@tag _:
-
-static
-    gGroupData[MAX_GROUPS][E_GROUP_DATA],
-    Group:gGroupCount
-;
 
 static
     Bits:GroupClosure[MAX_GROUPS]<MAX_GROUPS>,
@@ -121,7 +122,8 @@ static
  * @return     - the group
  *             - `INVALID_GROUP_ID` when:
  *                 + `MAX_GROUPS` already exist
- *                 + `name` is empty, as long as `MAX_GROUP_NAME` or longer, or taken
+ *                 + `name` is empty, as long as `MAX_GROUP_NAME` or longer, or
+ *                   taken
  */
 forward Group:Group_Create(const name[]);
 
@@ -394,10 +396,8 @@ static stock SSI@Group_Members(playerid) {
 static stock SSI@Group_Rebuild() {
     SSI@Group_Close();
 
-    for (new playerid; playerid != MAX_PLAYERS; ++playerid) {
-        if (IsPlayerConnected(playerid)) {
-            SSI@Group_Members(playerid);
-        }
+    foreach (new playerid : Character) {
+        SSI@Group_Members(playerid);
     }
 }
 
@@ -568,10 +568,6 @@ stock bool:Group_HasPlayer(Group:groupid, playerid, bool:inherited = true) {
 }
 
 #if defined _INC_SSI_COMMAND
-    /**
-     * # Commands
-     */
-
     stock bool:Group_AllowCommand(Group:groupid, const command[]) {
         if (!Group_IsValid(groupid)) {
             return false;

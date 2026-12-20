@@ -23,7 +23,7 @@
  *
  *         inline OnTick() {
  *             ++minutes;
- *             SendClientMessage(playerid, -1, "%d minutes", minutes);
+ *             SendClientMessage(playerid, -1, "%i minutes", minutes);
  *         }
  *
  *         Timer_StartInline(using inline OnTick, 60000);
@@ -220,6 +220,10 @@ forward InlineSite:EBC(owner, InlineSite:callback);
 #define SSI@Inline_Signatures(%0) Inline_Signature(%0i) Inline_Signature(%0f) Inline_Signature(%0s)
 #define SSI@Inline_Signatures2(%0) SSI@Inline_Signatures(%0i) SSI@Inline_Signatures(%0f) SSI@Inline_Signatures(%0s)
 
+#define SSI_Inline_Slot(%0) (InlineClosure:(_:(%0) % SSI_INLINE_CLOSURE_COUNT))
+#define SSI_Inline_Ticket(%0) (Inline:(SSI@inlineGeneration[%0] * SSI_INLINE_CLOSURE_COUNT + _:(%0)))
+#define SSI_Inline_Image(%0) (SSI@inlineDataBase + _:(%0) * SSI_INLINE_IMAGE_BYTES)
+
 static enum {
     SSI_INLINE_OP_PUSH_C = 39,
     SSI_INLINE_OP_STACK = 44,
@@ -265,14 +269,14 @@ static stock
 ;
 
 static stock
-    Collection:InlineClosure<SSI_INLINE_CLOSURES>,
-    Collection:InlineOwner<SSI_INLINE_OWNER_GROUPS, SSI_INLINE_CLOSURES>
-;
-
-static stock
     SSI@inlineGeneration[SSI_INLINE_CLOSURES],
     SSI@inlineRecord[SSI_INLINE_CLOSURES][E_INLINE_DATA],
     SSI@inlineData[SSI_INLINE_CLOSURES][SSI_INLINE_CELLS + 3]
+;
+
+static stock
+    Collection:InlineClosure<SSI_INLINE_CLOSURES>,
+    Collection:InlineOwner<SSI_INLINE_OWNER_GROUPS, SSI_INLINE_CLOSURES>
 ;
 
 static enum {
@@ -282,10 +286,6 @@ static enum {
     SSI_INLINE_FROM_AT = _:E_INLINE_FROM * 4,
     SSI_INLINE_GENERATIONS = cellmax / sizeof SSI@inlineRecord - 1
 };
-
-#define SSI_Inline_Slot(%0) (InlineClosure:(_:(%0) % SSI_INLINE_CLOSURE_COUNT))
-#define SSI_Inline_Ticket(%0) (Inline:(SSI@inlineGeneration[%0] * SSI_INLINE_CLOSURE_COUNT + _:(%0)))
-#define SSI_Inline_Image(%0) (SSI@inlineDataBase + _:(%0) * SSI_INLINE_IMAGE_BYTES)
 
 static stock
     SSI@inlineReturn = -1,
@@ -448,17 +448,17 @@ static stock SSI_InlineOperandInternal(address, wanted) {
 }
 
 static stock SSI_InlineRecordInternal(record[E_INLINE_DATA], Inline:closure, InlineSite:site, locals, params, args, image) {
-    record[E_INLINE_TICKET] = closure;
-    record[E_INLINE_SITE] = site;
-    record[E_INLINE_BELOW] = locals + params;
-    record[E_INLINE_ENTER] = SSI@inlineEntry[site];
-    record[E_INLINE_BYTES] = locals + 12 + args;
-    record[E_INLINE_DEEP] = params + locals + 12 + args;
-    record[E_INLINE_FROM] = image;
-    record[E_INLINE_ARGS] = args;
-    record[E_INLINE_COUNT] = SSI@inlineParams[site];
+    record[E_INLINE_TICKET]    = closure;
+    record[E_INLINE_SITE]      = site;
+    record[E_INLINE_BELOW]     = locals + params;
+    record[E_INLINE_ENTER]     = SSI@inlineEntry[site];
+    record[E_INLINE_BYTES]     = locals + 12 + args;
+    record[E_INLINE_DEEP]      = params + locals + 12 + args;
+    record[E_INLINE_FROM]      = image;
+    record[E_INLINE_ARGS]      = args;
+    record[E_INLINE_COUNT]     = SSI@inlineParams[site];
     record[E_INLINE_ZERO_SKIP] = (SSI_INLINE_FAST - SSI@inlineParams[site]) * 8;
-    record[E_INLINE_SCALAR] = SSI@inlineScalar[site] && SSI@inlineParams[site] <= SSI_INLINE_FAST;
+    record[E_INLINE_SCALAR]    = SSI@inlineScalar[site] && SSI@inlineParams[site] <= SSI_INLINE_FAST;
 }
 
 static stock SSI_InlineMismatchInternal(InlineSite:site, const signature[]) {
@@ -479,7 +479,7 @@ static stock SSI_InlineMismatchInternal(InlineSite:site, const signature[]) {
 static stock SSI_InlineMatchInternal(InlineSite:site, const signature[]) {
     new const
         address = __emit(load.s.pri signature),
-        count = SSI@inlineParams[site]
+        count   = SSI@inlineParams[site]
     ;
 
     if (SSI@inlineChecked[site] == address) {
@@ -534,9 +534,9 @@ static stock SSI_InlineParamInternal(at, source, cells) {
 static stock SSI_InlineParamsInternal(InlineClosure:slot) {
     new const
         InlineSite:site = SSI@inlineRecord[slot][E_INLINE_SITE],
-        base = SSI@inlineDest,
-        count = SSI@inlineParams[site],
-        given = SSI@Amx_Read(SSI@inlineCaller + 8) / 4 - 1
+        base            = SSI@inlineDest,
+        count           = SSI@inlineParams[site],
+        given           = SSI@Amx_Read(SSI@inlineCaller + 8) / 4 - 1
     ;
 
     for (new i; i != count; ++i) {
@@ -573,9 +573,9 @@ stock SSI@Inline_Start(&InlineSite:site, const name[]) {
     }
 
     new const
-        frm = __emit(lctrl 5),
+        frm    = __emit(lctrl 5),
         caller = __emit(load.s.pri 0),
-        ret = __emit(load.s.pri 4),
+        ret    = __emit(load.s.pri 4),
         opcode = SSI@Amx_Read(ret + SSI@amxCode)
     ;
 
@@ -611,10 +611,10 @@ stock SSI@Inline_Loop() {
 inline_loop_register:
     new const
         InlineSite:index = SSI@inlineRegistering,
-        frm = __emit(lctrl 5),
-        caller = __emit(load.s.pri 0),
-        ret = __emit(load.s.pri 4),
-        condition = ret - 16
+        frm              = __emit(lctrl 5),
+        caller           = __emit(load.s.pri 0),
+        ret              = __emit(load.s.pri 4),
+        condition        = ret - 16
     ;
 
     SSI@inlineRegistering = INVALID_INLINE_SITE;
@@ -715,7 +715,7 @@ stock SSI@Inline_Return({SSI@Inline_Nothing, _}:value) {
 stock Inline:SSI@Inline_Capture(InlineSite:site, const signature[]) {
     new const
         owner = SSI@inlineOwner,
-        tag = SSI@inlineOwnerTag
+        tag   = SSI@inlineOwnerTag
     ;
 
     SSI@inlineOwnerTag = SSI_INLINE_NO_OWNER;
@@ -729,7 +729,7 @@ stock Inline:SSI@Inline_Capture(InlineSite:site, const signature[]) {
     }
 
     new const
-        outer = __emit(load.s.pri 0, load.i),
+        outer  = __emit(load.s.pri 0, load.i),
         locals = SSI@inlineLocals[site],
         params = SSI@inlineParamBytes[site]
     ;
@@ -757,9 +757,9 @@ stock Inline:SSI@Inline_Capture(InlineSite:site, const signature[]) {
     SSI@inlineGeneration[slot] = SSI@inlineGeneration[slot] % SSI_INLINE_GENERATIONS + 1;
 
     new const
-        span = locals + 12 + args,
-        source = outer - locals,
-        image = SSI_Inline_Image(slot),
+        span           = locals + 12 + args,
+        source         = outer - locals,
+        image          = SSI_Inline_Image(slot),
         Inline:closure = SSI_Inline_Ticket(slot)
     ;
 

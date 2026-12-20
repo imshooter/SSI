@@ -175,7 +175,9 @@ static stock bool:SSI_TaskIsPerPlayerInternal(TimerTask:slot) {
 }
 
 static stock SSI_TaskStartInternal(TimerTask:slot, delay) {
-    SSI@task[slot][E_TASK_TIMER] = (delay == 0) ? SetTimer(SSI@task[slot][E_TASK_NAME], SSI@task[slot][E_TASK_INTERVAL], true) : SetTimerEx("@SSI_TaskFirst", delay, false, "i", _:slot);
+    SSI@task[slot][E_TASK_TIMER] = (delay == 0)
+        ? SetTimer(SSI@task[slot][E_TASK_NAME], SSI@task[slot][E_TASK_INTERVAL], true)
+        : SetTimerEx("@SSI_TaskFirst", delay, false, "i", _:slot);
 }
 
 /**
@@ -200,7 +202,7 @@ stock TimerTask:SSI@Task_Add(const name[], interval, bool:perPlayer) {
     ;
 
     strcopy(SSI@task[slot][E_TASK_NAME], name, SSI_TASK_NAME);
-    SSI@task[slot][E_TASK_INTERVAL] = interval;
+    SSI@task[slot][E_TASK_INTERVAL]   = interval;
     SSI@task[slot][E_TASK_PER_PLAYER] = perPlayer;
 
     if (slot == TimerTask:0) {

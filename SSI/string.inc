@@ -46,7 +46,7 @@ enum STRING_EDGE {
     STRING_EDGE_LEFT = 1,
     STRING_EDGE_RIGHT,
     STRING_EDGE_BOTH
-}
+};
 
 /**
  * `Hash<text>` is djb2 worked out by the preprocessor. Each character macro
@@ -423,8 +423,8 @@ stock String_Trim(string[], const chars[] = "", STRING_EDGE:edge = STRING_EDGE_B
 
 stock String_Pad(string[], length, const pad[] = " ", STRING_EDGE:edge = STRING_EDGE_RIGHT, size = sizeof (string)) {
     new const
-        current = strlen(string),
-        target = min(length, size - 1),
+        current   = strlen(string),
+        target    = min(length, size - 1),
         padLength = strlen(pad)
     ;
 
@@ -438,7 +438,8 @@ stock String_Pad(string[], length, const pad[] = " ", STRING_EDGE:edge = STRING_
 
     new const
         total = target - current,
-        left = (edge == STRING_EDGE_BOTH) ? total / 2 : ((edge == STRING_EDGE_LEFT) ? total : 0)
+        share = (edge == STRING_EDGE_BOTH) ? total / 2 : total,
+        left  = (edge & STRING_EDGE_LEFT) ? share : 0
     ;
 
     for (new i = current; i >= 0; --i) {
@@ -460,7 +461,7 @@ stock String_Pad(string[], length, const pad[] = " ", STRING_EDGE:edge = STRING_
 
 stock String_Replace(string[], const search[], const replacement[], bool:ignorecase = false, limit = cellmax, size = sizeof (string)) {
     new const
-        searchLength = strlen(search),
+        searchLength      = strlen(search),
         replacementLength = strlen(replacement)
     ;
 
@@ -519,7 +520,7 @@ stock bool:String_StartsWith(const string[], const prefix[], bool:ignorecase = f
         return false;
     }
 
-    return strcmp(string, prefix, ignorecase, length) == 0;
+    return strequal(string, prefix, ignorecase, length);
 }
 
 stock bool:String_EndsWith(const string[], const suffix[], bool:ignorecase = false) {
@@ -536,7 +537,7 @@ stock bool:String_EndsWith(const string[], const suffix[], bool:ignorecase = fal
         return false;
     }
 
-    return strcmp(string[offset], suffix, ignorecase) == 0;
+    return strequal(string[offset], suffix, ignorecase);
 }
 
 stock String_Split(const string[], const delimiter[], output[][], bool:ignorecase = false, count = sizeof (output), size = sizeof (output[])) {
@@ -587,7 +588,7 @@ stock String_Distance(const first[], const second[], bool:ignorecase = false) {
     ;
 
     new const
-        firstLength = min(strlen(first), SSI_STRING_DISTANCE_MAX),
+        firstLength  = min(strlen(first), SSI_STRING_DISTANCE_MAX),
         secondLength = min(strlen(second), SSI_STRING_DISTANCE_MAX)
     ;
 
@@ -609,7 +610,7 @@ stock String_Distance(const first[], const second[], bool:ignorecase = false) {
         for (new j = 1; j <= secondLength; ++j) {
             new const
                 secondCharacter = ignorecase ? tolower(second[j - 1]) : second[j - 1],
-                above = row[j]
+                above           = row[j]
             ;
 
             row[j] = min(min(above, row[j - 1]) + 1, diagonal + _:(firstCharacter != secondCharacter));
@@ -634,14 +635,16 @@ stock String_UrlEncode(output[], const input[], size = sizeof (output)) {
             character = input[i] & 0xFF
         ;
 
-        if (('a' <= character <= 'z') || ('A' <= character <= 'Z') || ('0' <= character <= '9') || character == '-' || character == '_' || character == '.' || character == '~') {
-            if (length + 1 >= size) {
-                break;
+        switch (character) {
+            case 'a' .. 'z', 'A' .. 'Z', '0' .. '9', '-', '_', '.', '~': {
+                if (length + 1 >= size) {
+                    break;
+                }
+
+                output[length++] = character;
+
+                continue;
             }
-
-            output[length++] = character;
-
-            continue;
         }
 
         if (length + 3 >= size) {
@@ -674,7 +677,7 @@ stock String_UrlDecode(output[], const input[], size = sizeof (output)) {
         } else if (character == '%') {
             new const
                 high = SSI@String_HexDigit(input[i]),
-                low = (high == -1) ? -1 : SSI@String_HexDigit(input[i + 1])
+                low  = (high == -1) ? -1 : SSI@String_HexDigit(input[i + 1])
             ;
 
             if (low != -1) {

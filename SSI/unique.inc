@@ -18,6 +18,10 @@
  * there have been, starting from 1.
  */
 
+/**
+ * # Header
+ */
+
 #if !defined SSI_UNIQUE_LOW
     #define SSI_UNIQUE_LOW (-1)
     #define SSI_UNIQUE_HIGH (0)

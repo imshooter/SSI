@@ -11,6 +11,10 @@
  * Components that do not raise that callback are shown as `not reported`.
  */
 
+/**
+ * # Header
+ */
+
 #define SSI_VERSION_MAJOR 0
 #define SSI_VERSION_MINOR 6
 #define SSI_VERSION_PATCH 0

@@ -88,6 +88,33 @@
     #define SSI_TEST_TIMEOUT (5000)
 #endif
 
+static stock
+    SSI@testPublic[SSI_TEST_MAX],
+    SSI@testCount,
+    SSI@testAt = -1,
+    SSI@testName[64],
+    SSI@testRan,
+    SSI@testChecks,
+    SSI@testFails,
+    SSI@testStart,
+    SSI@testWait,
+    SSI@testTimer,
+    bool:SSI@testCalling,
+    bool:SSI@testWaiting,
+    bool:SSI@testDone,
+    SSI@testLog[SSI_TEST_LOG],
+    SSI@testLogCount
+;
+
+static stock const SSI@testOperator[][] = {
+    "",
+    "not ",
+    "under ",
+    "at most ",
+    "over ",
+    "at least "
+};
+
 /**
  * Holds what a check got, from the statement that reads it to the one that
  * compares it, so the value is read once.
@@ -301,33 +328,6 @@ native SSI@TestTick() = GetTickCount;
     forward @SSI_TestTimeout(at);
 #endif
 
-static stock const SSI@testOperator[][] = {
-    "",
-    "not ",
-    "under ",
-    "at most ",
-    "over ",
-    "at least "
-};
-
-static stock
-    SSI@testPublic[SSI_TEST_MAX],
-    SSI@testCount,
-    SSI@testAt = -1,
-    SSI@testName[64],
-    SSI@testRan,
-    SSI@testChecks,
-    SSI@testFails,
-    SSI@testStart,
-    SSI@testWait,
-    SSI@testTimer,
-    bool:SSI@testCalling,
-    bool:SSI@testWaiting,
-    bool:SSI@testDone,
-    SSI@testLog[SSI_TEST_LOG],
-    SSI@testLogCount
-;
-
 static stock bool:SSI_TestRunningInternal() {
     return (0 <= SSI@testAt < SSI@testCount);
 }
@@ -341,12 +341,12 @@ static stock SSI_TestFailInternal(line, const text[], const detail[]) {
     strmid(check, text, 1, strlen(text) - 1);
 
     if (!SSI_TestRunningInternal()) {
-        printf("[test] FAIL line %d: %s%s", line, check, detail);
+        printf("[test] FAIL line %i: %s%s", line, check, detail);
 
         return;
     }
 
-    printf("[test] FAIL %s line %d: %s%s", SSI@testName[4], line, check, detail);
+    printf("[test] FAIL %s line %i: %s%s", SSI@testName[4], line, check, detail);
 }
 
 static stock SSI_TestStopInternal(const reason[]) {
@@ -374,7 +374,7 @@ static stock SSI_TestValueInternal(output[], value, tag, size = sizeof (output))
         return;
     }
 
-    format(output, size, "%d", value);
+    format(output, size, "%i", value);
 }
 
 static stock SSI_TestListInternal(output[], const values[], count, size = sizeof (output)) {
@@ -391,7 +391,7 @@ static stock SSI_TestListInternal(output[], const values[], count, size = sizeof
             break;
         }
 
-        format(piece, sizeof (piece), i == 0 ? ("%d") : (", %d"), values[i]);
+        format(piece, sizeof (piece), i == 0 ? ("%i") : (", %i"), values[i]);
         strcat(output, piece, size);
     }
 
@@ -462,7 +462,7 @@ static stock SSI_TestCollectInternal() {
             detail[48]
         ;
 
-        format(detail, sizeof (detail), "%d tests past SSI_TEST_MAX did not run", skipped);
+        format(detail, sizeof (detail), "%i tests past SSI_TEST_MAX did not run", skipped);
         SSI_TestStopInternal(detail);
     }
 }
@@ -490,7 +490,7 @@ static stock SSI_TestEndInternal() {
 }
 
 static stock SSI_TestFinishInternal() {
-    printf("[test] DONE tests %d checks %d fails %d in %d ms", SSI@testRan, SSI@testChecks, SSI@testFails, SSI@TestTick() - SSI@testStart);
+    printf("[test] DONE tests %i checks %i fails %i in %i ms", SSI@testRan, SSI@testChecks, SSI@testFails, SSI@TestTick() - SSI@testStart);
 
     #if defined SSI_TESTS
         call OnTestsFinished(SSI@testRan, SSI@testChecks, SSI@testFails);
@@ -564,7 +564,7 @@ stock SSI@Test_Compare({_, Float, bool}:want, comparison, line, const text[], ta
 
     if (tag == tagof (Float:)) {
         new const
-            Float:got = Float:SSI@testGot,
+            Float:got    = Float:SSI@testGot,
             Float:wanted = Float:want
         ;
 
@@ -680,9 +680,9 @@ stock SSI@Test_Log(const want[], line, const text[], count = sizeof (want)) {
             detail[280]
         ;
 
-        SSI_TestListInternal(got, SSI@testLog, SSI@testLogCount < SSI_TEST_LOG ? SSI@testLogCount : SSI_TEST_LOG);
+        SSI_TestListInternal(got, SSI@testLog, min(SSI@testLogCount, SSI_TEST_LOG));
         SSI_TestListInternal(wanted, want, count);
-        format(detail, sizeof (detail), " got %d %s, want %d %s", SSI@testLogCount, got, count, wanted);
+        format(detail, sizeof (detail), " got %i %s, want %i %s", SSI@testLogCount, got, count, wanted);
         SSI_TestFailInternal(line, text, detail);
     }
 
@@ -784,7 +784,7 @@ stock bool:Test_Done() {
             reason[48]
         ;
 
-        format(reason, sizeof (reason), "no Test_Done in %d ms", SSI@testWait);
+        format(reason, sizeof (reason), "no Test_Done in %i ms", SSI@testWait);
         SSI_TestStopInternal(reason);
         SSI_TestEndInternal();
         SSI_TestRunInternal();

@@ -69,6 +69,19 @@
  * # Header
  */
 
+/**
+ * Follows the tag of a collection wherever the calls write it, and is written
+ * away. `#define Name:SSI@tag _:` matches it there and nowhere else.
+ */
+#define SSI@tag
+
+/**
+ * Makes `Collection:collection<>` in the forwards below a plain parameter, so
+ * the editor shows a collection the way it is used. The declaration takes its
+ * place after them.
+ */
+#define Collection%9:%0<%1> %0
+
 #if !defined SSI@id
     stock
         SSI@id
@@ -85,18 +98,14 @@
     const SSI@whole = 0;
 #endif
 
-/**
- * Follows the tag of a collection wherever the calls write it, and is written
- * away. `#define Name:SSI@tag _:` matches it there and nowhere else.
- */
-#define SSI@tag
-
-/**
- * Makes `Collection:collection<>` in the forwards below a plain parameter, so
- * the editor shows a collection the way it is used. The declaration takes its
- * place after them.
- */
-#define Collection%9:%0<%1> %0
+static stock
+    SSI@anchor,
+    SSI@before,
+    SSI@after,
+    SSI@member,
+    SSI@cell,
+    SSI@loop
+;
 
 /**
  * # Functions
@@ -366,15 +375,6 @@ forward Collection_Redeem(Collection:collection<>, ticket);
  * # Internal
  */
 
-static stock
-    SSI@anchor,
-    SSI@before,
-    SSI@after,
-    SSI@member,
-    SSI@cell,
-    SSI@loop
-;
-
 stock SSI@HandlePool_Alloc(&count, &free, next[], prev[], size) {
     __emit(
         lref.s.pri free,
@@ -423,7 +423,7 @@ stock SSI@HandlePool_Alloc(&count, &free, next[], prev[], size) {
 
 handle_pool_last:
     new const
-        id = free,
+        id     = free,
         before = prev[size]
     ;
 
@@ -775,7 +775,7 @@ stock bool:SSI@HandlePool_Add(&count, next[], prev[], size, id) {
     }
 
     new const
-        after = (prev[next[id]] <= size) ? next[id] : size,
+        after  = (prev[next[id]] <= size) ? next[id] : size,
         before = prev[after]
     ;
 
@@ -1204,6 +1204,11 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
 #define SSI_HandlePool_Redeem(%0,%1) (%0:SSI@tag SSI@HandlePool_Redeem(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, %1))
 
 /**
+ * One more than a number of indexes, keeping its tag.
+ */
+#define SSI_COLLECTION_ONE_MORE(%0) ((%0) + (%0) / (%0))
+
+/**
  * `Name[COUNT]<SIZE>` is an indexed pool: a handle pool for each index, kept
  * in rows of the same arrays, so the functions of a handle pool run on a row.
  * When the number of indexes is tagged, the index must carry that tag. Every
@@ -1213,12 +1218,6 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
  * `prev` have a row nothing reads after the last index, for a pool of one
  * index.
  */
-
-/**
- * One more than a number of indexes, keeping its tag.
- */
-#define SSI_COLLECTION_ONE_MORE(%0) ((%0) + (%0) / (%0))
-
 #define SSI_IndexedPool_Declare(%0,%1,%2) \
     %0@SSI_next[SSI_COLLECTION_ONE_MORE(%1)][_:(%2) + 1] = { { _:(%2), ... }, ... }, \
     %0@SSI_prev[SSI_COLLECTION_ONE_MORE(%1)][_:(%2) + 2] = { { _:(%2) * 2, _:(%2) * 2 - 1, ... }, ... }, \

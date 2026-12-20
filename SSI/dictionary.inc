@@ -34,7 +34,7 @@
  *         ;
  *
  *         Dictionary_Key(Command<>, entry, name);
- *         printf("%s: %d", name, Dictionary_Value(Command<>, entry));
+ *         printf("%s: %i", name, Dictionary_Value(Command<>, entry));
  *     }
  *
  * - `Name<SIZE>` holds number keys: any number a cell holds.
@@ -42,7 +42,7 @@
  *   compared as bytes, case and all.
  *
  * The dictionary is named by its tag, which its entries carry. Keys and values
- * take any tag, as in PawnPlus.
+ * take any tag.
  */
 
 /**
@@ -67,6 +67,22 @@
         bool:SSI@found
     ;
 #endif
+
+static stock
+    SSI@slot,
+    SSI@entry,
+    SSI@after,
+    SSI@before,
+    SSI@hole,
+    SSI@home,
+    SSI@hash,
+    SSI@cells,
+    SSI@cell,
+    SSI@at,
+    SSI@from,
+    SSI@loop,
+    SSI@step
+;
 
 /**
  * # Functions
@@ -176,22 +192,6 @@ forward Dictionary_Value(Dictionary:dictionary<>, entry);
 /**
  * # Internal
  */
-
-static stock
-    SSI@slot,
-    SSI@entry,
-    SSI@after,
-    SSI@before,
-    SSI@hole,
-    SSI@home,
-    SSI@hash,
-    SSI@cells,
-    SSI@cell,
-    SSI@at,
-    SSI@from,
-    SSI@loop,
-    SSI@step
-;
 
 stock SSI@KeyMap_Slot(const slot[], const keys[], slots, key) {
     __emit(

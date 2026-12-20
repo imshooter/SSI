@@ -61,19 +61,19 @@
     #define SSI_EXTRA_STRING (128)
 #endif
 
-enum E_EXTRA_TYPE {
-    EXTRA_INT,
-    EXTRA_FLOAT,
-    EXTRA_BOOL,
-    EXTRA_STRING
-};
-
 /**
  * Makes `Extra:extra<>` in the forwards below a plain parameter, so the editor
  * shows an extra the way it is used. The declaration takes its place after
  * them.
  */
 #define Extra:%0<%1> %0
+
+enum E_EXTRA_TYPE {
+    EXTRA_INT,
+    EXTRA_FLOAT,
+    EXTRA_BOOL,
+    EXTRA_STRING
+};
 
 #if !defined SSI@column
     stock
@@ -204,7 +204,7 @@ forward bool:Extra_Name(Extra:extra<>, column, name[]);
  * the names, each read at the cell a column starts, and the cells in use.
  *
  *     stock WriteRow(const row[], const defaults[], const E_EXTRA_TYPE:types[], const sizes[], const names[][], used) {
- *         for (new cell; cell < used; cell += sizes[cell]) {
+ *         for (new cell; cell != used; cell += sizes[cell]) {
  *         }
  *     }
  *
@@ -240,7 +240,7 @@ stock SSI@Extra_Column(data[][], defaults[], E_EXTRA_TYPE:types[], sizes[], name
         return -1;
     }
 
-    for (new cell; cell < used; cell += sizes[cell]) {
+    for (new cell; cell != used; cell += sizes[cell]) {
         if (!strequal(names[cell], name)) {
             continue;
         }
@@ -269,7 +269,6 @@ stock SSI@Extra_Column(data[][], defaults[], E_EXTRA_TYPE:types[], sizes[], name
     ;
 
     strcopy(names[column], name, SSI_EXTRA_NAME + 1);
-
     types[column] = type;
     sizes[column] = size;
     used += size;

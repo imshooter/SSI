@@ -49,6 +49,19 @@
  */
 #define Schedule:%0<%1> %0
 
+const SSI@scheduleSlots = SSI_SCHEDULE_SLOTS;
+const SSI@scheduleMask = SSI_SCHEDULE_SLOTS - 1;
+
+static stock
+    SSI@slot,
+    SSI@anchor,
+    SSI@cursor,
+    SSI@member,
+    SSI@before,
+    SSI@after,
+    SSI@loop
+;
+
 /**
  * # Functions
  */
@@ -125,19 +138,6 @@ forward Schedule_Clear(Schedule:schedule<>);
 /**
  * # Internal
  */
-
-const SSI@scheduleSlots = SSI_SCHEDULE_SLOTS;
-const SSI@scheduleMask = SSI_SCHEDULE_SLOTS - 1;
-
-static stock
-    SSI@slot,
-    SSI@anchor,
-    SSI@cursor,
-    SSI@member,
-    SSI@before,
-    SSI@after,
-    SSI@loop
-;
 
 stock bool:SSI@Schedule_Set(next[], prev[], group[], count[], &free, time[], tick[], size, id, at) {
     if (id < 0) {

@@ -46,17 +46,17 @@
  * # Header
  */
 
-#if !defined SSI@row
-    stock
-        SSI@row
-    ;
-#endif
-
 /**
  * Makes `Queue:queue<>` in the forwards below a plain parameter, so the editor
  * shows a queue the way it is used. The declaration takes its place after them.
  */
 #define Queue:%0<%1> %0
+
+#if !defined SSI@row
+    stock
+        SSI@row
+    ;
+#endif
 
 /**
  * # Functions

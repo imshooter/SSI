@@ -23,9 +23,10 @@
  *     foreach (new Group:groupid : Bits(PlayerGroup[playerid])) {
  *     }
  *
- * - `Bits:Name<SIZE>` declares a set of `SIZE` bits, and `Bits:Name[COUNT]<SIZE>`
- *   one for each of `COUNT` ids. Either is a plain array of cells, so a set is
- *   passed as `Name` or `Name[id]`, and works as a field of an enum too.
+ * - `Bits:Name<SIZE>` declares a set of `SIZE` bits, and
+ *   `Bits:Name[COUNT]<SIZE>` one for each of `COUNT` ids. Either is a plain
+ *   array of cells, so a set is passed as `Name` or `Name[id]`, and works as a
+ *   field of an enum too.
  * - A size and an index may carry a tag.
  * - The names are the ones of y_bit. `Bits_Set` turns a bit on or off, as told,
  *   `Bits_Let` turns it on, `Bits_Vet` turns it off and `Bits_Clear` turns every

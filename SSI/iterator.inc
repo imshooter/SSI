@@ -39,9 +39,8 @@
  * the others by `CallRemoteFunction`, so all of them see every one. Those that
  * already exist when the script starts are counted too, but one a script
  * without this file makes later is not. The ids are plain numbers, so the loop
- * variable has no tag.
- * `Collection_Count`, `Collection_Contains` and the other calls read these
- * collections, and only this file changes them.
+ * variable has no tag. `Collection_Count`, `Collection_Contains` and the other
+ * calls read these collections, and only this file changes them.
  *
  * It also has the iterator functions of y_foreach, walked the same way:
  * `Range`, `N`, `Powers`, `Fib`, `Random`, `Null`, `NonNull`, `Until`,
@@ -240,18 +239,6 @@ static stock CollectServerIdsInternal() {
     #endif
 }
 
-public @SSI_RconLogin() {
-    foreach (new playerid : Player) {
-        if (!IsPlayerAdmin(playerid)) {
-            continue;
-        }
-
-        Collection_Add(RconAdmin, playerid);
-    }
-
-    return 1;
-}
-
 stock SSI@Powers(value, base) {
     if (base <= 1) {
         return 0;
@@ -348,10 +335,11 @@ stock SSI@VehicleOccupant(vehicleid = INVALID_VEHICLE_ID, bool:driver = true, bo
     }
 
     new const
-        last = passenger ? GetVehicleSeats(model) : 0
+        first = driver ? 0 : 1,
+        last  = passenger ? GetVehicleSeats(model) : 0
     ;
 
-    for (new seat = (SSI@carry == -1) ? (driver ? 0 : 1) : SSI@carry + 1; seat <= last; ++seat) {
+    for (new seat = (SSI@carry == -1) ? first : SSI@carry + 1; seat <= last; ++seat) {
         new const
             playerid = GetVehicleOccupant(vehicleid, seat)
         ;
@@ -698,6 +686,18 @@ hook native bool:DestroyActor(actorid) {
     CallRemoteFunction("@SSI_ActorDestroyed", "i", actorid);
 
     return true;
+}
+
+public @SSI_RconLogin() {
+    foreach (new playerid : Player) {
+        if (!IsPlayerAdmin(playerid)) {
+            continue;
+        }
+
+        Collection_Add(RconAdmin, playerid);
+    }
+
+    return 1;
 }
 
 public @SSI_AdminSet(playerid, bool:admin) {

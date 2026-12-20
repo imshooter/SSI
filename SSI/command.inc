@@ -49,9 +49,9 @@
  *
  * Other includes connect through the same calls. A library of groups restricts
  * the commands it hands out and answers `OnPlayerCommandAccess` for its
- * members, as SSI\group does. A library
- * of texts would answer `OnPlayerUnknownCommand` and `OnPlayerCommandDenied` in
- * the language of the player. The commands walk with `N` of SSI\iterator:
+ * members, as SSI\group does. A library of texts would answer
+ * `OnPlayerUnknownCommand` and `OnPlayerCommandDenied` in the language of the
+ * player. The commands walk with `N` of SSI\iterator:
  * `foreach (new Command:commandid : N(Command_Count()))`.
  *
  * `Command_Run` runs a line as if the player typed it.
@@ -88,13 +88,13 @@ static enum _:E_COMMAND_DATA {
 };
 
 static
-    Dictionary:CommandByName<MAX_COMMAND_NAMES, MAX_COMMAND_NAME>
-;
-
-static
     gCommandData[MAX_COMMANDS][E_COMMAND_DATA],
     Command:gCommandCount,
     bool:gCommandReady
+;
+
+static
+    Dictionary:CommandByName<MAX_COMMAND_NAMES, MAX_COMMAND_NAME>
 ;
 
 static
@@ -388,8 +388,8 @@ static stock SSI@Command_Ready() {
 
     new const
         publics = SSI@Amx_Header(32),
-        size = (SSI@Amx_Header(8) >>> 16) & 0xFFFF,
-        count = (SSI@Amx_Header(36) - publics) / size
+        size    = (SSI@Amx_Header(8) >>> 16) & 0xFFFF,
+        count   = (SSI@Amx_Header(36) - publics) / size
     ;
 
     new
@@ -399,7 +399,7 @@ static stock SSI@Command_Ready() {
     for (new index; index != count; ++index) {
         new const
             entry = SSI@amxBase + publics + index * size,
-            name = SSI@amxBase + SSI@Amx_Read(entry + 4)
+            name  = SSI@amxBase + SSI@Amx_Read(entry + 4)
         ;
 
         if (!SSI@Command_Public(name)) {
@@ -434,8 +434,8 @@ static stock SSI@Command_Ready() {
         ;
 
         strcopy(gCommandData[commandid][E_COMMAND_NAME], key, MAX_COMMAND_NAME);
-        gCommandData[commandid][E_COMMAND_ADDRESS] = SSI@Amx_Read(entry);
-        gCommandData[commandid][E_COMMAND_FLAGS] = 0;
+        gCommandData[commandid][E_COMMAND_ADDRESS]    = SSI@Amx_Read(entry);
+        gCommandData[commandid][E_COMMAND_FLAGS]      = 0;
         gCommandData[commandid][E_COMMAND_RESTRICTED] = false;
 
         Dictionary_Set(CommandByName<>, key, commandid);

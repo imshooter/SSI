@@ -35,22 +35,6 @@
     #define MAX_VA_DEPTH (32)
 #endif
 
-/**
- * # Functions
- */
-
-/**
- * @brief      Pass on the arguments of the function this is written in.
- *
- * @param      first  Index of the first argument passed on, a constant.
- */
-forward ___(first);
-#define ___(%0) SSI@VaSpread(%0)
-
-/**
- * # Internal
- */
-
 static stock
     SSI@vaUnsupported[1],
     bool:SSI@vaReady,
@@ -67,6 +51,22 @@ static stock
     SSI@vaTop,
     SSI@vaStart[MAX_VA_DEPTH]
 ;
+
+/**
+ * # Functions
+ */
+
+/**
+ * @brief      Pass on the arguments of the function this is written in.
+ *
+ * @param      first  Index of the first argument passed on, a constant.
+ */
+forward ___(first);
+#define ___(%0) SSI@VaSpread(%0)
+
+/**
+ * # Internal
+ */
 
 static stock SSI_VaReadInternal(address) {
     return SSI@Amx_Read(address + SSI@amxCode);
@@ -341,7 +341,7 @@ static stock SSI_VaPatchInternal(first) {
             case 39: {
                 new const
                     following = SSI@Amx_Opcode(SSI_VaReadInternal(next)),
-                    count = SSI_VaReadInternal(address + 4)
+                    count     = SSI_VaReadInternal(address + 4)
                 ;
 
                 if ((following == 49 || following == 123) && count / 4 >= depth) {
