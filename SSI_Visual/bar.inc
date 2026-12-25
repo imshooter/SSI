@@ -24,16 +24,17 @@
  *   between the background and the fill are given in canvas rows and drawn as
  *   long across, so they look the same on every side on any screen. Once the
  *   resolution of the player is known, the bar is laid out in whole pixels and
- *   the border and the padding take the same number of pixels on every side.
+ *   the border and the padding take the same number of pixels on every side,
+ *   less than given on a bar too thin for them, so its background always shows.
  * - `BAR_ANCHOR_NONE` stretches with the canvas, as any textdraw. The other
  *   anchors keep the shape the bar has on a 16:9 screen and its distance to
  *   the left edge, the centre or the right edge in the same proportion, as the
  *   Widescreen Fix holds the HUD of the game.
  * - A hidden bar sends nothing until it is shown. A shown bar is drawn again
- *   when it changes, and when its player's game answers whether it runs the
- *   Widescreen Fix. A new value sends only the fill, nothing when it fills the
- *   same, and draws the whole bar again first when the screen of the player
- *   changed shape.
+ *   when it is moved or resized, when its player's game answers whether it runs
+ *   the Widescreen Fix, and when the screen of the player is found or changes.
+ *   A new value, range or direction sends only the fill, nothing when it fills
+ *   the same pixels, and new colours only the boxes that take another one.
  */
 
 /**
@@ -87,6 +88,11 @@ enum BAR_ANCHOR {
     BAR_ANCHOR_RIGHT
 };
 
+/**
+ * A bar is laid out in units, pixels when the screen is known and canvas rows
+ * when it is not, `E_BAR_ACROSS` to a column and `E_BAR_DOWN` to a row. The area
+ * its fill grows in and what it fills are in them.
+ */
 static enum _:E_BAR_DATA {
     Float:E_BAR_X,
     Float:E_BAR_Y,
@@ -103,7 +109,9 @@ static enum _:E_BAR_DATA {
     E_BAR_BACKGROUND_COLOUR,
     E_BAR_FILL_COLOUR,
     bool:E_BAR_SHOWN,
-    Float:E_BAR_ASPECT,
+    bool:E_BAR_WHOLE,
+    Float:E_BAR_ACROSS,
+    Float:E_BAR_DOWN,
     Float:E_BAR_AREA_X,
     Float:E_BAR_AREA_Y,
     Float:E_BAR_AREA_WIDTH,
@@ -115,11 +123,11 @@ static enum _:E_BAR_DATA {
 };
 
 static
-    Collection:Bar[MAX_PLAYERS]<MAX_PLAYER_BARS>
+    gBar[MAX_PLAYERS][MAX_PLAYER_BARS][E_BAR_DATA]
 ;
 
 static
-    gBar[MAX_PLAYERS][MAX_PLAYER_BARS][E_BAR_DATA]
+    Collection:Bar[MAX_PLAYERS]<MAX_PLAYER_BARS>
 ;
 
 /**
@@ -447,9 +455,9 @@ static stock PlayerText:CreateBoxInternal(playerid, colour) {
 
 static stock bool:CreateBoxesInternal(playerid, Bar:barid, bool:bordered) {
     new const
-        PlayerText:borderid = bordered ? CreateBoxInternal(playerid, gBar[playerid][barid][E_BAR_BORDER_COLOUR]) : INVALID_PLAYER_TEXT_DRAW,
+        PlayerText:borderid     = bordered ? CreateBoxInternal(playerid, gBar[playerid][barid][E_BAR_BORDER_COLOUR]) : INVALID_PLAYER_TEXT_DRAW,
         PlayerText:backgroundid = CreateBoxInternal(playerid, gBar[playerid][barid][E_BAR_BACKGROUND_COLOUR]),
-        PlayerText:fillid = CreateBoxInternal(playerid, gBar[playerid][barid][E_BAR_FILL_COLOUR])
+        PlayerText:fillid       = CreateBoxInternal(playerid, gBar[playerid][barid][E_BAR_FILL_COLOUR])
     ;
 
     if (fillid == INVALID_PLAYER_TEXT_DRAW) {
@@ -460,17 +468,51 @@ static stock bool:CreateBoxesInternal(playerid, Bar:barid, bool:bordered) {
         return false;
     }
 
-    gBar[playerid][barid][E_BAR_BORDER_TEXT_ID] = borderid;
+    gBar[playerid][barid][E_BAR_BORDER_TEXT_ID]     = borderid;
     gBar[playerid][barid][E_BAR_BACKGROUND_TEXT_ID] = backgroundid;
-    gBar[playerid][barid][E_BAR_FILL_TEXT_ID] = fillid;
+    gBar[playerid][barid][E_BAR_FILL_TEXT_ID]       = fillid;
 
     return true;
 }
 
-static stock DrawBoxInternal(playerid, PlayerText:textid, Float:x, Float:y, Float:width, Float:height) {
-    PlayerTextDrawSetPos(playerid, textid, x, y);
-    PlayerTextDrawTextSize(playerid, textid, width, height);
+static stock DrawBoxInternal(playerid, Bar:barid, PlayerText:textid, Float:x, Float:y, Float:width, Float:height) {
+    new const
+        Float:across = gBar[playerid][barid][E_BAR_ACROSS],
+        Float:down   = gBar[playerid][barid][E_BAR_DOWN],
+        Float:edge   = gBar[playerid][barid][E_BAR_WHOLE] ? BAR_PIXEL_EDGE : 0.0
+    ;
+
+    PlayerTextDrawSetPos(playerid, textid, (x - edge) / across, (y - edge) / down);
+    PlayerTextDrawTextSize(playerid, textid, width / across, height / down);
     PlayerTextDrawShow(playerid, textid);
+}
+
+static stock PaintBoxInternal(playerid, PlayerText:textid, colour) {
+    if (PlayerTextDrawGetColour(playerid, textid) == colour) {
+        return;
+    }
+
+    PlayerTextDrawColour(playerid, textid, colour);
+
+    if (IsPlayerTextDrawVisible(playerid, textid)) {
+        PlayerTextDrawShow(playerid, textid);
+    }
+}
+
+static stock Float:FitEdgeInternal(Float:thickness, Float:length, bool:whole) {
+    if (thickness == 0.0) {
+        return 0.0;
+    }
+
+    new const
+        Float:most = (length > 1.0) ? (length - 1.0) / 2.0 : 0.0
+    ;
+
+    if (whole) {
+        return float(min(max(1, floatround(thickness)), floatround(most, floatround_floor)));
+    }
+
+    return (thickness > most) ? most : thickness;
 }
 
 static stock Float:KeepInRangeInternal(playerid, Bar:barid, Float:value) {
@@ -491,49 +533,61 @@ static stock Float:KeepInRangeInternal(playerid, Bar:barid, Float:value) {
 }
 
 static stock FillInternal(playerid, Bar:barid) {
-    new const
-        Float:minimum = gBar[playerid][barid][E_BAR_MINIMUM],
-        Float:share = (gBar[playerid][barid][E_BAR_VALUE] - minimum) / (gBar[playerid][barid][E_BAR_MAXIMUM] - minimum),
-        PlayerText:textid = gBar[playerid][barid][E_BAR_FILL_TEXT_ID]
-    ;
-
-    if (share == gBar[playerid][barid][E_BAR_FILLED]) {
+    if (!gBar[playerid][barid][E_BAR_SHOWN]) {
         return;
     }
 
-    gBar[playerid][barid][E_BAR_FILLED] = share;
+    new const
+        BAR_DIRECTION:direction = gBar[playerid][barid][E_BAR_DIRECTION],
+        bool:sideways           = direction == BAR_DIRECTION_RIGHT || direction == BAR_DIRECTION_LEFT,
+        PlayerText:textid       = gBar[playerid][barid][E_BAR_FILL_TEXT_ID]
+    ;
 
-    if (share == 0.0) {
+    new const
+        Float:minimum = gBar[playerid][barid][E_BAR_MINIMUM],
+        Float:share   = (gBar[playerid][barid][E_BAR_VALUE] - minimum) / (gBar[playerid][barid][E_BAR_MAXIMUM] - minimum)
+    ;
+
+    new
+        Float:x      = gBar[playerid][barid][E_BAR_AREA_X],
+        Float:y      = gBar[playerid][barid][E_BAR_AREA_Y],
+        Float:width  = gBar[playerid][barid][E_BAR_AREA_WIDTH],
+        Float:height = gBar[playerid][barid][E_BAR_AREA_HEIGHT]
+    ;
+
+    new
+        Float:length = (sideways ? width : height) * share
+    ;
+
+    if (gBar[playerid][barid][E_BAR_WHOLE] && share > 0.0) {
+        length = float(max(1, floatround(length)));
+    }
+
+    if (length == gBar[playerid][barid][E_BAR_FILLED]) {
+        return;
+    }
+
+    gBar[playerid][barid][E_BAR_FILLED] = length;
+
+    if (length == 0.0) {
         PlayerTextDrawHide(playerid, textid);
 
         return;
     }
 
-    new
-        Float:x = gBar[playerid][barid][E_BAR_AREA_X],
-        Float:y = gBar[playerid][barid][E_BAR_AREA_Y],
-        Float:width = gBar[playerid][barid][E_BAR_AREA_WIDTH],
-        Float:height = gBar[playerid][barid][E_BAR_AREA_HEIGHT]
-    ;
-
-    switch (gBar[playerid][barid][E_BAR_DIRECTION]) {
-        case BAR_DIRECTION_RIGHT: {
-            width *= share;
-        }
-        case BAR_DIRECTION_LEFT: {
-            x += width * (1.0 - share);
-            width *= share;
-        }
-        case BAR_DIRECTION_UP: {
-            y += height * (1.0 - share);
-            height *= share;
-        }
-        case BAR_DIRECTION_DOWN: {
-            height *= share;
-        }
+    if (direction == BAR_DIRECTION_LEFT) {
+        x += width - length;
+    } else if (direction == BAR_DIRECTION_UP) {
+        y += height - length;
     }
 
-    DrawBoxInternal(playerid, textid, x, y, width, height);
+    if (sideways) {
+        width = length;
+    } else {
+        height = length;
+    }
+
+    DrawBoxInternal(playerid, barid, textid, x, y, width, height);
 }
 
 static stock DrawInternal(playerid, Bar:barid) {
@@ -541,10 +595,21 @@ static stock DrawInternal(playerid, Bar:barid) {
         return;
     }
 
+    new
+        screenWidth,
+        screenHeight
+    ;
+
     new const
+        bool:whole   = GetPlayerScreenSize(playerid, screenWidth, screenHeight),
         Float:aspect = GetPlayerScreenAspect(playerid),
+        Float:across = whole ? float(screenWidth) / SCREEN_CANVAS_WIDTH : 1.0 / GetColumnsForRows(1.0, aspect),
+        Float:down   = whole ? float(screenHeight) / SCREEN_CANVAS_HEIGHT : 1.0
+    ;
+
+    new const
         BAR_ANCHOR:anchor = gBar[playerid][barid][E_BAR_ANCHOR],
-        Float:scale = (anchor == BAR_ANCHOR_NONE) ? 1.0 : SCREEN_ASPECT_DEFAULT / aspect
+        Float:scale       = (anchor == BAR_ANCHOR_NONE) ? 1.0 : SCREEN_ASPECT_DEFAULT / aspect
     ;
 
     new
@@ -555,67 +620,61 @@ static stock DrawInternal(playerid, Bar:barid) {
         case BAR_ANCHOR_CENTRE: {
             pivot = SCREEN_CANVAS_WIDTH / 2.0;
         }
+
         case BAR_ANCHOR_RIGHT: {
             pivot = SCREEN_CANVAS_WIDTH;
         }
+
         default: {}
     }
 
     new
-        Float:x = pivot + (gBar[playerid][barid][E_BAR_X] - pivot) * scale,
-        Float:y = gBar[playerid][barid][E_BAR_Y],
-        Float:width = gBar[playerid][barid][E_BAR_WIDTH] * scale,
-        Float:height = gBar[playerid][barid][E_BAR_HEIGHT],
-        Float:border = gBar[playerid][barid][E_BAR_BORDER],
-        Float:borderAcross = GetColumnsForRows(border, aspect),
-        Float:padding = gBar[playerid][barid][E_BAR_PADDING],
-        Float:paddingAcross = GetColumnsForRows(padding, aspect),
-        screenWidth,
-        screenHeight
+        Float:left   = (pivot + (gBar[playerid][barid][E_BAR_X] - pivot) * scale) * across,
+        Float:top    = gBar[playerid][barid][E_BAR_Y] * down,
+        Float:right  = left + gBar[playerid][barid][E_BAR_WIDTH] * scale * across,
+        Float:bottom = top + gBar[playerid][barid][E_BAR_HEIGHT] * down
     ;
 
-    if (GetPlayerScreenSize(playerid, screenWidth, screenHeight)) {
-        new const
-            Float:across = float(screenWidth) / SCREEN_CANVAS_WIDTH,
-            Float:down = float(screenHeight) / SCREEN_CANVAS_HEIGHT,
-            left = floatround(x * across),
-            top = floatround(y * down),
-            right = floatround((x + width) * across),
-            bottom = floatround((y + height) * down),
-            borderPixels = (border > 0.0) ? max(1, floatround(border * down)) : 0,
-            paddingPixels = (padding > 0.0) ? max(1, floatround(padding * down)) : 0
-        ;
-
-        x = (float(left) - BAR_PIXEL_EDGE) / across;
-        y = (float(top) - BAR_PIXEL_EDGE) / down;
-        width = float(right - left) / across;
-        height = float(bottom - top) / down;
-        borderAcross = float(borderPixels) / across;
-        border = float(borderPixels) / down;
-        paddingAcross = float(paddingPixels) / across;
-        padding = float(paddingPixels) / down;
+    if (whole) {
+        left   = float(floatround(left));
+        top    = float(floatround(top));
+        right  = float(max(floatround(left) + 1, floatround(right)));
+        bottom = float(max(floatround(top) + 1, floatround(bottom)));
     }
 
     new const
-        Float:backgroundX = x + borderAcross,
-        Float:backgroundY = y + border,
-        Float:backgroundWidth = width - borderAcross * 2.0,
-        Float:backgroundHeight = height - border * 2.0
+        Float:width    = right - left,
+        Float:height   = bottom - top,
+        Float:shortest = (width < height) ? width : height
     ;
 
-    gBar[playerid][barid][E_BAR_ASPECT] = aspect;
-    gBar[playerid][barid][E_BAR_AREA_X] = backgroundX + paddingAcross;
-    gBar[playerid][barid][E_BAR_AREA_Y] = backgroundY + padding;
-    gBar[playerid][barid][E_BAR_AREA_WIDTH] = backgroundWidth - paddingAcross * 2.0;
-    gBar[playerid][barid][E_BAR_AREA_HEIGHT] = backgroundHeight - padding * 2.0;
-    gBar[playerid][barid][E_BAR_FILLED] = -1.0;
+    new const
+        Float:border  = FitEdgeInternal(gBar[playerid][barid][E_BAR_BORDER] * down, shortest, whole),
+        Float:padding = FitEdgeInternal(gBar[playerid][barid][E_BAR_PADDING] * down, shortest - border * 2.0, whole),
+        Float:inset   = border + padding
+    ;
 
-    if (border > 0.0) {
-        DrawBoxInternal(playerid, gBar[playerid][barid][E_BAR_BORDER_TEXT_ID], x, y, width, height);
+    gBar[playerid][barid][E_BAR_WHOLE]       = whole;
+    gBar[playerid][barid][E_BAR_ACROSS]      = across;
+    gBar[playerid][barid][E_BAR_DOWN]        = down;
+    gBar[playerid][barid][E_BAR_AREA_X]      = left + inset;
+    gBar[playerid][barid][E_BAR_AREA_Y]      = top + inset;
+    gBar[playerid][barid][E_BAR_AREA_WIDTH]  = width - inset * 2.0;
+    gBar[playerid][barid][E_BAR_AREA_HEIGHT] = height - inset * 2.0;
+    gBar[playerid][barid][E_BAR_FILLED]      = -1.0;
+
+    if (gBar[playerid][barid][E_BAR_BORDER] > 0.0) {
+        DrawBoxInternal(playerid, barid, gBar[playerid][barid][E_BAR_BORDER_TEXT_ID], left, top, width, height);
     }
 
-    DrawBoxInternal(playerid, gBar[playerid][barid][E_BAR_BACKGROUND_TEXT_ID], backgroundX, backgroundY, backgroundWidth, backgroundHeight);
+    DrawBoxInternal(playerid, barid, gBar[playerid][barid][E_BAR_BACKGROUND_TEXT_ID], left + border, top + border, width - border * 2.0, height - border * 2.0);
     FillInternal(playerid, barid);
+}
+
+static stock DrawBarsInternal(playerid) {
+    foreach (new Bar:barid : Bar[playerid]) {
+        DrawInternal(playerid, barid);
+    }
 }
 
 /**
@@ -639,21 +698,21 @@ stock Bar:CreatePlayerBar(playerid, Float:x, Float:y, Float:width, Float:height,
         return INVALID_BAR_ID;
     }
 
-    gBar[playerid][barid][E_BAR_X] = x;
-    gBar[playerid][barid][E_BAR_Y] = y;
-    gBar[playerid][barid][E_BAR_WIDTH] = width;
-    gBar[playerid][barid][E_BAR_HEIGHT] = height;
-    gBar[playerid][barid][E_BAR_BORDER] = border;
-    gBar[playerid][barid][E_BAR_PADDING] = 0.0;
-    gBar[playerid][barid][E_BAR_MINIMUM] = 0.0;
-    gBar[playerid][barid][E_BAR_MAXIMUM] = 100.0;
-    gBar[playerid][barid][E_BAR_VALUE] = 0.0;
-    gBar[playerid][barid][E_BAR_DIRECTION] = direction;
-    gBar[playerid][barid][E_BAR_ANCHOR] = anchor;
-    gBar[playerid][barid][E_BAR_BORDER_COLOUR] = borderColour;
+    gBar[playerid][barid][E_BAR_X]                 = x;
+    gBar[playerid][barid][E_BAR_Y]                 = y;
+    gBar[playerid][barid][E_BAR_WIDTH]             = width;
+    gBar[playerid][barid][E_BAR_HEIGHT]            = height;
+    gBar[playerid][barid][E_BAR_BORDER]            = border;
+    gBar[playerid][barid][E_BAR_PADDING]           = 0.0;
+    gBar[playerid][barid][E_BAR_MINIMUM]           = 0.0;
+    gBar[playerid][barid][E_BAR_MAXIMUM]           = 100.0;
+    gBar[playerid][barid][E_BAR_VALUE]             = 0.0;
+    gBar[playerid][barid][E_BAR_DIRECTION]         = direction;
+    gBar[playerid][barid][E_BAR_ANCHOR]            = anchor;
+    gBar[playerid][barid][E_BAR_BORDER_COLOUR]     = borderColour;
     gBar[playerid][barid][E_BAR_BACKGROUND_COLOUR] = backgroundColour;
-    gBar[playerid][barid][E_BAR_FILL_COLOUR] = fillColour;
-    gBar[playerid][barid][E_BAR_SHOWN] = false;
+    gBar[playerid][barid][E_BAR_FILL_COLOUR]       = fillColour;
+    gBar[playerid][barid][E_BAR_SHOWN]             = false;
 
     if (!CreateBoxesInternal(playerid, barid, border > 0.0)) {
         Collection_Remove(Bar[playerid], barid);
@@ -685,7 +744,12 @@ stock bool:ShowPlayerBar(playerid, Bar:barid) {
         return false;
     }
 
+    if (gBar[playerid][barid][E_BAR_SHOWN]) {
+        return true;
+    }
+
     gBar[playerid][barid][E_BAR_SHOWN] = true;
+
     DrawInternal(playerid, barid);
 
     return true;
@@ -694,6 +758,10 @@ stock bool:ShowPlayerBar(playerid, Bar:barid) {
 stock bool:HidePlayerBar(playerid, Bar:barid) {
     if (!IsValidPlayerBar(playerid, barid)) {
         return false;
+    }
+
+    if (!gBar[playerid][barid][E_BAR_SHOWN]) {
+        return true;
     }
 
     gBar[playerid][barid][E_BAR_SHOWN] = false;
@@ -716,15 +784,7 @@ stock bool:SetPlayerBarValue(playerid, Bar:barid, Float:value) {
 
     gBar[playerid][barid][E_BAR_VALUE] = KeepInRangeInternal(playerid, barid, value);
 
-    if (!gBar[playerid][barid][E_BAR_SHOWN]) {
-        return true;
-    }
-
-    if (floatabs(GetPlayerScreenAspect(playerid) - gBar[playerid][barid][E_BAR_ASPECT]) > SCREEN_ASPECT_SLACK) {
-        DrawInternal(playerid, barid);
-    } else {
-        FillInternal(playerid, barid);
-    }
+    FillInternal(playerid, barid);
 
     return true;
 }
@@ -744,9 +804,9 @@ stock bool:SetPlayerBarRange(playerid, Bar:barid, Float:minimum, Float:maximum) 
 
     gBar[playerid][barid][E_BAR_MINIMUM] = minimum;
     gBar[playerid][barid][E_BAR_MAXIMUM] = maximum;
-    gBar[playerid][barid][E_BAR_VALUE] = KeepInRangeInternal(playerid, barid, gBar[playerid][barid][E_BAR_VALUE]);
+    gBar[playerid][barid][E_BAR_VALUE]   = KeepInRangeInternal(playerid, barid, gBar[playerid][barid][E_BAR_VALUE]);
 
-    DrawInternal(playerid, barid);
+    FillInternal(playerid, barid);
 
     return true;
 }
@@ -767,15 +827,13 @@ stock bool:SetPlayerBarColours(playerid, Bar:barid, border, background, fill) {
         return false;
     }
 
-    gBar[playerid][barid][E_BAR_BORDER_COLOUR] = border;
+    gBar[playerid][barid][E_BAR_BORDER_COLOUR]     = border;
     gBar[playerid][barid][E_BAR_BACKGROUND_COLOUR] = background;
-    gBar[playerid][barid][E_BAR_FILL_COLOUR] = fill;
+    gBar[playerid][barid][E_BAR_FILL_COLOUR]       = fill;
 
-    PlayerTextDrawColour(playerid, gBar[playerid][barid][E_BAR_BORDER_TEXT_ID], border);
-    PlayerTextDrawColour(playerid, gBar[playerid][barid][E_BAR_BACKGROUND_TEXT_ID], background);
-    PlayerTextDrawColour(playerid, gBar[playerid][barid][E_BAR_FILL_TEXT_ID], fill);
-
-    DrawInternal(playerid, barid);
+    PaintBoxInternal(playerid, gBar[playerid][barid][E_BAR_BORDER_TEXT_ID], border);
+    PaintBoxInternal(playerid, gBar[playerid][barid][E_BAR_BACKGROUND_TEXT_ID], background);
+    PaintBoxInternal(playerid, gBar[playerid][barid][E_BAR_FILL_TEXT_ID], fill);
 
     return true;
 }
@@ -785,9 +843,9 @@ stock bool:GetPlayerBarColours(playerid, Bar:barid, &border, &background, &fill)
         return false;
     }
 
-    border = gBar[playerid][barid][E_BAR_BORDER_COLOUR];
+    border     = gBar[playerid][barid][E_BAR_BORDER_COLOUR];
     background = gBar[playerid][barid][E_BAR_BACKGROUND_COLOUR];
-    fill = gBar[playerid][barid][E_BAR_FILL_COLOUR];
+    fill       = gBar[playerid][barid][E_BAR_FILL_COLOUR];
 
     return true;
 }
@@ -821,7 +879,7 @@ stock bool:SetPlayerBarSize(playerid, Bar:barid, Float:width, Float:height) {
         return false;
     }
 
-    gBar[playerid][barid][E_BAR_WIDTH] = width;
+    gBar[playerid][barid][E_BAR_WIDTH]  = width;
     gBar[playerid][barid][E_BAR_HEIGHT] = height;
 
     DrawInternal(playerid, barid);
@@ -834,7 +892,7 @@ stock bool:GetPlayerBarSize(playerid, Bar:barid, &Float:width, &Float:height) {
         return false;
     }
 
-    width = gBar[playerid][barid][E_BAR_WIDTH];
+    width  = gBar[playerid][barid][E_BAR_WIDTH];
     height = gBar[playerid][barid][E_BAR_HEIGHT];
 
     return true;
@@ -852,7 +910,7 @@ stock bool:SetPlayerBarBorder(playerid, Bar:barid, Float:thickness) {
     if (thickness > 0.0 && gBar[playerid][barid][E_BAR_BORDER] == 0.0) {
         new const
             PlayerText:backgroundid = gBar[playerid][barid][E_BAR_BACKGROUND_TEXT_ID],
-            PlayerText:fillid = gBar[playerid][barid][E_BAR_FILL_TEXT_ID]
+            PlayerText:fillid       = gBar[playerid][barid][E_BAR_FILL_TEXT_ID]
         ;
 
         if (!CreateBoxesInternal(playerid, barid, true)) {
@@ -906,8 +964,9 @@ stock bool:SetPlayerBarDirection(playerid, Bar:barid, BAR_DIRECTION:direction) {
     }
 
     gBar[playerid][barid][E_BAR_DIRECTION] = direction;
+    gBar[playerid][barid][E_BAR_FILLED]    = -1.0;
 
-    DrawInternal(playerid, barid);
+    FillInternal(playerid, barid);
 
     return true;
 }
@@ -936,24 +995,26 @@ stock BAR_ANCHOR:GetPlayerBarAnchor(playerid, Bar:barid) {
  * # Calls
  */
 
-hook OnPlayerDisconnect(playerid, reason) {
+hook OnPlayerConnect(playerid) {
     Collection_Clear(Bar[playerid]);
 
     return 1;
 }
 
 hook OnPlayerWidescreenFixChecked(playerid, SCREEN_FIX:fix) {
-    foreach (new Bar:barid : Bar[playerid]) {
-        DrawInternal(playerid, barid);
-    }
+    DrawBarsInternal(playerid);
 
     return 1;
 }
 
 hook OnPlayerScreenSizeFound(playerid, width, height) {
-    foreach (new Bar:barid : Bar[playerid]) {
-        DrawInternal(playerid, barid);
-    }
+    DrawBarsInternal(playerid);
+
+    return 1;
+}
+
+hook OnPlayerScreenAspectChange(playerid, Float:aspect) {
+    DrawBarsInternal(playerid);
 
     return 1;
 }
