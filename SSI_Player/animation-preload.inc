@@ -10,13 +10,17 @@
 /**
  * Animation libraries loaded ahead. The game loads an animation library the
  * first time one of its animations is played, and that first animation does
- * not play. The libraries given to `PreloadAnimationLibrary` are loaded on the
- * first spawn of each player, so the first animation a script plays shows like
- * the others. Bots of the server are left out.
+ * not play. The libraries given to `PreloadAnimationLibrary` are loaded as each
+ * player connects, so the first animation a script plays shows like the
+ * others. Bots of the server are left out.
  *
  * Give only the libraries the scripts play: every library is read from disk
- * by the game on spawn, and all of them at once stall it for seconds and can
- * crash it. PED is always loaded.
+ * by the game, and all of them at once stall it for seconds. PED is always
+ * loaded.
+ *
+ * They are not asked in `OnPlayerSpawn`: an animation that does not exist takes
+ * the falling one from a character still in the air, and the game closes when it
+ * lands without any.
  */
 
 /**
@@ -31,8 +35,7 @@
 
 static
     gPreloadedLibrary[MAX_PRELOADED_ANIMATION_LIBRARIES][MAX_ANIMATION_LIBRARY_NAME],
-    gPreloadedLibraries,
-    bool:gPlayerAnimationsLoaded[MAX_PLAYERS]
+    gPreloadedLibraries
 ;
 
 /**
@@ -40,8 +43,7 @@ static
  */
 
 /**
- * @brief      Load an animation library for every player on their first
- *             spawn.
+ * @brief      Load an animation library for every player as they connect.
  *
  * @param      library  The library, such as `"GYMNASIUM"`.
  *
@@ -75,21 +77,9 @@ stock bool:PreloadAnimationLibrary(const library[]) {
  */
 
 hook OnPlayerConnect(playerid) {
-    gPlayerAnimationsLoaded[playerid] = false;
-
-    return 1;
-}
-
-hook OnPlayerSpawn(playerid) {
-    if (gPlayerAnimationsLoaded[playerid]) {
-        return 1;
-    }
-
     if (IsPlayerNPC(playerid)) {
         return 1;
     }
-
-    gPlayerAnimationsLoaded[playerid] = true;
 
     for (new i; i != gPreloadedLibraries; ++i) {
         ApplyAnimation(playerid, gPreloadedLibrary[i], "null", 4.1, false, false, false, false, 0, SYNC_NONE);
