@@ -21,12 +21,11 @@
  *     ;
  *
  * - The official client is asked for its resolution when it connects, through
- *   client checks, which show four bits of each byte read. The sizes that fit
- *   what it answered are the candidates: a size whose rivals all lie within
- *   three pixels is read, and any other is guessed, the most common first, as
- *   `GetPlayerScreenSizeSource` tells. A size, or one given with
- *   `SetPlayerScreenSize`, makes the aspect exact and lets a script lay
- *   textdraws out in whole pixels.
+ *   client checks, which show four bits of each byte read. Of the sizes that fit
+ *   what it answered a usual one comes first. `GetPlayerScreenSizeSource` tells a
+ *   size that was read from one that was guessed among others. A size, or one
+ *   given with `SetPlayerScreenSize`, makes the aspect exact and lets a script
+ *   lay textdraws out in whole pixels.
  * - Without a size, the aspect comes from `GetPlayerCameraAspectRatio`, which is
  *   the real screen only with the Widescreen Fix. Without it the game reports
  *   1.3333 or 1.7764, its own widescreen option, whatever the screen is. The
@@ -36,12 +35,12 @@
  * - The client sends `(aspect - 1) * 255` truncated towards zero in one byte, so
  *   a screen wider than 2:1 comes back less 256/255. A value between 1.30 and
  *   1.40 other than 4:3 is taken as such a screen.
- * - A screen that changes in game is followed. The aspect reported is looked at
- *   every `SCREEN_RESIZE_INTERVAL` milliseconds, which sends nothing, and the
- *   official client is asked for its width and height again, four bytes, every
- *   `SCREEN_RECHECK_INTERVAL`, which sees a resolution chosen in the menu even
- *   when the aspect stays the same or the game runs without the fix. Without it
- *   a size that changes in game is only guessed, and an uncommon one is not known
+ * - A screen that changes in game is followed at once. Every
+ *   `SCREEN_WATCH_INTERVAL` milliseconds the official client is asked for the XOR
+ *   of several bytes, one check that comes back different when the size is, and
+ *   only then for each byte. A game that stops while its screen changes finds the
+ *   question waiting and answers it in the first frame it draws. Without the fix
+ *   the most common size that fits is guessed, and an uncommon one is not known
  *   until the player connects again.
  */
 
@@ -62,26 +61,27 @@
 #define SCREEN_ASPECT_WRAPPED_LOW (1.30)
 #define SCREEN_ASPECT_WRAPPED_HIGH (1.40)
 
-#if !defined SCREEN_RESIZE_INTERVAL
-    #define SCREEN_RESIZE_INTERVAL (500)
+#if !defined SCREEN_WATCH_INTERVAL
+    #define SCREEN_WATCH_INTERVAL (100)
 #endif
 
 /**
- * `0` never asks again.
+ * A game that takes half a second to answer is stopped, most of the time in its
+ * menu, and finds the question for every byte waiting when it comes back.
  */
-#if !defined SCREEN_RECHECK_INTERVAL
-    #define SCREEN_RECHECK_INTERVAL (5000)
-#endif
+#define SCREEN_STOPPED_ROUNDS (500 / SCREEN_WATCH_INTERVAL + 1)
 
 #define SCREEN_CHECK (0x5)
-#define SCREEN_CHECK_OFFSETS (64)
+#define SCREEN_CHECK_BITS (0xCC)
 #define SCREEN_READ_BYTES (cellbits / charbits)
 
 /**
- * The width and the height are two cells side by side, so a size asked again moves
- * its offset at least as far and a late answer to the last one lands on neither.
+ * An answer tells the address less the offset. Each question takes the next
+ * offset, so a late answer to the last one lands on nothing, and the watch takes
+ * none. The step passes over the width and the height, two cells side by side.
  */
-#define SCREEN_CHECK_OFFSET_SPAN (2)
+#define SCREEN_CHECK_OFFSET_STEP (8)
+#define SCREEN_CHECK_OFFSET_MAX (256)
 
 /**
  * The HUD code multiplies by the float this address points at: the game's own,
@@ -175,12 +175,19 @@ static enum _:E_SCREEN_PLAYER {
     E_SCREEN_HEIGHT,
     SCREEN_SIZE:E_SCREEN_SOURCE,
     Float:E_SCREEN_REPORTED,
-    E_SCREEN_ROUNDS
+    E_SCREEN_ROUND,
+    E_SCREEN_WAITED
+};
+
+static enum _:E_SCREEN_WATCH {
+    SCREEN_READ:E_SCREEN_WATCH_READ,
+    E_SCREEN_WATCH_FIRST,
+    E_SCREEN_WATCH_BYTES
 };
 
 static
     gScreen[MAX_PLAYERS][E_SCREEN_PLAYER],
-    gScreenResizeTimer
+    gScreenTimer
 ;
 
 static
@@ -217,6 +224,20 @@ static stock const gScreenReadBits[SCREEN_READ] = {
     0xCCCCCCCC,
     0xCCCCCCCC,
     0xCCCCCCCC
+};
+
+/**
+ * The bytes each round of the watch reads, those of the width and of the height
+ * following one another. Two that change alike cancel out in an XOR, but no
+ * change the bytes show gets past all of these. The aspect is the last, as only
+ * the fix makes it the one of the screen.
+ */
+static stock const gScreenWatch[][E_SCREEN_WATCH] = {
+    { SCREEN_READ_WIDTH, 0, 5 },
+    { SCREEN_READ_WIDTH, 1, 5 },
+    { SCREEN_READ_WIDTH, 0, 6 },
+    { SCREEN_READ_HEIGHT, 0, 1 },
+    { SCREEN_READ_ASPECT, 0, 4 }
 };
 
 /**
@@ -319,8 +340,8 @@ forward bool:GetPlayerScreenSize(playerid, &width = 0, &height = 0);
  *
  * @return     - `SCREEN_SIZE_READ` from the answers of its client, within three
  *               pixels
- *             - `SCREEN_SIZE_GUESSED` the likeliest of sizes far apart that
- *               fit its answers, so a script may ask the player
+ *             - `SCREEN_SIZE_GUESSED` the likeliest of several that fit its
+ *               answers, so a script may ask the player
  *             - `SCREEN_SIZE_SET` with `SetPlayerScreenSize`
  *             - `SCREEN_SIZE_UNKNOWN` when it is not known
  */
@@ -402,7 +423,7 @@ event OnPlayerScreenAspectChange(playerid, Float:aspect);
  * # Internal
  */
 
-forward @SSI_ScreenResize();
+forward @SSI_ScreenWatch();
 
 static stock bool:IsReportedAspectRealInternal(playerid, Float:reported) {
     if (reported < 1.0) {
@@ -432,8 +453,20 @@ static stock bool:FitsAnswerInternal(playerid, SCREEN_READ:read, value) {
     return (value & gScreenReadBits[read]) == gScreen[playerid][E_SCREEN_ANSWER][read];
 }
 
+static stock bool:FitsAspectInternal(playerid, width, height) {
+    return gScreen[playerid][E_SCREEN_FIX] != SCREEN_FIX_PRESENT || FitsAnswerInternal(playerid, SCREEN_READ_ASPECT, _:(float(width) / float(height)));
+}
+
 static stock bool:FitsSizeInternal(playerid, width, height) {
-    return FitsAnswerInternal(playerid, SCREEN_READ_WIDTH, width) && FitsAnswerInternal(playerid, SCREEN_READ_HEIGHT, height);
+    if (!FitsAnswerInternal(playerid, SCREEN_READ_WIDTH, width)) {
+        return false;
+    }
+
+    if (!FitsAnswerInternal(playerid, SCREEN_READ_HEIGHT, height)) {
+        return false;
+    }
+
+    return FitsAspectInternal(playerid, width, height);
 }
 
 /**
@@ -459,7 +492,7 @@ static stock bool:FitsReportInternal(width, height, report) {
     return (255 * width + (257 - least) * height) % (256 * height) <= height;
 }
 
-static stock bool:FitsRowInternal(playerid, height, Float:scale, SCREEN_FIT:fit) {
+static stock bool:FitsRowInternal(playerid, height, Float:scale) {
     new const
         Float:row = float(height) * (scale * (1.0 / SCREEN_CANVAS_HEIGHT))
     ;
@@ -468,27 +501,26 @@ static stock bool:FitsRowInternal(playerid, height, Float:scale, SCREEN_FIT:fit)
         return false;
     }
 
-    return fit != SCREEN_FIT_PRINT || FitsAnswerInternal(playerid, SCREEN_READ_PRINT_HEIGHT, _:(row * SCREEN_PRINT_HEIGHT));
+    return gScreen[playerid][E_SCREEN_FIT] != SCREEN_FIT_PRINT || FitsAnswerInternal(playerid, SCREEN_READ_PRINT_HEIGHT, _:(row * SCREEN_PRINT_HEIGHT));
 }
 
-static stock bool:FitsHeightInternal(playerid, height, SCREEN_FIT:fit) {
-    if (fit == SCREEN_FIT_ANY) {
+static stock bool:FitsHeightInternal(playerid, height) {
+    if (gScreen[playerid][E_SCREEN_FIT] == SCREEN_FIT_ANY) {
         return true;
     }
 
-    if (FitsRowInternal(playerid, height, 1.0, fit)) {
+    if (FitsRowInternal(playerid, height, 1.0)) {
         return true;
     }
 
-    return gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT && FitsRowInternal(playerid, height, SCREEN_FIX_SCALE, fit);
+    return gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT && FitsRowInternal(playerid, height, SCREEN_FIX_SCALE);
 }
 
-static stock bool:FitsWidthInternal(playerid, width, height, report, SCREEN_FIT:fit) {
-    if (gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT) {
-        return FitsReportInternal(width, height, report) && FitsAnswerInternal(playerid, SCREEN_READ_ASPECT, _:(float(width) / float(height)));
-    }
-
-    if (fit == SCREEN_FIT_ANY) {
+/**
+ * The fix takes the scale of the width from the height.
+ */
+static stock bool:FitsWidthInternal(playerid, width) {
+    if (gScreen[playerid][E_SCREEN_FIT] == SCREEN_FIT_ANY || gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT) {
         return true;
     }
 
@@ -500,7 +532,7 @@ static stock bool:FitsWidthInternal(playerid, width, height, report, SCREEN_FIT:
         return false;
     }
 
-    return fit != SCREEN_FIT_PRINT || FitsAnswerInternal(playerid, SCREEN_READ_PRINT_WIDTH, _:(column * SCREEN_PRINT_WIDTH));
+    return gScreen[playerid][E_SCREEN_FIT] != SCREEN_FIT_PRINT || FitsAnswerInternal(playerid, SCREEN_READ_PRINT_WIDTH, _:(column * SCREEN_PRINT_WIDTH));
 }
 
 static stock ListSizesInternal(playerid, SCREEN_READ:read, least, most, sizes[SCREEN_SIZE_RIVALS]) {
@@ -548,7 +580,10 @@ static stock ForgetInternal(playerid) {
     call OnPlayerScreenAspectChange(playerid, GetPlayerScreenAspect(playerid));
 }
 
-static stock bool:PickSizeInternal(playerid, SCREEN_FIT:fit) {
+/**
+ * Finds the closest to 16:9 of all the sizes that fit.
+ */
+static stock bool:PickSizeInternal(playerid, report) {
     new
         widths[SCREEN_SIZE_RIVALS],
         heights[SCREEN_SIZE_RIVALS]
@@ -556,8 +591,7 @@ static stock bool:PickSizeInternal(playerid, SCREEN_FIT:fit) {
 
     new const
         widthCount  = ListSizesInternal(playerid, SCREEN_READ_WIDTH, SCREEN_WIDTH_MIN, SCREEN_WIDTH_MAX, widths),
-        heightCount = ListSizesInternal(playerid, SCREEN_READ_HEIGHT, SCREEN_HEIGHT_MIN, SCREEN_HEIGHT_MAX, heights),
-        report      = GetReportInternal(playerid)
+        heightCount = ListSizesInternal(playerid, SCREEN_READ_HEIGHT, SCREEN_HEIGHT_MIN, SCREEN_HEIGHT_MAX, heights)
     ;
 
     new
@@ -570,7 +604,7 @@ static stock bool:PickSizeInternal(playerid, SCREEN_FIT:fit) {
     new
         pickedWidth,
         pickedHeight,
-        Float:pickedRank
+        Float:pickedDistance
     ;
 
     for (new i; i != heightCount; ++i) {
@@ -578,7 +612,7 @@ static stock bool:PickSizeInternal(playerid, SCREEN_FIT:fit) {
             height = heights[i]
         ;
 
-        if (!FitsHeightInternal(playerid, height, fit)) {
+        if (!FitsHeightInternal(playerid, height)) {
             continue;
         }
 
@@ -587,7 +621,15 @@ static stock bool:PickSizeInternal(playerid, SCREEN_FIT:fit) {
                 width = widths[j]
             ;
 
-            if (!FitsWidthInternal(playerid, width, height, report, fit)) {
+            if (!FitsReportInternal(width, height, report)) {
+                continue;
+            }
+
+            if (!FitsAspectInternal(playerid, width, height)) {
+                continue;
+            }
+
+            if (!FitsWidthInternal(playerid, width)) {
                 continue;
             }
 
@@ -596,25 +638,17 @@ static stock bool:PickSizeInternal(playerid, SCREEN_FIT:fit) {
             leastHeight = min(leastHeight, height);
             mostHeight  = height;
 
-            new
-                usual
-            ;
-
-            while (usual != sizeof (gScreenUsual) && (gScreenUsual[usual][0] != width || gScreenUsual[usual][1] != height)) {
-                ++usual;
-            }
-
             new const
-                Float:rank = float(usual) + ((usual == sizeof (gScreenUsual)) ? floatabs(float(width) / float(height) - 16.0 / 9.0) : 0.0)
+                Float:distance = floatabs(float(width) / float(height) - 16.0 / 9.0)
             ;
 
-            if (pickedWidth != 0 && rank >= pickedRank) {
+            if (pickedWidth != 0 && distance >= pickedDistance) {
                 continue;
             }
 
-            pickedRank   = rank;
-            pickedWidth  = width;
-            pickedHeight = height;
+            pickedDistance = distance;
+            pickedWidth    = width;
+            pickedHeight   = height;
         }
     }
 
@@ -626,44 +660,67 @@ static stock bool:PickSizeInternal(playerid, SCREEN_FIT:fit) {
         spread = max(mostWidth - leastWidth, mostHeight - leastHeight)
     ;
 
-    gScreen[playerid][E_SCREEN_FIT] = fit;
-
     FoundInternal(playerid, pickedWidth, pickedHeight, (spread > SCREEN_SIZE_SPREAD) ? SCREEN_SIZE_GUESSED : SCREEN_SIZE_READ);
 
     return true;
 }
 
+/**
+ * The client reports a new aspect up to a second late, so a usual size is not held
+ * to it, and neither is any other when none fits it.
+ */
 static stock FindSizeInternal(playerid) {
     if (gScreen[playerid][E_SCREEN_SOURCE] == SCREEN_SIZE_SET && FitsSizeInternal(playerid, gScreen[playerid][E_SCREEN_WIDTH], gScreen[playerid][E_SCREEN_HEIGHT])) {
+        gScreen[playerid][E_SCREEN_FIT] = SCREEN_FIT_ANY;
+
         return;
     }
 
-    if (PickSizeInternal(playerid, SCREEN_FIT_PRINT) || PickSizeInternal(playerid, SCREEN_FIT_FONT)) {
-        return;
-    }
-
-    if (gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT && PickSizeInternal(playerid, SCREEN_FIT_ANY)) {
-        return;
-    }
-
-    gScreen[playerid][E_SCREEN_FIT] = SCREEN_FIT_ANY;
-
-    new
-        width[1],
-        height[1]
+    new const
+        bool:fixed = gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT,
+        report     = fixed ? GetReportInternal(playerid) : -1
     ;
 
-    if (GetPlayerUsualScreenSizes(playerid, width, height) != 0) {
-        FoundInternal(playerid, width[0], height[0], SCREEN_SIZE_GUESSED);
-    } else if (gScreen[playerid][E_SCREEN_WIDTH] != 0) {
+    new
+        widths[2],
+        heights[2],
+        SCREEN_FIT:fit = gScreen[playerid][E_SCREEN_FIT] + SCREEN_FIT:1
+    ;
+
+    while (fit-- != SCREEN_FIT_ANY) {
+        gScreen[playerid][E_SCREEN_FIT] = fit;
+
+        new const
+            bool:told = fixed || fit != SCREEN_FIT_ANY,
+            usual     = GetPlayerUsualScreenSizes(playerid, widths, heights)
+        ;
+
+        if (usual != 0) {
+            FoundInternal(playerid, widths[0], heights[0], (told && usual == 1) ? SCREEN_SIZE_READ : SCREEN_SIZE_GUESSED);
+
+            return;
+        }
+
+        if (told && PickSizeInternal(playerid, report)) {
+            return;
+        }
+    }
+
+    if (fixed && PickSizeInternal(playerid, -1)) {
+        return;
+    }
+
+    if (gScreen[playerid][E_SCREEN_WIDTH] != 0) {
         ForgetInternal(playerid);
     }
 }
 
 static stock AskInternal(playerid, SCREEN_READ:from, SCREEN_READ:to) {
     new const
-        offset = gScreen[playerid][E_SCREEN_OFFSET]
+        offset = gScreen[playerid][E_SCREEN_OFFSET] % SCREEN_CHECK_OFFSET_MAX + SCREEN_CHECK_OFFSET_STEP
     ;
+
+    gScreen[playerid][E_SCREEN_OFFSET] = offset;
 
     for (new SCREEN_READ:read = from; read != to; ++read) {
         gScreen[playerid][E_SCREEN_MISSING][read] = gScreenReadBits[read];
@@ -681,19 +738,7 @@ static stock AskInternal(playerid, SCREEN_READ:from, SCREEN_READ:to) {
 }
 
 static stock AskAgainInternal(playerid) {
-    new const
-        shift = SCREEN_CHECK_OFFSET_SPAN + random(SCREEN_CHECK_OFFSETS - SCREEN_CHECK_OFFSET_SPAN * 2 + 1)
-    ;
-
-    gScreen[playerid][E_SCREEN_OFFSET]   = ((gScreen[playerid][E_SCREEN_OFFSET] / 4 - 1 + shift) % SCREEN_CHECK_OFFSETS + 1) * 4;
-    gScreen[playerid][E_SCREEN_PENDING]  = 0;
-    gScreen[playerid][E_SCREEN_ANSWERED] = false;
-
-    for (new SCREEN_READ:read = SCREEN_READ_WIDTH; read != SCREEN_READ; ++read) {
-        gScreen[playerid][E_SCREEN_ANSWER][read] = 0;
-    }
-
-    AskInternal(playerid, SCREEN_READ_WIDTH, SCREEN_READ_FONT_WIDTH);
+    AskInternal(playerid, SCREEN_READ_WIDTH, (gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT) ? SCREEN_READ_FONT_WIDTH : SCREEN_READ_ASPECT);
 }
 
 /**
@@ -777,11 +822,6 @@ stock GetPlayerUsualScreenSizes(playerid, widths[], heights[], size = sizeof (wi
         return 0;
     }
 
-    new const
-        SCREEN_FIT:fit = gScreen[playerid][E_SCREEN_FIT],
-        report         = GetReportInternal(playerid)
-    ;
-
     new
         count
     ;
@@ -796,11 +836,11 @@ stock GetPlayerUsualScreenSizes(playerid, widths[], heights[], size = sizeof (wi
             continue;
         }
 
-        if (!FitsHeightInternal(playerid, height, fit)) {
+        if (!FitsHeightInternal(playerid, height)) {
             continue;
         }
 
-        if (!FitsWidthInternal(playerid, width, height, report, fit)) {
+        if (!FitsWidthInternal(playerid, width)) {
             continue;
         }
 
@@ -845,14 +885,14 @@ hook OnPlayerConnect(playerid) {
     }
 
     if (Collection_Add(ScreenWatched, playerid) && Collection_Count(ScreenWatched) == 1) {
-        gScreenResizeTimer = SetTimer("@SSI_ScreenResize", SCREEN_RESIZE_INTERVAL, true);
+        gScreenTimer = SetTimer("@SSI_ScreenWatch", SCREEN_WATCH_INTERVAL, true);
     }
 
     if (!IsPlayerUsingOfficialClient(playerid)) {
         return 1;
     }
 
-    gScreen[playerid][E_SCREEN_OFFSET] = (random(SCREEN_CHECK_OFFSETS) + 1) * 4;
+    gScreen[playerid][E_SCREEN_FIT] = SCREEN_FIT_PRINT;
 
     AskInternal(playerid, SCREEN_READ_FIX, SCREEN_READ);
 
@@ -861,7 +901,7 @@ hook OnPlayerConnect(playerid) {
 
 hook OnPlayerDisconnect(playerid, reason) {
     if (Collection_Remove(ScreenWatched, playerid) && Collection_Count(ScreenWatched) == 0) {
-        KillTimer(gScreenResizeTimer);
+        KillTimer(gScreenTimer);
     }
 
     return 1;
@@ -873,6 +913,34 @@ hook OnClientCheckResponse(playerid, actionid, memaddr, retndata) {
     }
 
     if (gScreen[playerid][E_SCREEN_OFFSET] == 0) {
+        return 1;
+    }
+
+    new const
+        round            = gScreen[playerid][E_SCREEN_ROUND],
+        first            = gScreenWatch[round][E_SCREEN_WATCH_FIRST],
+        SCREEN_READ:from = gScreenWatch[round][E_SCREEN_WATCH_READ]
+    ;
+
+    if (memaddr == gScreenReadAddress[from] + first) {
+        gScreen[playerid][E_SCREEN_WAITED] = 0;
+
+        if (gScreen[playerid][E_SCREEN_PENDING] != 0) {
+            return 1;
+        }
+
+        new
+            same
+        ;
+
+        for (new i = first; i != first + gScreenWatch[round][E_SCREEN_WATCH_BYTES]; ++i) {
+            same ^= gScreen[playerid][E_SCREEN_ANSWER][from + SCREEN_READ:(i / SCREEN_READ_BYTES)] >>> (i % SCREEN_READ_BYTES * charbits);
+        }
+
+        if ((same ^ retndata) & SCREEN_CHECK_BITS) {
+            AskAgainInternal(playerid);
+        }
+
         return 1;
     }
 
@@ -902,15 +970,14 @@ hook OnClientCheckResponse(playerid, actionid, memaddr, retndata) {
         gScreen[playerid][E_SCREEN_MISSING][read] &= ~bits;
         gScreen[playerid][E_SCREEN_PENDING]       -= 1;
 
-        if (gScreen[playerid][E_SCREEN_ANSWERED]) {
-            if ((gScreen[playerid][E_SCREEN_ANSWER][read] & bits) != value) {
-                AskAgainInternal(playerid);
+        if ((gScreen[playerid][E_SCREEN_ANSWER][read] & bits) != value) {
+            if (gScreen[playerid][E_SCREEN_ANSWERED]) {
+                gScreen[playerid][E_SCREEN_ANSWERED] = false;
+                gScreen[playerid][E_SCREEN_FIT]      = SCREEN_FIT_ANY;
             }
 
-            return 1;
+            gScreen[playerid][E_SCREEN_ANSWER][read] = gScreen[playerid][E_SCREEN_ANSWER][read] & ~bits | value;
         }
-
-        gScreen[playerid][E_SCREEN_ANSWER][read] |= value;
 
         if (read == SCREEN_READ_FIX && gScreen[playerid][E_SCREEN_MISSING][read] == 0) {
             new const
@@ -922,7 +989,7 @@ hook OnClientCheckResponse(playerid, actionid, memaddr, retndata) {
             call OnPlayerWidescreenFixChecked(playerid, fix);
         }
 
-        if (gScreen[playerid][E_SCREEN_PENDING] == 0) {
+        if (gScreen[playerid][E_SCREEN_PENDING] == 0 && !gScreen[playerid][E_SCREEN_ANSWERED]) {
             gScreen[playerid][E_SCREEN_ANSWERED] = true;
 
             FindSizeInternal(playerid);
@@ -934,48 +1001,48 @@ hook OnClientCheckResponse(playerid, actionid, memaddr, retndata) {
     return 1;
 }
 
-public @SSI_ScreenResize() {
+public @SSI_ScreenWatch() {
     foreach (new playerid : ScreenWatched) {
         new const
-            Float:reported = GetPlayerCameraAspectRatio(playerid),
-            Float:previous = gScreen[playerid][E_SCREEN_REPORTED]
+            Float:reported = GetPlayerCameraAspectRatio(playerid)
         ;
 
-        gScreen[playerid][E_SCREEN_REPORTED] = reported;
+        if (reported != gScreen[playerid][E_SCREEN_REPORTED]) {
+            gScreen[playerid][E_SCREEN_REPORTED] = reported;
 
-        if (reported != previous && reported >= 1.0 && gScreen[playerid][E_SCREEN_FIX] != SCREEN_FIX_ABSENT) {
-            if (
-                gScreen[playerid][E_SCREEN_WIDTH] == 0 ||
-                (IsReportedAspectRealInternal(playerid, reported) && !FitsReportInternal(gScreen[playerid][E_SCREEN_WIDTH], gScreen[playerid][E_SCREEN_HEIGHT], GetReportInternal(playerid)))
-            ) {
-                ForgetInternal(playerid);
+            if (gScreen[playerid][E_SCREEN_ANSWERED]) {
+                FindSizeInternal(playerid);
             }
 
-            new const
-                SCREEN_SIZE:source = gScreen[playerid][E_SCREEN_SOURCE],
-                bool:unsure        = source == SCREEN_SIZE_UNKNOWN || source == SCREEN_SIZE_GUESSED
-            ;
-
-            if (unsure && gScreen[playerid][E_SCREEN_ANSWERED] && previous >= 1.0) {
-                AskAgainInternal(playerid);
-            } else if (unsure && gScreen[playerid][E_SCREEN_ANSWERED]) {
-                FindSizeInternal(playerid);
+            if (gScreen[playerid][E_SCREEN_WIDTH] == 0) {
+                call OnPlayerScreenAspectChange(playerid, GetPlayerScreenAspect(playerid));
+            } else if (!gScreen[playerid][E_SCREEN_ANSWERED] && IsReportedAspectRealInternal(playerid, reported) && !FitsReportInternal(gScreen[playerid][E_SCREEN_WIDTH], gScreen[playerid][E_SCREEN_HEIGHT], GetReportInternal(playerid))) {
+                ForgetInternal(playerid);
             }
         }
 
-        #if SCREEN_RECHECK_INTERVAL != 0
-            if (!gScreen[playerid][E_SCREEN_ANSWERED] || gScreen[playerid][E_SCREEN_PENDING] != 0) {
-                continue;
+        if (!gScreen[playerid][E_SCREEN_ANSWERED] || gScreen[playerid][E_SCREEN_PENDING] != 0) {
+            continue;
+        }
+
+        if (gScreen[playerid][E_SCREEN_WAITED] != 0) {
+            if (++gScreen[playerid][E_SCREEN_WAITED] > SCREEN_STOPPED_ROUNDS) {
+                AskAgainInternal(playerid);
             }
 
-            if (++gScreen[playerid][E_SCREEN_ROUNDS] * SCREEN_RESIZE_INTERVAL < SCREEN_RECHECK_INTERVAL) {
-                continue;
-            }
+            continue;
+        }
 
-            gScreen[playerid][E_SCREEN_ROUNDS] = 0;
+        new const
+            rounds           = (gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT) ? sizeof (gScreenWatch) : sizeof (gScreenWatch) - 1,
+            round            = (gScreen[playerid][E_SCREEN_ROUND] + 1) % rounds,
+            SCREEN_READ:from = gScreenWatch[round][E_SCREEN_WATCH_READ]
+        ;
 
-            AskInternal(playerid, SCREEN_READ_WIDTH, SCREEN_READ_ASPECT);
-        #endif
+        gScreen[playerid][E_SCREEN_ROUND]  = round;
+        gScreen[playerid][E_SCREEN_WAITED] = 1;
+
+        SendClientCheck(playerid, SCREEN_CHECK, gScreenReadAddress[from] + gScreenWatch[round][E_SCREEN_WATCH_FIRST], 0, gScreenWatch[round][E_SCREEN_WATCH_BYTES]);
     }
 
     return 1;

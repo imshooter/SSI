@@ -33,10 +33,6 @@ hook native bool:IsPlayerUsingOfficialClient(playerid) {
     return gOfficial || IsPlayerUsingOfficialClient(playerid);
 }
 
-hook native random(max) {
-    return gOfficial ? 0 : random(max);
-}
-
 main() {
 }
 
@@ -301,7 +297,7 @@ test CreateColours() {
 
 AnswerBytes(address, value, first, last) {
     for (new i = first; i <= last; ++i) {
-        CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, address + i - 4, (value >>> (i * 8)) & 0xCC);
+        CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, address + i - 8, (value >>> (i * 8)) & 0xCC);
     }
 }
 
@@ -325,7 +321,7 @@ test WidescreenFix() {
     ASSERT_EQ(_:GetPlayerWidescreenFix(gBot), _:SCREEN_FIX_UNKNOWN);
     Box(PlayerText:0, 500.0, 100.0, 100.0, 10.0);
 
-    CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, 0x589348 - 8, 0x40);
+    CallLocalFunction("OnClientCheckResponse", "iiii", gBot, 0x5, 0x589348 - 4, 0x40);
     ASSERT_EQ(_:GetPlayerWidescreenFix(gBot), _:SCREEN_FIX_UNKNOWN);
 
     AnswerFix(0x72AE8940);
@@ -430,7 +426,7 @@ test ScreenSizeCases() {
     ExpectScreen(1920, 1080, 200, 0.9, wide, 1920, 1080, SCREEN_SIZE_READ);
     ExpectScreen(2048, 1152, 4, 1.0, wide, 2048, 1152, SCREEN_SIZE_READ);
     ExpectScreen(1366, 768, 4, 1.0, wide, 1366, 768, SCREEN_SIZE_READ);
-    ExpectScreen(1366, 768, 4, 1.0, wide, 1366, 768, SCREEN_SIZE_GUESSED, 1);
+    ExpectScreen(1366, 768, 4, 1.0, wide, 1366, 768, SCREEN_SIZE_READ, 1);
     ExpectScreen(800, 600, 4, 1.0, 1.3333, 800, 600, SCREEN_SIZE_READ);
     ExpectScreen(1024, 768, 4, 1.0, 1.3333, 1024, 768, SCREEN_SIZE_READ);
 
@@ -443,7 +439,7 @@ test ScreenSizeCases() {
     ASSERT_EQ(widths[0], 1024);
     ASSERT_EQ(heights[0], 768);
 
-    ExpectScreen(1024, 768, 4, 1.0, 1.3333, 1024, 768, SCREEN_SIZE_GUESSED, 1);
+    ExpectScreen(1024, 768, 4, 1.0, 1.3333, 1024, 768, SCREEN_SIZE_READ, 1);
     ExpectScreen(1024, 768, 4, 1.0, 1.3333, 1024, 768, SCREEN_SIZE_GUESSED, 2);
     ASSERT_EQ(GetPlayerUsualScreenSizes(gBot, widths, heights), 3);
     ASSERT_EQ(widths[0], 1024);
