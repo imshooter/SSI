@@ -58,6 +58,12 @@ hook OnPlayerLeftGroup(playerid, Group:groupid) {
     return 0;
 }
 
+hook OnPlayerDisconnect(playerid, reason) {
+    Test_Log(Group_AddPlayer(OtherGroup, playerid));
+
+    return 1;
+}
+
 test BotConnects() {
     gBot = NPC_Create("GroupBot");
     ASSERT(IsPlayerConnected(gBot));
@@ -237,4 +243,16 @@ test Members() {
     ASSERT_EQ(Collection_Count(GroupMember[HelperGroup]), 0);
     ASSERT_EQ(Collection_Count(GroupMember[OtherGroup]), 1);
     ASSERT(Group_RemovePlayer(OtherGroup, gBot));
+}
+
+test JoinsNoneWhileLeaving() {
+    CallLocalFunction("OnPlayerDisconnect", "ii", gBot, 0);
+    ASSERT_LOG({0});
+    ASSERT_EQ(Collection_Count(GroupMember[OtherGroup]), 0);
+
+    CallLocalFunction("OnPlayerConnect", "i", gBot);
+    ASSERT(Group_AddPlayer(OtherGroup, gBot));
+    ASSERT_EQ(Collection_Count(GroupMember[OtherGroup]), 1);
+    ASSERT(Group_RemovePlayer(OtherGroup, gBot));
+    ASSERT_EQ(Collection_Count(GroupMember[OtherGroup]), 0);
 }

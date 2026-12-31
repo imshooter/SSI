@@ -40,7 +40,8 @@
  * - A group has a name, read in any case by `Group_GetByName`. Groups are
  *   never destroyed.
  * - A player joins and leaves groups with `Group_AddPlayer` and
- *   `Group_RemovePlayer`, and leaves them all on leaving the server.
+ *   `Group_RemovePlayer`, and leaves them all on leaving the server. A player
+ *   who is leaving joins none, even from a later hook of `OnPlayerDisconnect`.
  * - A group may have a parent. A member of a group counts as a member of its
  *   parent, and of the parent of that, so ranks are a chain: an administrator
  *   whose group has the moderator group as parent is a moderator too.
@@ -84,7 +85,8 @@ static enum _:E_GROUP_DATA {
 
 static
     gGroupData[MAX_GROUPS][E_GROUP_DATA],
-    Group:gGroupCount
+    Group:gGroupCount,
+    bool:gGroupLeaving[MAX_PLAYERS]
 ;
 
 static
@@ -200,7 +202,7 @@ forward Group:Group_GetParent(Group:groupid);
  * @return     - `true` they are in it
  *             - `false` when:
  *                 + `groupid` is not a group
- *                 + they are not connected
+ *                 + they are not connected, or are leaving
  *                 + they are in it already
  *                 + `OnPlayerJoinGroup` refused
  */
@@ -397,6 +399,10 @@ static stock SSI_GroupRebuildInternal() {
     SSI_GroupCloseInternal();
 
     foreach (new playerid : Character) {
+        if (gGroupLeaving[playerid]) {
+            continue;
+        }
+
         SSI_GroupMembersInternal(playerid);
     }
 }
@@ -511,6 +517,10 @@ stock bool:Group_AddPlayer(Group:groupid, playerid) {
     }
 
     if (!IsPlayerConnected(playerid)) {
+        return false;
+    }
+
+    if (gGroupLeaving[playerid]) {
         return false;
     }
 
@@ -647,11 +657,14 @@ stock bool:Group_HasPlayer(Group:groupid, playerid, bool:inherited = true) {
 hook OnPlayerConnect(playerid) {
     Bits_Clear(PlayerDirectGroup[playerid]);
     Bits_Clear(PlayerMemberGroup[playerid]);
+    gGroupLeaving[playerid] = false;
 
     return 1;
 }
 
 hook OnPlayerDisconnect(playerid, reason) {
+    gGroupLeaving[playerid] = true;
+
     foreach (new Group:groupid : Bits(PlayerMemberGroup[playerid])) {
         Collection_Remove(GroupMember[groupid], playerid);
     }
