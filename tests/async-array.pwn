@@ -10,22 +10,22 @@
 /**
  * Array and string results: set and read, await_str and await_arr into locals
  * after the frame moved, into a global, with an owner, from async functions,
- * nested and at once, the kind kept by the task, and the limits of the pool.
+ * nested and at once, the kind kept by the promise, and the limits of the pool.
  */
 
 static
-    Task:gTask = INVALID_TASK,
+    Promise:gPromise = INVALID_PROMISE,
     gGlobal[4]
 ;
 
-Task:CurrentTask() {
-    return gTask;
+Promise:CurrentPromise() {
+    return gPromise;
 }
 
-Task:FetchLater() {
-    gTask = Task_New(true);
+Promise:FetchLater() {
+    gPromise = Promise_New(true);
 
-    return gTask;
+    return gPromise;
 }
 
 ResumeDeepString(const text[]) {
@@ -34,7 +34,7 @@ ResumeDeepString(const text[]) {
     ;
 
     pad[39] = 1;
-    Task_SetResultString(gTask, text);
+    Promise_SetResultString(gPromise, text);
 }
 
 ResumeDeepArray(const cells[], size = sizeof (cells)) {
@@ -43,7 +43,7 @@ ResumeDeepArray(const cells[], size = sizeof (cells)) {
     ;
 
     pad[39] = 1;
-    Task_SetResultArray(gTask, cells, size);
+    Promise_SetResultArray(gPromise, cells, size);
 }
 
 WaitsForString() {
@@ -54,7 +54,7 @@ WaitsForString() {
     ;
 
     new const
-        length = Task_AwaitString(gTask, name)
+        length = Promise_AwaitString(gPromise, name)
     ;
 
     Test_Log(length);
@@ -71,7 +71,7 @@ WaitsForArray() {
     ;
 
     new const
-        count = await_arr(cells) CurrentTask()
+        count = await_arr(cells) CurrentPromise()
     ;
 
     Test_Log(count);
@@ -81,7 +81,7 @@ WaitsForArray() {
 }
 
 WaitsIntoGlobal() {
-    Test_Log(await_arr(gGlobal)<Vehicle:7> CurrentTask());
+    Test_Log(await_arr(gGlobal)<Vehicle:7> CurrentPromise());
 }
 
 WaitsForArgument() {
@@ -94,8 +94,8 @@ WaitsForArgument() {
     Test_Log(1);
 }
 
-async Task:FetchName(id) {
-    await Task_Ms(0);
+async Promise:FetchName(id) {
+    await Promise_Ms(0);
 
     new
         text[12]
@@ -106,7 +106,7 @@ async Task:FetchName(id) {
     return async_string text;
 }
 
-async Task:FetchCells() {
+async Promise:FetchCells() {
     new const
         values[3] = { 7, 8, 9 }
     ;
@@ -114,7 +114,7 @@ async Task:FetchCells() {
     return async_array values;
 }
 
-async Task:FetchDeep() {
+async Promise:FetchDeep() {
     new
         inner[12]
     ;
@@ -124,7 +124,7 @@ async Task:FetchDeep() {
     return async_string inner;
 }
 
-async Task:FetchCount() {
+async Promise:FetchCount() {
     return async 3;
 }
 
@@ -143,26 +143,26 @@ WaitsForAsyncName() {
 
 test StringSetAndRead() {
     new const
-        Task:task = Task_New()
+        Promise:promise = Promise_New()
     ;
 
     new
         text[16]
     ;
 
-    ASSERT(Task_SetResultString(task, "hello"));
-    ASSERT_EQ(Task_Result(task), 'h');
-    ASSERT_EQ(Task_GetResultString(task, text), 5);
+    ASSERT(Promise_SetResultString(promise, "hello"));
+    ASSERT_EQ(Promise_Result(promise), 'h');
+    ASSERT_EQ(Promise_GetResultString(promise, text), 5);
     ASSERT_SAME(text, "hello");
-    ASSERT_EQ(Task_GetResultArray(task, text, 3), 2);
+    ASSERT_EQ(Promise_GetResultArray(promise, text, 3), 2);
     ASSERT_SAME(text, "he");
-    ASSERT_FALSE(Task_SetResultString(task, "again"));
-    ASSERT(Task_Delete(task));
+    ASSERT_FALSE(Promise_SetResultString(promise, "again"));
+    ASSERT(Promise_Delete(promise));
 }
 
 test ArraySetAndRead() {
     new const
-        Task:task = Task_New(),
+        Promise:promise = Promise_New(),
         Float:values[3] = { 1.5, 2.5, 3.5 }
     ;
 
@@ -170,19 +170,19 @@ test ArraySetAndRead() {
         Float:read[3]
     ;
 
-    ASSERT(Task_SetResultArray(task, values));
-    ASSERT_EQ(Task_GetResultArray(task, read), 3);
+    ASSERT(Promise_SetResultArray(promise, values));
+    ASSERT_EQ(Promise_GetResultArray(promise, read), 3);
     ASSERT_NEAR(read[2], 3.5, 0.001);
-    ASSERT(Task_Delete(task));
+    ASSERT(Promise_Delete(promise));
 }
 
 test StringIntoMovedFrame() {
-    gTask = Task_New(true);
+    gPromise = Promise_New(true);
     WaitsForString();
-    ASSERT_EQ(Task_Waiting(), 1);
+    ASSERT_EQ(Promise_Waiting(), 1);
     ResumeDeepString("truncated text");
     ASSERT_LOG({'t', 7, 't', 't', EOS, 33});
-    ASSERT_EQ(Task_Count(), 0);
+    ASSERT_EQ(Promise_Count(), 0);
 }
 
 test ArrayIntoMovedFrame() {
@@ -190,11 +190,11 @@ test ArrayIntoMovedFrame() {
         values[2] = { 5, 6 }
     ;
 
-    gTask = Task_New(true);
+    gPromise = Promise_New(true);
     WaitsForArray();
     ResumeDeepArray(values);
     ASSERT_LOG({5, 5, 6, -1});
-    ASSERT_EQ(Task_Count(), 0);
+    ASSERT_EQ(Promise_Count(), 0);
 }
 
 test ArrayIntoGlobalWithOwner() {
@@ -202,7 +202,7 @@ test ArrayIntoGlobalWithOwner() {
         values[5] = { 1, 2, 3, 4, 5 }
     ;
 
-    gTask = Task_New(true);
+    gPromise = Promise_New(true);
     WaitsIntoGlobal();
     ResumeDeepArray(values);
     ASSERT_LOG({1});
@@ -214,7 +214,7 @@ test ArgumentOfAFunction() {
     WaitsForArgument();
     ResumeDeepString("argument");
     ASSERT_LOG({'a', 1});
-    ASSERT_EQ(Task_Count(), 0);
+    ASSERT_EQ(Promise_Count(), 0);
 }
 
 test AsyncFunctionsGiveArrays() {
@@ -236,7 +236,7 @@ public @AsyncNameCheck() {
     ASSERT_EQ(cells[2], 9);
     ASSERT_EQ(await_str(text) FetchCount(), 3);
     ASSERT_SAME(text, "abc");
-    ASSERT_EQ(Task_Count(), 0);
+    ASSERT_EQ(Promise_Count(), 0);
     Test_Done();
 }
 
@@ -245,17 +245,17 @@ test StringAtOnce() {
         text[8]
     ;
 
-    gTask = Task_New(true);
-    Task_SetResultString(gTask, "done");
-    ASSERT_EQ(Task_AwaitString(gTask, text), 'd');
+    gPromise = Promise_New(true);
+    Promise_SetResultString(gPromise, "done");
+    ASSERT_EQ(Promise_AwaitString(gPromise, text), 'd');
     ASSERT_SAME(text, "done");
-    ASSERT_EQ(Task_Count(), 0);
+    ASSERT_EQ(Promise_Count(), 0);
 }
 
-test TheTaskKnowsTheKind() {
+test ThePromiseKnowsTheKind() {
     new const
-        Task:text = Task_New(),
-        Task:cells = Task_New(),
+        Promise:text = Promise_New(),
+        Promise:cells = Promise_New(),
         values[3] = { 'a', 'b', 'c' }
     ;
 
@@ -264,47 +264,47 @@ test TheTaskKnowsTheKind() {
         name[8]
     ;
 
-    Task_SetResultString(text, "hi");
-    Task_SetResultArray(cells, values);
-    ASSERT_EQ(Task_AwaitArray(text, read), 'h');
+    Promise_SetResultString(text, "hi");
+    Promise_SetResultArray(cells, values);
+    ASSERT_EQ(Promise_AwaitArray(text, read), 'h');
     ASSERT_EQ(read[0], 'h');
     ASSERT_EQ(read[2], EOS);
-    ASSERT_EQ(Task_AwaitString(cells, name), 'a');
+    ASSERT_EQ(Promise_AwaitString(cells, name), 'a');
     ASSERT_EQ(name[2], 'c');
-    Task_Delete(text);
-    Task_Delete(cells);
-    ASSERT_EQ(Task_Count(), 0);
+    Promise_Delete(text);
+    Promise_Delete(cells);
+    ASSERT_EQ(Promise_Count(), 0);
 }
 
 test PoolLimits() {
     new
-        Task:tasks[5]
+        Promise:promises[5]
     ;
 
     for (new i; i != 5; ++i) {
-        tasks[i] = Task_New();
+        promises[i] = Promise_New();
     }
 
     for (new i; i != 4; ++i) {
-        ASSERT(Task_SetResultString(tasks[i], "x"));
+        ASSERT(Promise_SetResultString(promises[i], "x"));
     }
 
-    ASSERT_FALSE(Task_SetResultString(tasks[4], "x"));
-    ASSERT_FALSE(Task_IsDone(tasks[4]));
-    ASSERT_FALSE(Task_SetResultString(tasks[4], "0123456789abcdefg"));
-    Task_Delete(tasks[0]);
-    ASSERT(Task_SetResultString(tasks[4], "y"));
+    ASSERT_FALSE(Promise_SetResultString(promises[4], "x"));
+    ASSERT_FALSE(Promise_IsDone(promises[4]));
+    ASSERT_FALSE(Promise_SetResultString(promises[4], "0123456789abcdefg"));
+    Promise_Delete(promises[0]);
+    ASSERT(Promise_SetResultString(promises[4], "y"));
 
     for (new i; i != 5; ++i) {
-        Task_Delete(tasks[i]);
+        Promise_Delete(promises[i]);
     }
 
-    ASSERT_EQ(Task_Count(), 0);
+    ASSERT_EQ(Promise_Count(), 0);
 }
 
 test NothingLeaks() {
-    ASSERT_EQ(Task_Waiting(), 0);
-    ASSERT_EQ(Task_Count(), 0);
+    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(Promise_Count(), 0);
 }
 
 main() {

@@ -26,9 +26,9 @@
  *         GivePlayerMoney(playerid, money);
  *     }
  *
- * - The task gets the error number of the query, `0` when it ran. The function
- *   goes on inside the answer of the query, so the `Cache_*` functions read
- *   its result until the next `await` or the end of the function.
+ * - The promise gets the error number of the query, `0` when it ran. The
+ *   function goes on inside the answer of the query, so the `Cache_*` functions
+ *   read its result until the next `await` or the end of the function.
  * - The query runs on the thread of the component and the server goes on in
  *   the meantime, as with any threaded query.
  * - `MySQL_ThreadedQueryAsync` runs after the queries sent before it, and
@@ -41,7 +41,7 @@
  *   `MySQL_ExecuteStatementAsync` runs a prepared statement once,
  *   `MySQL_ExecuteBatchAsync` sends a batch of its rows and
  *   `MySQL_ExecuteTransactionAsync` runs a transaction.
- * - A query that cannot be sent gives a task done with `-1`.
+ * - A query that cannot be sent gives a promise done with `-1`.
  *
  * Passwords hashed and verified on the threads of the component, waited for
  * the same way:
@@ -64,9 +64,9 @@
  *         }
  *     }
  *
- * - A hash is the string of its task, read by `await_str` or
- *   `Task_GetResultString`, and the `await` gives its first character. `0` is
- *   a hash that failed or could not be asked.
+ * - A hash is the string of its promise, read by `await_str` or
+ *   `Promise_GetResultString`, and the `await` gives its first character. `0`
+ *   is a hash that failed or could not be asked.
  * - A check gives `1` when the password matches and `0` when it does not or
  *   could not be asked, so a failure never lets a password in.
  */
@@ -76,7 +76,7 @@
  */
 
 #if SSI_ASYNC_ARRAY_CELLS < MYSQL_HASH_LENGTH
-    #error SSI_ASYNC_ARRAY_CELLS is below MYSQL_HASH_LENGTH, so a hash does not fit a task.
+    #error SSI_ASYNC_ARRAY_CELLS is below MYSQL_HASH_LENGTH, so a hash does not fit a promise.
 #endif
 
 /**
@@ -84,311 +84,312 @@
  */
 
 /**
- * @brief      Send a query after the ones sent before it, and give the task of
- *             its answer.
+ * @brief      Send a query after the ones sent before it, and give the promise
+ *             of its answer.
  *
  * @param      handle  The connection.
  * @param      query   The query, formatted with the values after it.
  * @param      ...     Values for `query`.
  *
- * @return     - the task, made once, that gets the error number
- *             - `INVALID_TASK` when `MAX_TASKS` exist
+ * @return     - the promise, made once, that gets the error number
+ *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
  */
-forward Task:MySQL_ThreadedQueryAsync(MySQL:handle, const query[], MYSQL_TAGS:...);
+forward Promise:MySQL_ThreadedQueryAsync(MySQL:handle, const query[], MYSQL_TAGS:...);
 
 /**
- * @brief      Send a query on a connection of the pool, and give the task of
+ * @brief      Send a query on a connection of the pool, and give the promise of
  *             its answer.
  *
  * @param      handle  The connection.
  * @param      query   The query, formatted with the values after it.
  * @param      ...     Values for `query`.
  *
- * @return     - the task, made once, that gets the error number
- *             - `INVALID_TASK` when `MAX_TASKS` exist
+ * @return     - the promise, made once, that gets the error number
+ *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
  */
-forward Task:MySQL_ParallelQueryAsync(MySQL:handle, const query[], MYSQL_TAGS:...);
+forward Promise:MySQL_ParallelQueryAsync(MySQL:handle, const query[], MYSQL_TAGS:...);
 
 /**
  * @brief      Send a query built with `MySQL_CreateBuilder` after the ones sent
- *             before it, and give the task of its answer.
+ *             before it, and give the promise of its answer.
  *
  * @param      builder  The builder, sent and forgotten.
  *
- * @return     - the task, made once, that gets the error number
- *             - `INVALID_TASK` when `MAX_TASKS` exist
+ * @return     - the promise, made once, that gets the error number
+ *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
  */
-forward Task:MySQL_ThreadedQueryBuilderAsync(Builder:builder);
+forward Promise:MySQL_ThreadedQueryBuilderAsync(Builder:builder);
 
 /**
  * @brief      Send a query built with `MySQL_CreateBuilder` on a connection of
- *             the pool, and give the task of its answer.
+ *             the pool, and give the promise of its answer.
  *
  * @param      builder  The builder, sent and forgotten.
  *
- * @return     - the task, made once, that gets the error number
- *             - `INVALID_TASK` when `MAX_TASKS` exist
+ * @return     - the promise, made once, that gets the error number
+ *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
  */
-forward Task:MySQL_ParallelQueryBuilderAsync(Builder:builder);
+forward Promise:MySQL_ParallelQueryBuilderAsync(Builder:builder);
 
 /**
- * @brief      Run a prepared statement once, and give the task of its answer.
+ * @brief      Run a prepared statement once, and give the promise of its
+ *             answer.
  *
  * @param      statement  The statement.
  * @param      ...        A value for each of its `?`.
  *
- * @return     - the task, made once, that gets the error number
- *             - `INVALID_TASK` when `MAX_TASKS` exist
+ * @return     - the promise, made once, that gets the error number
+ *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
  */
-forward Task:MySQL_ExecuteStatementAsync(Statement:statement, MYSQL_TAGS:...);
+forward Promise:MySQL_ExecuteStatementAsync(Statement:statement, MYSQL_TAGS:...);
 
 /**
- * @brief      Send the rows of a batch, and give the task of its answer.
+ * @brief      Send the rows of a batch, and give the promise of its answer.
  *
  * @param      batch  The batch.
  *
- * @return     - the task, made once, that gets the error number
- *             - `INVALID_TASK` when `MAX_TASKS` exist
+ * @return     - the promise, made once, that gets the error number
+ *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
  */
-forward Task:MySQL_ExecuteBatchAsync(Batch:batch);
+forward Promise:MySQL_ExecuteBatchAsync(Batch:batch);
 
 /**
- * @brief      Run a transaction, and give the task of its answer.
+ * @brief      Run a transaction, and give the promise of its answer.
  *
  * @param      transaction  The transaction.
  *
- * @return     - the task, made once, that gets the error number
- *             - `INVALID_TASK` when `MAX_TASKS` exist
+ * @return     - the promise, made once, that gets the error number
+ *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
  */
-forward Task:MySQL_ExecuteTransactionAsync(Transaction:transaction);
+forward Promise:MySQL_ExecuteTransactionAsync(Transaction:transaction);
 
 /**
- * @brief      Hash a password with Argon2, and give the task of the hash.
+ * @brief      Hash a password with Argon2, and give the promise of the hash.
  *
  * @param      password  The password.
  *
- * @return     - the task, made once, that gets the hash as its string, `0`
+ * @return     - the promise, made once, that gets the hash as its string, `0`
  *               without
- *             - `INVALID_TASK` when `MAX_TASKS` exist
+ *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
  */
-forward Task:MySQL_HashArgon2Async(const password[]);
+forward Promise:MySQL_HashArgon2Async(const password[]);
 
 /**
- * @brief      Hash a password with bcrypt, and give the task of the hash.
+ * @brief      Hash a password with bcrypt, and give the promise of the hash.
  *
  * @param      password  The password.
  *
- * @return     - the task, made once, that gets the hash as its string, `0`
+ * @return     - the promise, made once, that gets the hash as its string, `0`
  *               without
- *             - `INVALID_TASK` when `MAX_TASKS` exist
+ *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
  */
-forward Task:MySQL_HashBcryptAsync(const password[]);
+forward Promise:MySQL_HashBcryptAsync(const password[]);
 
 /**
- * @brief      Check a password against a hash, and give the task of the
+ * @brief      Check a password against a hash, and give the promise of the
  *             answer.
  *
  * @param      password  The password.
  * @param      hash      The hash, of Argon2 or bcrypt.
  *
- * @return     - the task, made once, that gets `1` when it matches and `0`
+ * @return     - the promise, made once, that gets `1` when it matches and `0`
  *               when it does not
- *             - `INVALID_TASK` when `MAX_TASKS` exist
+ *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
  */
-forward Task:MySQL_VerifyPasswordAsync(const password[], const hash[]);
+forward Promise:MySQL_VerifyPasswordAsync(const password[], const hash[]);
 
 /**
  * # Internal
  */
 
-forward @SSI_AsyncMySQLAnswered(Task:task);
-forward @SSI_AsyncMySQLHashed(Task:task, const hash[]);
-forward @SSI_AsyncMySQLVerified(Task:task, bool:match);
+forward @SSI_AsyncMySQLAnswered(Promise:promise);
+forward @SSI_AsyncMySQLHashed(Promise:promise, const hash[]);
+forward @SSI_AsyncMySQLVerified(Promise:promise, bool:match);
 
 /**
  * # External
  */
 
-stock Task:MySQL_ThreadedQueryAsync(MySQL:handle, const query[], MYSQL_TAGS:...) {
+stock Promise:MySQL_ThreadedQueryAsync(MySQL:handle, const query[], MYSQL_TAGS:...) {
     new const
-        Task:task = Task_New(true)
+        Promise:promise = Promise_New(true)
     ;
 
-    if (task == INVALID_TASK) {
-        return INVALID_TASK;
+    if (promise == INVALID_PROMISE) {
+        return INVALID_PROMISE;
     }
 
-    if (!mysql_tquery_format(handle, query, "@SSI_AsyncMySQLAnswered", "i", _:task, ___(2))) {
-        Task_SetResult(task, -1);
+    if (!mysql_tquery_format(handle, query, "@SSI_AsyncMySQLAnswered", "i", _:promise, ___(2))) {
+        Promise_SetResult(promise, -1);
     }
 
-    return task;
+    return promise;
 }
 
-stock Task:MySQL_ParallelQueryAsync(MySQL:handle, const query[], MYSQL_TAGS:...) {
+stock Promise:MySQL_ParallelQueryAsync(MySQL:handle, const query[], MYSQL_TAGS:...) {
     new const
-        Task:task = Task_New(true)
+        Promise:promise = Promise_New(true)
     ;
 
-    if (task == INVALID_TASK) {
-        return INVALID_TASK;
+    if (promise == INVALID_PROMISE) {
+        return INVALID_PROMISE;
     }
 
-    if (!mysql_pquery_format(handle, query, "@SSI_AsyncMySQLAnswered", "i", _:task, ___(2))) {
-        Task_SetResult(task, -1);
+    if (!mysql_pquery_format(handle, query, "@SSI_AsyncMySQLAnswered", "i", _:promise, ___(2))) {
+        Promise_SetResult(promise, -1);
     }
 
-    return task;
+    return promise;
 }
 
-stock Task:MySQL_ThreadedQueryBuilderAsync(Builder:builder) {
+stock Promise:MySQL_ThreadedQueryBuilderAsync(Builder:builder) {
     new const
-        Task:task = Task_New(true)
+        Promise:promise = Promise_New(true)
     ;
 
-    if (task == INVALID_TASK) {
-        return INVALID_TASK;
+    if (promise == INVALID_PROMISE) {
+        return INVALID_PROMISE;
     }
 
-    if (!mysql_builder_tquery(builder, "@SSI_AsyncMySQLAnswered", "i", _:task)) {
-        Task_SetResult(task, -1);
+    if (!mysql_builder_tquery(builder, "@SSI_AsyncMySQLAnswered", "i", _:promise)) {
+        Promise_SetResult(promise, -1);
     }
 
-    return task;
+    return promise;
 }
 
-stock Task:MySQL_ParallelQueryBuilderAsync(Builder:builder) {
+stock Promise:MySQL_ParallelQueryBuilderAsync(Builder:builder) {
     new const
-        Task:task = Task_New(true)
+        Promise:promise = Promise_New(true)
     ;
 
-    if (task == INVALID_TASK) {
-        return INVALID_TASK;
+    if (promise == INVALID_PROMISE) {
+        return INVALID_PROMISE;
     }
 
-    if (!mysql_builder_pquery(builder, "@SSI_AsyncMySQLAnswered", "i", _:task)) {
-        Task_SetResult(task, -1);
+    if (!mysql_builder_pquery(builder, "@SSI_AsyncMySQLAnswered", "i", _:promise)) {
+        Promise_SetResult(promise, -1);
     }
 
-    return task;
+    return promise;
 }
 
-stock Task:MySQL_ExecuteStatementAsync(Statement:statement, MYSQL_TAGS:...) {
+stock Promise:MySQL_ExecuteStatementAsync(Statement:statement, MYSQL_TAGS:...) {
     new const
-        Task:task = Task_New(true)
+        Promise:promise = Promise_New(true)
     ;
 
-    if (task == INVALID_TASK) {
-        return INVALID_TASK;
+    if (promise == INVALID_PROMISE) {
+        return INVALID_PROMISE;
     }
 
-    if (!mysql_stmt_execute(statement, "@SSI_AsyncMySQLAnswered", "i", _:task, ___(1))) {
-        Task_SetResult(task, -1);
+    if (!mysql_stmt_execute(statement, "@SSI_AsyncMySQLAnswered", "i", _:promise, ___(1))) {
+        Promise_SetResult(promise, -1);
     }
 
-    return task;
+    return promise;
 }
 
-stock Task:MySQL_ExecuteBatchAsync(Batch:batch) {
+stock Promise:MySQL_ExecuteBatchAsync(Batch:batch) {
     new const
-        Task:task = Task_New(true)
+        Promise:promise = Promise_New(true)
     ;
 
-    if (task == INVALID_TASK) {
-        return INVALID_TASK;
+    if (promise == INVALID_PROMISE) {
+        return INVALID_PROMISE;
     }
 
-    if (!mysql_batch_execute(batch, "@SSI_AsyncMySQLAnswered", "i", _:task)) {
-        Task_SetResult(task, -1);
+    if (!mysql_batch_execute(batch, "@SSI_AsyncMySQLAnswered", "i", _:promise)) {
+        Promise_SetResult(promise, -1);
     }
 
-    return task;
+    return promise;
 }
 
-stock Task:MySQL_ExecuteTransactionAsync(Transaction:transaction) {
+stock Promise:MySQL_ExecuteTransactionAsync(Transaction:transaction) {
     new const
-        Task:task = Task_New(true)
+        Promise:promise = Promise_New(true)
     ;
 
-    if (task == INVALID_TASK) {
-        return INVALID_TASK;
+    if (promise == INVALID_PROMISE) {
+        return INVALID_PROMISE;
     }
 
-    if (!mysql_transaction_execute(transaction, "@SSI_AsyncMySQLAnswered", "i", _:task)) {
-        Task_SetResult(task, -1);
+    if (!mysql_transaction_execute(transaction, "@SSI_AsyncMySQLAnswered", "i", _:promise)) {
+        Promise_SetResult(promise, -1);
     }
 
-    return task;
+    return promise;
 }
 
-stock Task:MySQL_HashArgon2Async(const password[]) {
+stock Promise:MySQL_HashArgon2Async(const password[]) {
     new const
-        Task:task = Task_New(true)
+        Promise:promise = Promise_New(true)
     ;
 
-    if (task == INVALID_TASK) {
-        return INVALID_TASK;
+    if (promise == INVALID_PROMISE) {
+        return INVALID_PROMISE;
     }
 
-    if (!mysql_hash_argon2(password, "@SSI_AsyncMySQLHashed", "i", _:task)) {
-        Task_SetResult(task, 0);
+    if (!mysql_hash_argon2(password, "@SSI_AsyncMySQLHashed", "i", _:promise)) {
+        Promise_SetResult(promise, 0);
     }
 
-    return task;
+    return promise;
 }
 
-stock Task:MySQL_HashBcryptAsync(const password[]) {
+stock Promise:MySQL_HashBcryptAsync(const password[]) {
     new const
-        Task:task = Task_New(true)
+        Promise:promise = Promise_New(true)
     ;
 
-    if (task == INVALID_TASK) {
-        return INVALID_TASK;
+    if (promise == INVALID_PROMISE) {
+        return INVALID_PROMISE;
     }
 
-    if (!mysql_hash_bcrypt(password, "@SSI_AsyncMySQLHashed", "i", _:task)) {
-        Task_SetResult(task, 0);
+    if (!mysql_hash_bcrypt(password, "@SSI_AsyncMySQLHashed", "i", _:promise)) {
+        Promise_SetResult(promise, 0);
     }
 
-    return task;
+    return promise;
 }
 
-stock Task:MySQL_VerifyPasswordAsync(const password[], const hash[]) {
+stock Promise:MySQL_VerifyPasswordAsync(const password[], const hash[]) {
     new const
-        Task:task = Task_New(true)
+        Promise:promise = Promise_New(true)
     ;
 
-    if (task == INVALID_TASK) {
-        return INVALID_TASK;
+    if (promise == INVALID_PROMISE) {
+        return INVALID_PROMISE;
     }
 
-    if (!mysql_verify_password(password, hash, "@SSI_AsyncMySQLVerified", "i", _:task)) {
-        Task_SetResult(task, 0);
+    if (!mysql_verify_password(password, hash, "@SSI_AsyncMySQLVerified", "i", _:promise)) {
+        Promise_SetResult(promise, 0);
     }
 
-    return task;
+    return promise;
 }
 
 /**
  * # Calls
  */
 
-public @SSI_AsyncMySQLAnswered(Task:task) {
-    Task_SetResult(task, cache_get_errno());
+public @SSI_AsyncMySQLAnswered(Promise:promise) {
+    Promise_SetResult(promise, cache_get_errno());
 
     return 1;
 }
 
-public @SSI_AsyncMySQLHashed(Task:task, const hash[]) {
-    if (!Task_SetResultString(task, hash)) {
-        Task_SetResult(task, 0);
+public @SSI_AsyncMySQLHashed(Promise:promise, const hash[]) {
+    if (!Promise_SetResultString(promise, hash)) {
+        Promise_SetResult(promise, 0);
     }
 
     return 1;
 }
 
-public @SSI_AsyncMySQLVerified(Task:task, bool:match) {
-    Task_SetResult(task, _:match);
+public @SSI_AsyncMySQLVerified(Promise:promise, bool:match) {
+    Promise_SetResult(promise, _:match);
 
     return 1;
 }

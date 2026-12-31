@@ -12,8 +12,8 @@
  */
 
 static
-    Task:gTask = INVALID_TASK,
-    Task:gSecond = INVALID_TASK,
+    Promise:gPromise = INVALID_PROMISE,
+    Promise:gSecond = INVALID_PROMISE,
     Inline:gClosure
 ;
 
@@ -40,10 +40,10 @@ Later(base) {
 
     inline OnCall(value, text[16]) {
         Test_Log(value);
-        Test_Log(Task_Await(gTask) + captured + value);
+        Test_Log(Promise_Await(gPromise) + captured + value);
         Test_Log(strlen(text));
         Test_Log(cells[2]);
-        Test_Log(Task_Await(gSecond) + base);
+        Test_Log(Promise_Await(gSecond) + base);
     }
 
     Keep(using inline OnCall);
@@ -52,7 +52,7 @@ Later(base) {
 Now(base) {
     inline OnCall(value, text[16]) {
         Test_Log(value);
-        Test_Log(Task_Await(gTask) + base + value);
+        Test_Log(Promise_Await(gPromise) + base + value);
         Test_Log(text[3]);
     }
 
@@ -61,33 +61,33 @@ Now(base) {
 }
 
 test InlineAwaitsAfterItsFunction() {
-    gTask = Task_New();
-    gSecond = Task_New();
+    gPromise = Promise_New();
+    gSecond = Promise_New();
     Later(5);
     ASSERT_EQ(Inline_CallOnce(gClosure, 3, "sevens"), 0);
     ASSERT_LOG({3});
-    ASSERT_EQ(Task_Waiting(), 1);
-    Task_SetResult(gTask, 1000);
+    ASSERT_EQ(Promise_Waiting(), 1);
+    Promise_SetResult(gPromise, 1000);
     ASSERT_LOG({1013, 6, 33});
-    Task_SetResult(gSecond, 50);
+    Promise_SetResult(gSecond, 50);
     ASSERT_LOG({55});
-    ASSERT_EQ(Task_Waiting(), 0);
-    Task_Delete(gTask);
-    Task_Delete(gSecond);
+    ASSERT_EQ(Promise_Waiting(), 0);
+    Promise_Delete(gPromise);
+    Promise_Delete(gSecond);
 }
 
 test InlineAwaitsInsideItsFunction() {
-    gTask = Task_New();
+    gPromise = Promise_New();
     Now(9);
     ASSERT_LOG({4, 100, 200});
-    Task_SetResult(gTask, 1000);
+    Promise_SetResult(gPromise, 1000);
     ASSERT_LOG({1013, 'r'});
-    Task_Delete(gTask);
+    Promise_Delete(gPromise);
 }
 
 test InlineCountAfterWaits() {
     ASSERT_EQ(Inline_Count(), 0);
-    ASSERT_EQ(Task_Waiting(), 0);
+    ASSERT_EQ(Promise_Waiting(), 0);
 }
 
 main() {

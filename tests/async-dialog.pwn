@@ -84,10 +84,10 @@ hook OnPlayerConnect(playerid) {
 
 test AnswerIsAwaited() {
     AskName(gBot);
-    ASSERT_EQ(Task_Waiting(), 1);
+    ASSERT_EQ(Promise_Waiting(), 1);
     Answer(gBot, 1, 3, "Tommy");
     ASSERT_LOG({1, 3});
-    ASSERT_EQ(Task_Waiting(), 0);
+    ASSERT_EQ(Promise_Waiting(), 0);
 }
 
 test CancelGivesZero() {
@@ -99,7 +99,7 @@ test CancelGivesZero() {
 test NewDialogTakesThePlace() {
     AskFirst(gBot);
     AskSecond(gBot);
-    ASSERT_EQ(Task_Waiting(), 1);
+    ASSERT_EQ(Promise_Waiting(), 1);
     Answer(gBot, 1, 0, "");
     ASSERT_LOG({201});
 }
@@ -113,32 +113,32 @@ test StyleHelpersAndWaiting() {
     AskList(gBot);
     Answer(gBot, 1, 2, "c");
     ASSERT_LOG({12});
-    ASSERT_EQ(Task_Waiting(), 0);
+    ASSERT_EQ(Promise_Waiting(), 0);
 }
 
 test CancelDropsTheFunction() {
     AskAmount(gBot);
-    ASSERT_EQ(Task_Waiting(), 1);
+    ASSERT_EQ(Promise_Waiting(), 1);
     ASSERT(Dialog_Cancel(gBot));
     ASSERT_FALSE(Dialog_IsWaiting(gBot));
-    ASSERT_EQ(Task_Waiting(), 0);
+    ASSERT_EQ(Promise_Waiting(), 0);
     ASSERT_FALSE(Dialog_Cancel(gBot));
     Answer(gBot, 1, 0, "5");
-    ASSERT_EQ(Task_Waiting(), 0);
+    ASSERT_EQ(Promise_Waiting(), 0);
 }
 
 test NotConnectedGoesOnAtOnce() {
     AskName(MAX_PLAYERS - 1);
     ASSERT_LOG({0, -1});
-    ASSERT_EQ(Task_Waiting(), 0);
+    ASSERT_EQ(Promise_Waiting(), 0);
 }
 
 test LeavingDropsTheFunction() {
     AskName(gBot);
-    ASSERT_EQ(Task_Waiting(), 1);
+    ASSERT_EQ(Promise_Waiting(), 1);
     CallLocalFunction("OnPlayerDisconnect", "ii", gBot, 0);
-    ASSERT_EQ(Task_Waiting(), 0);
-    ASSERT_EQ(Task_Count(), 0);
+    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(Promise_Count(), 0);
 }
 
 main() {

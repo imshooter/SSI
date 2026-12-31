@@ -5,7 +5,7 @@
 > [!NOTE]
 > Experimental version, already running in production. Made with Claude Opus 5.5.
 
-SSI is a set of Pawn libraries for open.mp, built the way YSI is: collections, iterators, hooks, inline functions, tasks to `await`, commands, groups and more. Each library is one include that works on its own, and the libraries talk to each other through events, so one can answer another without depending on it.
+SSI is a set of Pawn libraries for open.mp, built the way YSI is: collections, iterators, hooks, inline functions, promises to `await`, commands, groups and more. Each library is one include that works on its own, and the libraries talk to each other through events, so one can answer another without depending on it.
 
 ## Installation
 
@@ -32,7 +32,7 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 | Library | Description |
 | --- | --- |
 | [amx](https://github.com/imshooter/SSI/wiki/SSI-amx) | Access to the memory of the script beyond its data, for the libraries that read or write code at run time: the code as the server relocated it, and the header with its table of publics. |
-| [async](https://github.com/imshooter/SSI/wiki/SSI-async) | Tasks, as in PawnPlus but without a plugin: values that arrive later, and functions that wait for them in the middle of their code. |
+| [async](https://github.com/imshooter/SSI/wiki/SSI-async) | Promises, the tasks of PawnPlus without a plugin: values that arrive later, and functions that wait for them in the middle of their code. |
 | [bits](https://github.com/imshooter/SSI/wiki/SSI-bits) | Sets of bits, as y_bit keeps them: one bit for each id up to a size, 32 to a cell. |
 | [collection](https://github.com/imshooter/SSI/wiki/SSI-collection) | Collections: the structures of these libraries under one name, as y_iterate keeps every iterator under `Iterator:`. |
 | [command](https://github.com/imshooter/SSI/wiki/SSI-command) | Commands, as Pawn.CMD and y_commands keep them: a function for each command, found by its name when a player types it. |

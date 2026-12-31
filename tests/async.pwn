@@ -7,9 +7,9 @@
 #include <SSI\hooks>
 
 static
-    Task:gTask = INVALID_TASK,
-    Task:gSecond = INVALID_TASK,
-    Task:gTasks[3] = { INVALID_TASK, ... },
+    Promise:gPromise = INVALID_PROMISE,
+    Promise:gSecond = INVALID_PROMISE,
+    Promise:gPromises[3] = { INVALID_PROMISE, ... },
     gSleepStart,
     gTicks,
     gTicksAtStart,
@@ -18,14 +18,14 @@ static
 
 event OnAsyncProbe(value);
 
-Task:DoneTask(value) {
+Promise:DonePromise(value) {
     new const
-        Task:task = Task_New()
+        Promise:promise = Promise_New()
     ;
 
-    Task_SetResult(task, value);
+    Promise_SetResult(promise, value);
 
-    return task;
+    return promise;
 }
 
 KeepsItsFrame(first, Float:second) {
@@ -43,7 +43,7 @@ KeepsItsFrame(first, Float:second) {
     Test_Log(1);
 
     new const
-        result = Task_Await(gTask)
+        result = Promise_Await(gPromise)
     ;
 
     Test_Log(3);
@@ -63,41 +63,41 @@ KeepsItsFrame(first, Float:second) {
 
 Immediate() {
     Test_Log(1);
-    Test_Log(Task_Await(gTask));
+    Test_Log(Promise_Await(gPromise));
 
     return 5;
 }
 
 Yielding() {
-    Task_Yield(17);
-    Task_Await(gTask);
+    Promise_Yield(17);
+    Promise_Await(gPromise);
     Test_Log(4);
 }
 
 bool:YieldingTrue() {
-    Task_Yield(true);
-    Task_Await(gTask);
+    Promise_Yield(true);
+    Promise_Await(gPromise);
 
     return false;
 }
 
 YieldThenDone() {
     new const
-        Task:task = Task_New(true)
+        Promise:promise = Promise_New(true)
     ;
 
-    Task_SetResult(task, 3);
-    Task_Yield(17);
+    Promise_SetResult(promise, 3);
+    Promise_Yield(17);
 
-    return Task_Await(task);
+    return Promise_Await(promise);
 }
 
 static
     gStored[2]
 ;
 
-Task:FreshTask() {
-    return gTask = Task_New(true);
+Promise:FreshPromise() {
+    return gPromise = Promise_New(true);
 }
 
 StoresIntoArrays() {
@@ -107,11 +107,11 @@ StoresIntoArrays() {
         i = 1
     ;
 
-    cells[3] = Task_Await(FreshTask());
-    cells[2] += Task_Await(FreshTask());
-    cells[i] = Task_Await(FreshTask());
-    text{2} = Task_Await(FreshTask());
-    gStored[1] = Task_Await(FreshTask());
+    cells[3] = Promise_Await(FreshPromise());
+    cells[2] += Promise_Await(FreshPromise());
+    cells[i] = Promise_Await(FreshPromise());
+    text{2} = Promise_Await(FreshPromise());
+    gStored[1] = Promise_Await(FreshPromise());
     Test_Log(cells[3]);
     Test_Log(cells[2]);
     Test_Log(cells[1]);
@@ -125,17 +125,17 @@ ResumeDeep(value) {
     ;
 
     pad[47] = value;
-    Task_SetResult(gTask, pad[47]);
+    Promise_SetResult(gPromise, pad[47]);
 }
 
 TwoAwaits() {
     Test_Log(1);
-    Test_Log(10 + Task_Await(gTask));
-    Test_Log(20 + Task_Await(gSecond));
+    Test_Log(10 + Promise_Await(gPromise));
+    Test_Log(20 + Promise_Await(gSecond));
 }
 
 Waiter(id) {
-    Test_Log(Task_Await(gTask) + id);
+    Test_Log(Promise_Await(gPromise) + id);
 }
 
 Loop() {
@@ -143,37 +143,37 @@ Loop() {
         total
     ;
 
-    for (new i; i != sizeof (gTasks); ++i) {
-        total += Task_Await(gTasks[i]);
+    for (new i; i != sizeof (gPromises); ++i) {
+        total += Promise_Await(gPromises[i]);
         Test_Log(total);
     }
 }
 
 Inner() {
     Test_Log(2);
-    Test_Log(Task_Await(gSecond));
+    Test_Log(Promise_Await(gSecond));
 }
 
 Outer() {
     Test_Log(1);
-    Task_Await(gTask);
+    Promise_Await(gPromise);
     Inner();
     Test_Log(3);
 }
 
 Releaser() {
-    Task_Await(gTask);
+    Promise_Await(gPromise);
     Test_Log(1);
-    Task_SetResult(gSecond, 2);
+    Promise_SetResult(gSecond, 2);
     Test_Log(3);
 }
 
 Released() {
-    Test_Log(Task_Await(gSecond));
+    Test_Log(Promise_Await(gSecond));
 }
 
 Sleeper() {
-    Task_Wait(100);
+    Promise_Wait(100);
     ASSERT_GE(GetTickCount() - gSleepStart, 90);
     Test_Done();
 }
@@ -187,7 +187,7 @@ public @Tick() {
 
 ServerGoesOn() {
     gTicksAtStart = gTicks;
-    Task_Wait(500);
+    Promise_Wait(500);
     KillTimer(gTickTimer);
     printf("[async] %i ticks of 10 ms while a function waited 500 ms", gTicks - gTicksAtStart);
     Test_Log(gTicks - gTicksAtStart >= 20);
@@ -198,14 +198,14 @@ ServerGoesOn() {
 forward @AsyncPublic(value);
 public @AsyncPublic(value) {
     Test_Log(value);
-    Test_Log(Task_Await(gTask) + value);
+    Test_Log(Promise_Await(gPromise) + value);
 
     return 1;
 }
 
 hook OnAsyncProbe(value) {
     Test_Log(1);
-    Test_Log(Task_Await(gTask) + value);
+    Test_Log(Promise_Await(gPromise) + value);
 
     return 0;
 }
@@ -217,55 +217,55 @@ hook OnAsyncProbe@1(value) {
 }
 
 test AwaitsAndGoesOn() {
-    gTask = Task_New();
+    gPromise = Promise_New();
     ASSERT_EQ(KeepsItsFrame(7, 2.5), 0);
     Test_Log(2);
-    ASSERT_EQ(Task_Waiting(), 1);
-    ASSERT(Task_SetResult(gTask, 42));
-    ASSERT_EQ(Task_Waiting(), 0);
+    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT(Promise_SetResult(gPromise, 42));
+    ASSERT_EQ(Promise_Waiting(), 0);
     ASSERT_LOG({1, 2, 3});
-    ASSERT(Task_Delete(gTask));
+    ASSERT(Promise_Delete(gPromise));
 }
 
-test DoneTaskDoesNotWait() {
-    gTask = Task_New();
-    Task_SetResult(gTask, 8);
+test DonePromiseDoesNotWait() {
+    gPromise = Promise_New();
+    Promise_SetResult(gPromise, 8);
     ASSERT_EQ(Immediate(), 5);
     ASSERT_LOG({1, 8});
-    ASSERT_FALSE(Task_SetResult(gTask, 9));
-    ASSERT_EQ(Task_Result(gTask), 8);
-    Task_Delete(gTask);
+    ASSERT_FALSE(Promise_SetResult(gPromise, 9));
+    ASSERT_EQ(Promise_Result(gPromise), 8);
+    Promise_Delete(gPromise);
 }
 
 test AwaitTakesACall() {
     new const
-        value = await DoneTask(9)
+        value = await DonePromise(9)
     ;
 
     ASSERT_EQ(value, 9);
 }
 
 test YieldIsReturned() {
-    gTask = Task_New();
+    gPromise = Promise_New();
     ASSERT_EQ(Yielding(), 17);
-    Task_SetResult(gTask, 0);
+    Promise_SetResult(gPromise, 0);
     ASSERT_LOG({4});
-    Task_Delete(gTask);
+    Promise_Delete(gPromise);
 }
 
 test YieldTakesABool() {
-    gTask = Task_New();
+    gPromise = Promise_New();
     ASSERT(YieldingTrue());
-    Task_SetResult(gTask, 0);
-    Task_Delete(gTask);
+    Promise_SetResult(gPromise, 0);
+    Promise_Delete(gPromise);
 }
 
 test DoneAwaitForgetsTheYield() {
     ASSERT_EQ(YieldThenDone(), 3);
-    gTask = Task_New();
+    gPromise = Promise_New();
     ASSERT_EQ(Immediate(), 0);
-    Task_SetResult(gTask, 1);
-    Task_Delete(gTask);
+    Promise_SetResult(gPromise, 1);
+    Promise_Delete(gPromise);
 }
 
 test AwaitStoresIntoArrayElements() {
@@ -276,97 +276,97 @@ test AwaitStoresIntoArrayElements() {
     }
 
     ASSERT_LOG({10, 16, 12, 13, 14});
-    ASSERT_EQ(Task_Waiting(), 0);
+    ASSERT_EQ(Promise_Waiting(), 0);
 }
 
 test TwoAwaitsInARow() {
-    gTask = Task_New();
-    gSecond = Task_New();
+    gPromise = Promise_New();
+    gSecond = Promise_New();
     TwoAwaits();
-    Task_SetResult(gTask, 1);
-    ASSERT_EQ(Task_Waiting(), 1);
-    Task_SetResult(gSecond, 2);
+    Promise_SetResult(gPromise, 1);
+    ASSERT_EQ(Promise_Waiting(), 1);
+    Promise_SetResult(gSecond, 2);
     ASSERT_LOG({1, 11, 22});
-    Task_Delete(gTask);
-    Task_Delete(gSecond);
+    Promise_Delete(gPromise);
+    Promise_Delete(gSecond);
 }
 
 test ManyWaitersInOrder() {
-    gTask = Task_New();
+    gPromise = Promise_New();
     Waiter(100);
     Waiter(200);
     Waiter(300);
-    ASSERT_EQ(Task_Waiting(), 3);
-    Task_SetResult(gTask, 5);
+    ASSERT_EQ(Promise_Waiting(), 3);
+    Promise_SetResult(gPromise, 5);
     ASSERT_LOG({105, 205, 305});
-    Task_Delete(gTask);
+    Promise_Delete(gPromise);
 }
 
 test AwaitInALoop() {
-    for (new i; i != sizeof (gTasks); ++i) {
-        gTasks[i] = Task_New();
+    for (new i; i != sizeof (gPromises); ++i) {
+        gPromises[i] = Promise_New();
     }
 
     Loop();
 
-    for (new i; i != sizeof (gTasks); ++i) {
-        Task_SetResult(gTasks[i], (i + 1) * 10);
+    for (new i; i != sizeof (gPromises); ++i) {
+        Promise_SetResult(gPromises[i], (i + 1) * 10);
     }
 
     ASSERT_LOG({10, 30, 60});
 
-    for (new i; i != sizeof (gTasks); ++i) {
-        Task_Delete(gTasks[i]);
+    for (new i; i != sizeof (gPromises); ++i) {
+        Promise_Delete(gPromises[i]);
     }
 }
 
 test DeleteDropsWaiters() {
-    gTask = Task_New();
+    gPromise = Promise_New();
     Waiter(1);
     Waiter(2);
-    ASSERT_EQ(Task_Waiting(), 2);
-    ASSERT(Task_Delete(gTask));
-    ASSERT_EQ(Task_Waiting(), 0);
-    ASSERT_FALSE(Task_SetResult(gTask, 1));
-    ASSERT_FALSE(Task_IsValid(gTask));
+    ASSERT_EQ(Promise_Waiting(), 2);
+    ASSERT(Promise_Delete(gPromise));
+    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_FALSE(Promise_SetResult(gPromise, 1));
+    ASSERT_FALSE(Promise_IsValid(gPromise));
 }
 
 test NestedFunctionsWaitAlone() {
-    gTask = Task_New();
-    gSecond = Task_New();
+    gPromise = Promise_New();
+    gSecond = Promise_New();
     Outer();
-    Task_SetResult(gTask, 0);
-    Task_SetResult(gSecond, 9);
+    Promise_SetResult(gPromise, 0);
+    Promise_SetResult(gSecond, 9);
     ASSERT_LOG({1, 2, 3, 9});
-    Task_Delete(gTask);
-    Task_Delete(gSecond);
+    Promise_Delete(gPromise);
+    Promise_Delete(gSecond);
 }
 
 test ResumeInsideResume() {
-    gTask = Task_New();
-    gSecond = Task_New();
+    gPromise = Promise_New();
+    gSecond = Promise_New();
     Releaser();
     Released();
-    Task_SetResult(gTask, 0);
+    Promise_SetResult(gPromise, 0);
     ASSERT_LOG({1, 2, 3});
-    Task_Delete(gTask);
-    Task_Delete(gSecond);
+    Promise_Delete(gPromise);
+    Promise_Delete(gSecond);
 }
 
 test AwaitInAHook() {
-    gTask = Task_New();
+    gPromise = Promise_New();
     call OnAsyncProbe(40);
-    Task_SetResult(gTask, 2);
+    Promise_SetResult(gPromise, 2);
     ASSERT_LOG({1, 2, 42});
-    Task_Delete(gTask);
+    Promise_Delete(gPromise);
 }
 
 test AwaitInAPublic() {
-    gTask = Task_New();
+    gPromise = Promise_New();
     CallLocalFunction("@AsyncPublic", "i", 3);
-    Task_SetResult(gTask, 4);
+    Promise_SetResult(gPromise, 4);
     ASSERT_LOG({3, 7});
-    Task_Delete(gTask);
+    Promise_Delete(gPromise);
 }
 
 test WaitsSomeTime() {
@@ -375,20 +375,20 @@ test WaitsSomeTime() {
     Sleeper();
 }
 
-test OnceTaskDeletesItself() {
-    gTask = Task_New(true);
+test OncePromiseDeletesItself() {
+    gPromise = Promise_New(true);
     Waiter(1);
-    Task_SetResult(gTask, 1);
+    Promise_SetResult(gPromise, 1);
     ASSERT_LOG({2});
-    ASSERT_FALSE(Task_IsValid(gTask));
+    ASSERT_FALSE(Promise_IsValid(gPromise));
 }
 
-test OnceTaskDoneBeforeAwait() {
-    gTask = Task_New(true);
-    Task_SetResult(gTask, 4);
-    ASSERT(Task_IsValid(gTask));
-    ASSERT_EQ(Task_Await(gTask), 4);
-    ASSERT_FALSE(Task_IsValid(gTask));
+test OncePromiseDoneBeforeAwait() {
+    gPromise = Promise_New(true);
+    Promise_SetResult(gPromise, 4);
+    ASSERT(Promise_IsValid(gPromise));
+    ASSERT_EQ(Promise_Await(gPromise), 4);
+    ASSERT_FALSE(Promise_IsValid(gPromise));
 }
 
 test ServerGoesOnWhileWaiting() {
@@ -399,31 +399,31 @@ test ServerGoesOnWhileWaiting() {
 
 test OldTicketsStayInvalid() {
     new const
-        Task:first = Task_New()
+        Promise:first = Promise_New()
     ;
 
-    ASSERT(Task_IsValid(first));
-    ASSERT(Task_Delete(first));
-    ASSERT_FALSE(Task_IsValid(first));
+    ASSERT(Promise_IsValid(first));
+    ASSERT(Promise_Delete(first));
+    ASSERT_FALSE(Promise_IsValid(first));
 
     new const
-        Task:second = Task_New()
+        Promise:second = Promise_New()
     ;
 
     ASSERT_NE(second, first);
-    ASSERT(Task_IsValid(second));
-    ASSERT_FALSE(Task_IsValid(first));
-    ASSERT_FALSE(Task_SetResult(first, 1));
-    ASSERT_FALSE(Task_Delete(first));
-    ASSERT_FALSE(Task_IsValid(Task:0));
-    ASSERT_FALSE(Task_IsValid(Task:5));
-    ASSERT_FALSE(Task_IsValid(INVALID_TASK));
-    ASSERT(Task_Delete(second));
+    ASSERT(Promise_IsValid(second));
+    ASSERT_FALSE(Promise_IsValid(first));
+    ASSERT_FALSE(Promise_SetResult(first, 1));
+    ASSERT_FALSE(Promise_Delete(first));
+    ASSERT_FALSE(Promise_IsValid(Promise:0));
+    ASSERT_FALSE(Promise_IsValid(Promise:5));
+    ASSERT_FALSE(Promise_IsValid(INVALID_PROMISE));
+    ASSERT(Promise_Delete(second));
 }
 
 test NothingLeaks() {
-    ASSERT_EQ(Task_Waiting(), 0);
-    ASSERT_EQ(Task_Count(), 1);
+    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(Promise_Count(), 1);
 }
 
 main() {

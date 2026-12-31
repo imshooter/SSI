@@ -798,10 +798,10 @@ new
     gHits
 ;
 
-forward @Wait(Task:task);
-forward @WaitWide(Task:task);
+forward @Wait($tag:task);
+forward @WaitWide($tag:task);
 
-public @Wait(Task:task) {
+public @Wait($tag:task) {
     new
         value = 3
     ;
@@ -813,7 +813,7 @@ public @Wait(Task:task) {
     return 1;
 }
 
-public @WaitWide(Task:task) {
+public @WaitWide($tag:task) {
     new
         a0 = 1, a1, a2, a3, a4, a5, a6, a7, a8, a9,
         b0, b1, b2, b3, b4, b5, b6, b7, b8, b9,
@@ -851,7 +851,7 @@ Run() {
     do {
         for (new i; i != BENCH_BATCH; ++i) {
             new const
-                Task:task = $new()
+                $tag:task = $new()
             ;
 
             CallLocalFunction("@Wait", "i", _:task);
@@ -868,7 +868,7 @@ Run() {
     do {
         for (new i; i != BENCH_BATCH; ++i) {
             new const
-                Task:task = $new()
+                $tag:task = $new()
             ;
 
             CallLocalFunction("@WaitWide", "i", _:task);
@@ -884,12 +884,12 @@ Run() {
 
 def tasks():
     text = head('SSI', '#include <SSI\\async>')
-    text += ASYNC_RUN.substitute(new='Task_New', delete='Task_Delete', wait='Task_Await', answer='Task_SetResult(task, 1);\n            Task_Delete(task);')
+    text += ASYNC_RUN.substitute(tag='Promise', new='Promise_New', delete='Promise_Delete', wait='Promise_Await', answer='Promise_SetResult(task, 1);\n            Promise_Delete(task);')
     write('async_ssi', text + FIRST + MAIN + START)
 
     # PawnPlus deletes a task itself once its answer was taken.
     text = head('PawnPlus', '#include <PawnPlus>')
-    text += ASYNC_RUN.substitute(new='task_new', delete='task_delete', wait='task_await', answer='task_set_result(task, 1);')
+    text += ASYNC_RUN.substitute(tag='Task', new='task_new', delete='task_delete', wait='task_await', answer='task_set_result(task, 1);')
     write('async_pawnplus', text + FIRST + MAIN + START)
 
 
