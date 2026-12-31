@@ -65,6 +65,8 @@
  * - A promise made once, as those of `async` functions, is deleted when its
  *   result is taken, or at the end of the server tick when nobody takes it.
  *   `Promise_Keep` keeps one.
+ * - `SSI_Extra\async-pawnplus` makes promises of the tasks of PawnPlus, in a
+ *   script that has both.
  *
  * What to watch for:
  *
@@ -288,6 +290,15 @@ static stock
 forward Promise:Promise_New(bool:once = false);
 
 /**
+ * With its own syntax, PawnPlus has macros of the same names, which these
+ * replace.
+ */
+#if defined _PawnPlus_included
+    #pragma warning push
+    #pragma warning disable 201
+#endif
+
+/**
  * @brief      Declare a function that gives a promise: the promise of the call
  *             at its first `await`, or a promise done already when it returns
  *             first.
@@ -430,6 +441,10 @@ forward Promise_Await(Promise:promise);
  */
 #define await_arr(%0)%9\32;%1(%2) Promise_AwaitArray(SSI@AwaitOwner%9_(%1(%2)),%0)
 #define await_str(%0)%9\32;%1(%2) Promise_AwaitString(SSI@AwaitOwner%9_(%1(%2)),%0)
+
+#if defined _PawnPlus_included
+    #pragma warning pop
+#endif
 
 /**
  * @brief      `Promise_Await` that fills an array with the string or the array

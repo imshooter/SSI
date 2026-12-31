@@ -57,6 +57,7 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 | --- | --- |
 | [async-dialog](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-dialog) | Dialogs waited for with `await`, as PawnPlus's pp-dialogs. |
 | [async-mysql](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-mysql) | Queries of the mysql component waited for with `await`. |
+| [async-pawnplus](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-pawnplus) | Tasks of PawnPlus waited for as promises, for a script that has both. |
 | [inline-argon2](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-argon2) | Hashing and checking passwords with Argon2id through the async_crypto plugin, answered by an inline. |
 | [inline-bcrypt](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-bcrypt) | Hashing and checking passwords with bcrypt, answered by an inline. |
 | [inline-dialog](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-dialog) | Dialogs answered by an inline. |
