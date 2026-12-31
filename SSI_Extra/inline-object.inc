@@ -6,8 +6,8 @@
 #include <open.mp>
 #include <streamer>
 #include <SSI\iterator>
-#include <SSI\hooks>
 #include <SSI\inline>
+#include <SSI\hooks>
 
 /**
  * Dynamic objects that call an inline when they finish moving, while a player

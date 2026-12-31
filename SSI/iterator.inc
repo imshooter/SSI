@@ -4,8 +4,8 @@
 #define _INC_SSI_ITERATOR
 
 #include <open.mp>
-#include <SSI\hooks>
 #include <SSI\collection>
+#include <SSI\hooks>
 
 /**
  * The ids the server hands out, in collections this script walks with

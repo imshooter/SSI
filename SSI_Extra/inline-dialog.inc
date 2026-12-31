@@ -4,9 +4,9 @@
 #define _INC_SSI_EXTRA_INLINE_DIALOG
 
 #include <open.mp>
-#include <SSI\hooks>
 #include <SSI\inline>
 #include <SSI\va>
+#include <SSI\hooks>
 
 /**
  * Dialogs answered by an inline:
