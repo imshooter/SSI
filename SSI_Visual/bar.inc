@@ -26,6 +26,8 @@
  *   resolution of the player is known, the bar is laid out in whole pixels and
  *   the border and the padding take the same number of pixels on every side,
  *   less than given on a bar too thin for them, so its background always shows.
+ *   `SetPlayerBarBox` can leave its edges where they fall, for a bar that covers
+ *   something the game draws between pixels.
  * - `BAR_ANCHOR_NONE` stretches with the canvas, as any textdraw. The other
  *   anchors keep the shape the bar has on a 16:9 screen and its distance to
  *   the left edge, the centre or the right edge in the same proportion, as the
@@ -50,7 +52,7 @@
 #endif
 
 #if !defined BAR_DEFAULT_BORDER
-    #define BAR_DEFAULT_BORDER (1.5)
+    #define BAR_DEFAULT_BORDER (1.0)
 #endif
 
 #if !defined BAR_DEFAULT_BORDER_COLOUR
@@ -68,11 +70,12 @@
 #define INVALID_BAR_ID (Bar:-1)
 
 /**
- * The game covers a pixel when an edge starts at or before it, so each edge of
- * a bar laid out in whole pixels sits a quarter pixel before its pixel, where
- * float error cannot push it over.
+ * The game places a pixel by its centre, so an edge half a pixel before it runs
+ * between two pixels, where neither float error nor antialiasing splits one. An
+ * edge left where it falls moves back only what float error could push it over.
  */
-#define BAR_PIXEL_EDGE (0.25)
+#define BAR_PIXEL_EDGE (0.5)
+#define BAR_PIXEL_SLACK (0.0009765625)
 
 enum BAR_DIRECTION {
     BAR_DIRECTION_RIGHT,
@@ -109,6 +112,7 @@ static enum _:E_BAR_DATA {
     E_BAR_BACKGROUND_COLOUR,
     E_BAR_FILL_COLOUR,
     bool:E_BAR_SHOWN,
+    bool:E_BAR_SNAPPED,
     bool:E_BAR_WHOLE,
     Float:E_BAR_ACROSS,
     Float:E_BAR_DOWN,
@@ -341,6 +345,24 @@ forward bool:SetPlayerBarSize(playerid, Bar:barid, Float:width, Float:height);
 forward bool:GetPlayerBarSize(playerid, Bar:barid, &Float:width, &Float:height);
 
 /**
+ * @brief      Move and resize a bar in one draw.
+ *
+ * @param      playerid  The player.
+ * @param      barid     The bar.
+ * @param      x         The left edge, in canvas columns.
+ * @param      y         The top edge, in canvas rows.
+ * @param      width     The width, in canvas columns.
+ * @param      height    The height, in canvas rows.
+ * @param      snap      Whether its edges go to whole pixels, `false` for a bar
+ *                       that covers something the game draws between them. Its
+ *                       lengths are whole either way.
+ *
+ * @return     - `true` it was moved and resized
+ *             - `false` the bar does not exist
+ */
+forward bool:SetPlayerBarBox(playerid, Bar:barid, Float:x, Float:y, Float:width, Float:height, bool:snap = true);
+
+/**
  * @brief      Set how thick the border of a bar is, `0.0` for none, which
  *             takes no textdraw. A border given to a bar without one makes its
  *             boxes again, so that the border is drawn under them.
@@ -478,11 +500,10 @@ static stock bool:CreateBoxesInternal(playerid, Bar:barid, bool:bordered) {
 static stock DrawBoxInternal(playerid, Bar:barid, PlayerText:textid, Float:x, Float:y, Float:width, Float:height) {
     new const
         Float:across = gBar[playerid][barid][E_BAR_ACROSS],
-        Float:down   = gBar[playerid][barid][E_BAR_DOWN],
-        Float:edge   = gBar[playerid][barid][E_BAR_WHOLE] ? BAR_PIXEL_EDGE : 0.0
+        Float:down   = gBar[playerid][barid][E_BAR_DOWN]
     ;
 
-    PlayerTextDrawSetPos(playerid, textid, (x - edge) / across, (y - edge) / down);
+    PlayerTextDrawSetPos(playerid, textid, x / across, y / down);
     PlayerTextDrawTextSize(playerid, textid, width / across, height / down);
     PlayerTextDrawShow(playerid, textid);
 }
@@ -631,20 +652,30 @@ static stock DrawInternal(playerid, Bar:barid) {
     new
         Float:left   = (pivot + (gBar[playerid][barid][E_BAR_X] - pivot) * scale) * across,
         Float:top    = gBar[playerid][barid][E_BAR_Y] * down,
-        Float:right  = left + gBar[playerid][barid][E_BAR_WIDTH] * scale * across,
-        Float:bottom = top + gBar[playerid][barid][E_BAR_HEIGHT] * down
+        Float:width  = gBar[playerid][barid][E_BAR_WIDTH] * scale * across,
+        Float:height = gBar[playerid][barid][E_BAR_HEIGHT] * down
     ;
 
     if (whole) {
-        left   = float(floatround(left));
-        top    = float(floatround(top));
-        right  = float(max(floatround(left) + 1, floatround(right)));
-        bottom = float(max(floatround(top) + 1, floatround(bottom)));
+        new const
+            bool:snapped = gBar[playerid][barid][E_BAR_SNAPPED],
+            Float:edge   = snapped ? BAR_PIXEL_EDGE : BAR_PIXEL_SLACK
+        ;
+
+        if (snapped) {
+            width  = float(floatround(left + width) - floatround(left));
+            height = float(floatround(top + height) - floatround(top));
+            left   = float(floatround(left));
+            top    = float(floatround(top));
+        }
+
+        width  = float(max(1, floatround(width)));
+        height = float(max(1, floatround(height)));
+        left  -= edge;
+        top   -= edge;
     }
 
     new const
-        Float:width    = right - left,
-        Float:height   = bottom - top,
         Float:shortest = (width < height) ? width : height
     ;
 
@@ -713,6 +744,7 @@ stock Bar:CreatePlayerBar(playerid, Float:x, Float:y, Float:width, Float:height,
     gBar[playerid][barid][E_BAR_BACKGROUND_COLOUR] = backgroundColour;
     gBar[playerid][barid][E_BAR_FILL_COLOUR]       = fillColour;
     gBar[playerid][barid][E_BAR_SHOWN]             = false;
+    gBar[playerid][barid][E_BAR_SNAPPED]           = true;
 
     if (!CreateBoxesInternal(playerid, barid, border > 0.0)) {
         Collection_Remove(Bar[playerid], barid);
@@ -894,6 +926,22 @@ stock bool:GetPlayerBarSize(playerid, Bar:barid, &Float:width, &Float:height) {
 
     width  = gBar[playerid][barid][E_BAR_WIDTH];
     height = gBar[playerid][barid][E_BAR_HEIGHT];
+
+    return true;
+}
+
+stock bool:SetPlayerBarBox(playerid, Bar:barid, Float:x, Float:y, Float:width, Float:height, bool:snap = true) {
+    if (!IsValidPlayerBar(playerid, barid)) {
+        return false;
+    }
+
+    gBar[playerid][barid][E_BAR_X]       = x;
+    gBar[playerid][barid][E_BAR_Y]       = y;
+    gBar[playerid][barid][E_BAR_WIDTH]   = width;
+    gBar[playerid][barid][E_BAR_HEIGHT]  = height;
+    gBar[playerid][barid][E_BAR_SNAPPED] = snap;
+
+    DrawInternal(playerid, barid);
 
     return true;
 }

@@ -52,20 +52,20 @@ public OnPlayerSpawn(playerid) {
     PlayerTextDrawColour(playerid, backdropid, 0xFFF6D8FF);
     PlayerTextDrawShow(playerid, backdropid);
 
-    gBars[0][0] = CreatePlayerBar(playerid, 200.0, 200.0, 118.0, 8.0, _, _, gBackgrounds[0], gFills[0]);
-    gBars[0][1] = CreatePlayerBar(playerid, 322.0, 200.0, 118.0, 8.0, _, _, gBackgrounds[1], gFills[1]);
-    gBars[0][2] = CreatePlayerBar(playerid, 200.0, 212.0, 118.0, 8.0, _, _, gBackgrounds[3], gFills[3], BAR_DIRECTION_LEFT);
-    gBars[0][3] = CreatePlayerBar(playerid, 322.0, 212.0, 118.0, 8.0, _, _, gBackgrounds[2], gFills[2], BAR_DIRECTION_LEFT);
+    gBars[0][0] = CreatePlayerBar(playerid, 200.0, 200.0, 118.0, 8.0, 1.5, _, gBackgrounds[0], gFills[0]);
+    gBars[0][1] = CreatePlayerBar(playerid, 322.0, 200.0, 118.0, 8.0, 1.5, _, gBackgrounds[1], gFills[1]);
+    gBars[0][2] = CreatePlayerBar(playerid, 200.0, 212.0, 118.0, 8.0, 1.5, _, gBackgrounds[3], gFills[3], BAR_DIRECTION_LEFT);
+    gBars[0][3] = CreatePlayerBar(playerid, 322.0, 212.0, 118.0, 8.0, 1.5, _, gBackgrounds[2], gFills[2], BAR_DIRECTION_LEFT);
 
-    gBars[1][0] = CreatePlayerBar(playerid, 272.0, 160.0, 12.0, 110.0, _, _, gBackgrounds[1], gFills[1], BAR_DIRECTION_UP);
-    gBars[1][1] = CreatePlayerBar(playerid, 296.0, 160.0, 12.0, 110.0, _, _, gBackgrounds[2], gFills[2], BAR_DIRECTION_DOWN);
-    gBars[1][2] = CreatePlayerBar(playerid, 320.0, 160.0, 12.0, 110.0, _, _, gBackgrounds[0], gFills[0], BAR_DIRECTION_UP);
-    gBars[1][3] = CreatePlayerBar(playerid, 344.0, 160.0, 12.0, 110.0, _, _, gBackgrounds[3], gFills[3], BAR_DIRECTION_DOWN);
+    gBars[1][0] = CreatePlayerBar(playerid, 272.0, 160.0, 12.0, 110.0, 1.5, _, gBackgrounds[1], gFills[1], BAR_DIRECTION_UP);
+    gBars[1][1] = CreatePlayerBar(playerid, 296.0, 160.0, 12.0, 110.0, 1.5, _, gBackgrounds[2], gFills[2], BAR_DIRECTION_DOWN);
+    gBars[1][2] = CreatePlayerBar(playerid, 320.0, 160.0, 12.0, 110.0, 1.5, _, gBackgrounds[0], gFills[0], BAR_DIRECTION_UP);
+    gBars[1][3] = CreatePlayerBar(playerid, 344.0, 160.0, 12.0, 110.0, 1.5, _, gBackgrounds[3], gFills[3], BAR_DIRECTION_DOWN);
 
-    gBars[2][0] = CreatePlayerBar(playerid, 314.0, 160.0, 12.0, 58.0, _, _, gBackgrounds[2], gFills[2], BAR_DIRECTION_UP);
-    gBars[2][1] = CreatePlayerBar(playerid, 314.0, 230.0, 12.0, 58.0, _, _, gBackgrounds[0], gFills[0], BAR_DIRECTION_DOWN);
-    gBars[2][2] = CreatePlayerBar(playerid, 238.0, 218.0, 70.0, 12.0, _, _, gBackgrounds[1], gFills[1], BAR_DIRECTION_LEFT);
-    gBars[2][3] = CreatePlayerBar(playerid, 332.0, 218.0, 70.0, 12.0, _, _, gBackgrounds[3], gFills[3], BAR_DIRECTION_RIGHT);
+    gBars[2][0] = CreatePlayerBar(playerid, 314.0, 160.0, 12.0, 58.0, 1.5, _, gBackgrounds[2], gFills[2], BAR_DIRECTION_UP);
+    gBars[2][1] = CreatePlayerBar(playerid, 314.0, 230.0, 12.0, 58.0, 1.5, _, gBackgrounds[0], gFills[0], BAR_DIRECTION_DOWN);
+    gBars[2][2] = CreatePlayerBar(playerid, 238.0, 218.0, 70.0, 12.0, 1.5, _, gBackgrounds[1], gFills[1], BAR_DIRECTION_LEFT);
+    gBars[2][3] = CreatePlayerBar(playerid, 332.0, 218.0, 70.0, 12.0, 1.5, _, gBackgrounds[3], gFills[3], BAR_DIRECTION_RIGHT);
 
     for (new i; i != 20; ++i) {
         SendClientMessage(playerid, -1, " ");

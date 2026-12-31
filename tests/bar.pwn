@@ -485,9 +485,9 @@ test ScreenSize() {
 
     ShowPlayerBar(gBot, barid);
     SetPlayerBarValue(gBot, barid, 100.0);
-    Box(PlayerText:0, (1250.0 - 0.25) / across, (201.0 - 0.25) / down, 250.0 / across, 20.0 / down);
-    Box(PlayerText:1, (1253.0 - 0.25) / across, (204.0 - 0.25) / down, 244.0 / across, 14.0 / down);
-    Box(PlayerText:2, (1253.0 - 0.25) / across, (204.0 - 0.25) / down, 244.0 / across, 14.0 / down);
+    Box(PlayerText:0, (1250.0 - BAR_PIXEL_EDGE) / across, (201.0 - BAR_PIXEL_EDGE) / down, 250.0 / across, 20.0 / down);
+    Box(PlayerText:1, (1253.0 - BAR_PIXEL_EDGE) / across, (204.0 - BAR_PIXEL_EDGE) / down, 244.0 / across, 14.0 / down);
+    Box(PlayerText:2, (1253.0 - BAR_PIXEL_EDGE) / across, (204.0 - BAR_PIXEL_EDGE) / down, 244.0 / across, 14.0 / down);
     DestroyPlayerBar(gBot, barid);
 
     AnswerScreen(1024, 768, 4, 1.0, false, 2);
@@ -514,7 +514,7 @@ test ScreenSize() {
 }
 
 Pixels(PlayerText:textid, x, y, width, height) {
-    Box(textid, (float(x) - 0.25) / 2.5, (float(y) - 0.25) / (900.0 / 448.0), float(width) / 2.5, float(height) / (900.0 / 448.0));
+    Box(textid, (float(x) - BAR_PIXEL_EDGE) / 2.5, (float(y) - BAR_PIXEL_EDGE) / (900.0 / 448.0), float(width) / 2.5, float(height) / (900.0 / 448.0));
 }
 
 test OnlyWhatChanged() {
@@ -571,6 +571,41 @@ test OnlyWhatChanged() {
     Pixels(PlayerText:2, 1253, 204, 122, 14);
 
     DestroyPlayerBar(gBot, barid);
+}
+
+test MovedAndResized() {
+    new const
+        Bar:barid = CreatePlayerBar(gBot, 500.0, 100.0, 100.0, 10.0, 1.5)
+    ;
+
+    new
+        Float:x,
+        Float:y,
+        Float:width,
+        Float:height
+    ;
+
+    SetPlayerBarValue(gBot, barid, 100.0);
+    ShowPlayerBar(gBot, barid);
+
+    gShows = 0;
+    ASSERT(SetPlayerBarBox(gBot, barid, 100.0, 100.0, 50.0, 10.0));
+    ASSERT_EQ(gShows, 3);
+    Pixels(PlayerText:0, 250, 201, 125, 20);
+    Pixels(PlayerText:2, 253, 204, 119, 14);
+
+    ASSERT(SetPlayerBarBox(gBot, barid, 100.1, 100.0, 50.0, 10.0, false));
+    Box(PlayerText:0, 100.1 - BAR_PIXEL_SLACK / 2.5, 100.0 - BAR_PIXEL_SLACK / (900.0 / 448.0), 50.0, 20.0 / (900.0 / 448.0));
+
+    GetPlayerBarPosition(gBot, barid, x, y);
+    GetPlayerBarSize(gBot, barid, width, height);
+    ASSERT_NEAR(x, 100.1, 0.0001);
+    ASSERT_NEAR(y, 100.0, 0.0001);
+    ASSERT_NEAR(width, 50.0, 0.0001);
+    ASSERT_NEAR(height, 10.0, 0.0001);
+
+    ASSERT(DestroyPlayerBar(gBot, barid));
+    ASSERT_FALSE(SetPlayerBarBox(gBot, barid, 100.0, 100.0, 50.0, 10.0));
 }
 
 test ThinBars() {
