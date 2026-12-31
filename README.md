@@ -55,15 +55,13 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 
 | Library | Description |
 | --- | --- |
+| [async-argon2](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-argon2) | Passwords hashed and checked with Argon2id through the async_crypto plugin, waited for with `await`. |
+| [async-bcrypt](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-bcrypt) | Passwords hashed and checked with bcrypt, waited for with `await`. |
 | [async-dialog](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-dialog) | Dialogs waited for with `await`, as PawnPlus's pp-dialogs. |
 | [async-mysql](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-mysql) | Queries of the mysql component waited for with `await`. |
+| [async-object](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-object) | Dynamic objects waited for with `await`: until one arrives, until a player finishes editing one, or until a player selects one. |
 | [async-pawnplus](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-pawnplus) | Tasks of PawnPlus waited for as promises, for a script that has both. |
-| [inline-argon2](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-argon2) | Hashing and checking passwords with Argon2id through the async_crypto plugin, answered by an inline. |
-| [inline-bcrypt](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-bcrypt) | Hashing and checking passwords with bcrypt, answered by an inline. |
-| [inline-dialog](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-dialog) | Dialogs answered by an inline. |
-| [inline-mysql](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-mysql) | Queries of the mysql plugin answered by an inline. |
-| [inline-object](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-object) | Dynamic objects that call an inline when they finish moving, while a player edits them, or when a player selects one. |
-| [inline-pg](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-pg) | Queries of the omp-postgresql component answered by an inline, with every value sent apart from the query, so nothing is ever escaped. |
+| [async-pg](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-pg) | Queries of the omp-postgresql component waited for with `await`, with every value sent apart from the query, so nothing is ever escaped. |
 | [inline-timers](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-timers) | Timers that call an inline. |
 
 ### SSI_Player
