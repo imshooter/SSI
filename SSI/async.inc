@@ -249,58 +249,6 @@ static enum {
     SSI_ASYNC_SITE_ADDRESS_AT = _:E_TASK_SITE_ADDRESS * 4
 };
 
-/**
- * The opcodes read in the code after an `await`, as `amx.h` numbers them.
- */
-static enum {
-    SSI_ASYNC_OP_CONST_PRI = 11,
-    SSI_ASYNC_OP_STOR_I    = 23,
-    SSI_ASYNC_OP_STRB_I    = 24,
-    SSI_ASYNC_OP_MOVE_PRI  = 33,
-    SSI_ASYNC_OP_MOVE_ALT  = 34,
-    SSI_ASYNC_OP_XCHG      = 35,
-    SSI_ASYNC_OP_PUSH_PRI  = 36,
-    SSI_ASYNC_OP_PUSH_C    = 39,
-    SSI_ASYNC_OP_PUSH      = 40,
-    SSI_ASYNC_OP_PUSH_S    = 41,
-    SSI_ASYNC_OP_POP_PRI   = 42,
-    SSI_ASYNC_OP_POP_ALT   = 43,
-    SSI_ASYNC_OP_HEAP      = 45,
-    SSI_ASYNC_OP_CALL      = 49,
-    SSI_ASYNC_OP_SHL       = 65,
-    SSI_ASYNC_OP_SHR       = 66,
-    SSI_ASYNC_OP_SSHR      = 67,
-    SSI_ASYNC_OP_SHL_C_PRI = 68,
-    SSI_ASYNC_OP_SHR_C_PRI = 70,
-    SSI_ASYNC_OP_SMUL      = 72,
-    SSI_ASYNC_OP_UMUL      = 75,
-    SSI_ASYNC_OP_ADD       = 78,
-    SSI_ASYNC_OP_SUB       = 79,
-    SSI_ASYNC_OP_SUB_ALT   = 80,
-    SSI_ASYNC_OP_AND       = 81,
-    SSI_ASYNC_OP_OR        = 82,
-    SSI_ASYNC_OP_XOR       = 83,
-    SSI_ASYNC_OP_NOT       = 84,
-    SSI_ASYNC_OP_NEG       = 85,
-    SSI_ASYNC_OP_INVERT    = 86,
-    SSI_ASYNC_OP_ADD_C     = 87,
-    SSI_ASYNC_OP_SMUL_C    = 88,
-    SSI_ASYNC_OP_ZERO_PRI  = 89,
-    SSI_ASYNC_OP_EQ        = 95,
-    SSI_ASYNC_OP_NEQ       = 96,
-    SSI_ASYNC_OP_SLESS     = 101,
-    SSI_ASYNC_OP_SLEQ      = 102,
-    SSI_ASYNC_OP_SGRTR     = 103,
-    SSI_ASYNC_OP_SGEQ      = 104,
-    SSI_ASYNC_OP_EQ_C_PRI  = 105,
-    SSI_ASYNC_OP_INC_PRI   = 107,
-    SSI_ASYNC_OP_DEC_PRI   = 112,
-    SSI_ASYNC_OP_MOVS      = 117,
-    SSI_ASYNC_OP_SYSREQ_C  = 123,
-    SSI_ASYNC_OP_PUSH_ADR  = 133,
-    SSI_ASYNC_OP_SYSREQ_N  = 135
-};
-
 #assert _:E_TASK_TICKET == 0
 #assert _:E_TASK_WAIT_NEXT == 0
 #assert _:E_TASK_SITE_RETURN == 0
@@ -1020,46 +968,26 @@ static stock SSI_AsyncFailInternal(const reason[], value) {
 }
 
 /**
- * The data address of the operand of the first `wanted` from a code address, to
- * write as the size of a `movs`. `0` when an unknown opcode comes first.
- */
-static stock SSI_AsyncOperandInternal(address, wanted) {
-    new
-        opcode
-    ;
-
-    while ((opcode = SSI@Amx_Opcode(SSI@Amx_Read(address + SSI@amxCode))) != wanted) {
-        if (opcode == -1) {
-            return 0;
-        }
-
-        address += 4 + SSI@amxOperands[opcode] * 4;
-    }
-
-    return address + 4 + SSI@amxCode;
-}
-
-/**
  * The operands of an opcode that changes PRI alone, `-1` for any other.
  */
 static stock SSI_AsyncPriOpInternal(cell) {
-    if (cell == SSI@amxOpcode[SSI_ASYNC_OP_ADD] || cell == SSI@amxOpcode[SSI_ASYNC_OP_SUB] || cell == SSI@amxOpcode[SSI_ASYNC_OP_SUB_ALT] || cell == SSI@amxOpcode[SSI_ASYNC_OP_SMUL] || cell == SSI@amxOpcode[SSI_ASYNC_OP_UMUL]) {
+    if (cell == SSI@amxOpcode[SSI_OP_ADD] || cell == SSI@amxOpcode[SSI_OP_SUB] || cell == SSI@amxOpcode[SSI_OP_SUB_ALT] || cell == SSI@amxOpcode[SSI_OP_SMUL] || cell == SSI@amxOpcode[SSI_OP_UMUL]) {
         return 0;
     }
 
-    if (cell == SSI@amxOpcode[SSI_ASYNC_OP_AND] || cell == SSI@amxOpcode[SSI_ASYNC_OP_OR] || cell == SSI@amxOpcode[SSI_ASYNC_OP_XOR] || cell == SSI@amxOpcode[SSI_ASYNC_OP_SHL] || cell == SSI@amxOpcode[SSI_ASYNC_OP_SHR] || cell == SSI@amxOpcode[SSI_ASYNC_OP_SSHR]) {
+    if (cell == SSI@amxOpcode[SSI_OP_AND] || cell == SSI@amxOpcode[SSI_OP_OR] || cell == SSI@amxOpcode[SSI_OP_XOR] || cell == SSI@amxOpcode[SSI_OP_SHL] || cell == SSI@amxOpcode[SSI_OP_SHR] || cell == SSI@amxOpcode[SSI_OP_SSHR]) {
         return 0;
     }
 
-    if (cell == SSI@amxOpcode[SSI_ASYNC_OP_NOT] || cell == SSI@amxOpcode[SSI_ASYNC_OP_NEG] || cell == SSI@amxOpcode[SSI_ASYNC_OP_INVERT] || cell == SSI@amxOpcode[SSI_ASYNC_OP_ZERO_PRI] || cell == SSI@amxOpcode[SSI_ASYNC_OP_INC_PRI] || cell == SSI@amxOpcode[SSI_ASYNC_OP_DEC_PRI]) {
+    if (cell == SSI@amxOpcode[SSI_OP_NOT] || cell == SSI@amxOpcode[SSI_OP_NEG] || cell == SSI@amxOpcode[SSI_OP_INVERT] || cell == SSI@amxOpcode[SSI_OP_ZERO_PRI] || cell == SSI@amxOpcode[SSI_OP_INC_PRI] || cell == SSI@amxOpcode[SSI_OP_DEC_PRI]) {
         return 0;
     }
 
-    if (cell == SSI@amxOpcode[SSI_ASYNC_OP_EQ] || cell == SSI@amxOpcode[SSI_ASYNC_OP_NEQ] || cell == SSI@amxOpcode[SSI_ASYNC_OP_SLESS] || cell == SSI@amxOpcode[SSI_ASYNC_OP_SLEQ] || cell == SSI@amxOpcode[SSI_ASYNC_OP_SGRTR] || cell == SSI@amxOpcode[SSI_ASYNC_OP_SGEQ]) {
+    if (cell == SSI@amxOpcode[SSI_OP_EQ] || cell == SSI@amxOpcode[SSI_OP_NEQ] || cell == SSI@amxOpcode[SSI_OP_SLESS] || cell == SSI@amxOpcode[SSI_OP_SLEQ] || cell == SSI@amxOpcode[SSI_OP_SGRTR] || cell == SSI@amxOpcode[SSI_OP_SGEQ]) {
         return 0;
     }
 
-    if (cell == SSI@amxOpcode[SSI_ASYNC_OP_ADD_C] || cell == SSI@amxOpcode[SSI_ASYNC_OP_SMUL_C] || cell == SSI@amxOpcode[SSI_ASYNC_OP_CONST_PRI] || cell == SSI@amxOpcode[SSI_ASYNC_OP_EQ_C_PRI] || cell == SSI@amxOpcode[SSI_ASYNC_OP_SHL_C_PRI] || cell == SSI@amxOpcode[SSI_ASYNC_OP_SHR_C_PRI]) {
+    if (cell == SSI@amxOpcode[SSI_OP_ADD_C] || cell == SSI@amxOpcode[SSI_OP_SMUL_C] || cell == SSI@amxOpcode[SSI_OP_CONST_PRI] || cell == SSI@amxOpcode[SSI_OP_EQ_C_PRI] || cell == SSI@amxOpcode[SSI_OP_SHL_C_PRI] || cell == SSI@amxOpcode[SSI_OP_SHR_C_PRI]) {
         return 1;
     }
 
@@ -1085,22 +1013,22 @@ static stock SSI_AsyncStoreInternal(ret) {
             operands = SSI_AsyncPriOpInternal(cell)
         ;
 
-        if (cell == SSI@amxOpcode[SSI_ASYNC_OP_STOR_I] || cell == SSI@amxOpcode[SSI_ASYNC_OP_STRB_I]) {
+        if (cell == SSI@amxOpcode[SSI_OP_STOR_I] || cell == SSI@amxOpcode[SSI_OP_STRB_I]) {
             return alt;
         }
 
         if (operands != -1) {
             pri = -1;
             address += operands * 4;
-        } else if (cell == SSI@amxOpcode[SSI_ASYNC_OP_POP_ALT]) {
+        } else if (cell == SSI@amxOpcode[SSI_OP_POP_ALT]) {
             alt = popped++;
-        } else if (cell == SSI@amxOpcode[SSI_ASYNC_OP_POP_PRI]) {
+        } else if (cell == SSI@amxOpcode[SSI_OP_POP_PRI]) {
             pri = popped++;
-        } else if (cell == SSI@amxOpcode[SSI_ASYNC_OP_MOVE_ALT]) {
+        } else if (cell == SSI@amxOpcode[SSI_OP_MOVE_ALT]) {
             alt = pri;
-        } else if (cell == SSI@amxOpcode[SSI_ASYNC_OP_MOVE_PRI]) {
+        } else if (cell == SSI@amxOpcode[SSI_OP_MOVE_PRI]) {
             pri = alt;
-        } else if (cell == SSI@amxOpcode[SSI_ASYNC_OP_XCHG]) {
+        } else if (cell == SSI@amxOpcode[SSI_OP_XCHG]) {
             new const
                 swapped = pri
             ;
@@ -1136,11 +1064,11 @@ static stock SSI_AsyncPendingInternal(ret) {
                 operands = SSI_AsyncPriOpInternal(cell)
             ;
 
-            if (cell == SSI@amxOpcode[SSI_ASYNC_OP_PUSH_PRI]) {
+            if (cell == SSI@amxOpcode[SSI_OP_PUSH_PRI]) {
                 pushed = 1;
             } else if (operands != -1) {
                 address += operands * 4;
-            } else if (cell != SSI@amxOpcode[SSI_ASYNC_OP_POP_ALT] && cell != SSI@amxOpcode[SSI_ASYNC_OP_POP_PRI]) {
+            } else if (cell != SSI@amxOpcode[SSI_OP_POP_ALT] && cell != SSI@amxOpcode[SSI_OP_POP_PRI]) {
                 return 0;
             }
 
@@ -1149,19 +1077,19 @@ static stock SSI_AsyncPendingInternal(ret) {
             continue;
         }
 
-        if (cell == SSI@amxOpcode[SSI_ASYNC_OP_SYSREQ_N]) {
+        if (cell == SSI@amxOpcode[SSI_OP_SYSREQ_N]) {
             return SSI@Amx_Read(address + 8 + SSI@amxCode) / 4 - pushed;
         }
 
-        if (cell == SSI@amxOpcode[SSI_ASYNC_OP_PUSH_C]) {
+        if (cell == SSI@amxOpcode[SSI_OP_PUSH_C]) {
             new const
                 next = SSI@Amx_Read(address + 8 + SSI@amxCode)
             ;
 
-            if (next == SSI@amxOpcode[SSI_ASYNC_OP_CALL] || next == SSI@amxOpcode[SSI_ASYNC_OP_SYSREQ_C]) {
+            if (next == SSI@amxOpcode[SSI_OP_CALL] || next == SSI@amxOpcode[SSI_OP_SYSREQ_C]) {
                 return SSI@Amx_Read(address + 4 + SSI@amxCode) / 4 - pushed;
             }
-        } else if (cell != SSI@amxOpcode[SSI_ASYNC_OP_PUSH_S] && cell != SSI@amxOpcode[SSI_ASYNC_OP_PUSH_ADR] && cell != SSI@amxOpcode[SSI_ASYNC_OP_PUSH]) {
+        } else if (cell != SSI@amxOpcode[SSI_OP_PUSH_S] && cell != SSI@amxOpcode[SSI_OP_PUSH_ADR] && cell != SSI@amxOpcode[SSI_OP_PUSH]) {
             return 0;
         }
 
@@ -1903,8 +1831,8 @@ await_pending:
 
 await_init:
     SSI@Amx_Ready();
-    SSI@asyncPatchSave = SSI_AsyncOperandInternal(__addressof(Task_Await), SSI_ASYNC_OP_MOVS);
-    SSI@asyncPatchResume = SSI_AsyncOperandInternal(__addressof(SSI_AsyncResumeInternal), SSI_ASYNC_OP_MOVS);
+    SSI@asyncPatchSave = SSI@Amx_Operand(__addressof(Task_Await), SSI_OP_MOVS);
+    SSI@asyncPatchResume = SSI@Amx_Operand(__addressof(SSI_AsyncResumeInternal), SSI_OP_MOVS);
 
     if (SSI@asyncPatchSave == 0 || SSI@asyncPatchResume == 0) {
         SSI@asyncPatchSave = 0;
@@ -1918,7 +1846,7 @@ await_large:
     return SSI_AsyncFailInternal("the function waiting has more cells than SSI_ASYNC_CELLS", span / 4);
 
 await_site:
-    if (SSI@Amx_Read(ret + SSI@amxCode) == SSI@amxOpcode[SSI_ASYNC_OP_HEAP]) {
+    if (SSI@Amx_Read(ret + SSI@amxCode) == SSI@amxOpcode[SSI_OP_HEAP]) {
         return SSI_AsyncFailInternal("await is an argument of a function with ...", ret);
     }
 
