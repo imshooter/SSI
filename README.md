@@ -83,7 +83,7 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 | [math](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-math) | The geometry of a vehicle in the world: its speed, whether it lies on its roof, and where a point of its body, its bonnet, boot or a wheel is as it leans and turns. |
 | [model](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-model) | Name, category and flags of every vehicle model, read by model id. |
 | [neon](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-neon) | Neon under a vehicle: two tubes of a colour along its sides, or one down the middle of a model narrower than `VEHICLE_NEON_NARROW`, such as a motorbike. |
-| [objective](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-objective) | Marks the vehicle a player was sent to with the yellow arrow and a radar blip. |
+| [objective](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-objective) | Marks the vehicle a player was sent to: with the yellow arrow while it is near them, and with a blip on the radar, which follows it, while it is too far to be seen. |
 | [parts](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-parts) | The parts of a vehicle one at a time: some parameters, a door, window, tyre, lamp or panel is set while the others keep what the game has. |
 | [speed-camera](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-speed-camera) | Speed cameras: a pole by the road and a sphere of streamer area around it. |
 
