@@ -738,6 +738,106 @@ stock Keep(Func:callback<>) {
     write('inline_ysi', text)
 
 
+ASYNC_RUN = Template('''
+new
+    gHits
+;
+
+forward @Wait(Task:task);
+forward @WaitWide(Task:task);
+
+public @Wait(Task:task) {
+    new
+        value = 3
+    ;
+
+    value += $wait(task);
+    gBenchSink += value;
+    ++gHits;
+
+    return 1;
+}
+
+public @WaitWide(Task:task) {
+    new
+        a0 = 1, a1, a2, a3, a4, a5, a6, a7, a8, a9,
+        b0, b1, b2, b3, b4, b5, b6, b7, b8, b9,
+        c0, c1, c2, c3, c4, c5, c6, c7, c8, c9,
+        d0
+    ;
+
+    d0 = $wait(task);
+    gBenchSink += a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9;
+    gBenchSink += b0 + b1 + b2 + b3 + b4 + b5 + b6 + b7 + b8 + b9;
+    gBenchSink += c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9;
+    gBenchSink += d0;
+    ++gHits;
+
+    return 1;
+}
+
+Setup() {
+}
+
+Run() {
+    Bench_Begin();
+
+    do {
+        for (new i; i != BENCH_BATCH; ++i) {
+            $delete($new());
+        }
+    } while (Bench_Next(BENCH_BATCH));
+
+    Bench_End("async", "make and delete a task");
+
+    gHits = 0;
+    Bench_Begin();
+
+    do {
+        for (new i; i != BENCH_BATCH; ++i) {
+            new const
+                Task:task = $new()
+            ;
+
+            CallLocalFunction("@Wait", "i", _:task);
+            $answer
+        }
+    } while (Bench_Next(BENCH_BATCH));
+
+    Bench_End("async", "wait and go on, 1 local");
+    Bench_Check("waits", gHits, gBenchOps);
+
+    gHits = 0;
+    Bench_Begin();
+
+    do {
+        for (new i; i != BENCH_BATCH; ++i) {
+            new const
+                Task:task = $new()
+            ;
+
+            CallLocalFunction("@WaitWide", "i", _:task);
+            $answer
+        }
+    } while (Bench_Next(BENCH_BATCH));
+
+    Bench_End("async", "wait and go on, 31 locals");
+    Bench_Check("wide waits", gHits, gBenchOps);
+}
+''')
+
+
+def tasks():
+    text = head('SSI', '#include <SSI\\async>')
+    text += ASYNC_RUN.substitute(new='Task_New', delete='Task_Delete', wait='Task_Await', answer='Task_SetResult(task, 1);\n            Task_Delete(task);')
+    write('async_ssi', text + FIRST + MAIN + START)
+
+    # PawnPlus deletes a task itself once its answer was taken.
+    text = head('PawnPlus', '#include <PawnPlus>')
+    text += ASYNC_RUN.substitute(new='task_new', delete='task_delete', wait='task_await', answer='task_set_result(task, 1);')
+    write('async_pawnplus', text + FIRST + MAIN + START)
+
+
 COMMANDS = 1000
 CHAIN = 16
 
@@ -1090,6 +1190,7 @@ dictionary()
 bits()
 va()
 inline()
+tasks()
 commands()
 pawncmd()
 print('ok')
