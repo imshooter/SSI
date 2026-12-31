@@ -42,11 +42,6 @@
     #error SSI_SCHEDULE_SLOTS must be a power of two.
 #endif
 
-/**
- * Makes `Schedule:schedule<>` in the forwards below a plain parameter, so the
- * editor shows a schedule the way it is used. The declaration takes its place
- * after them.
- */
 #define Schedule:%0<%1> %0
 
 const SSI@scheduleSlots = SSI_SCHEDULE_SLOTS;
@@ -370,18 +365,6 @@ stock SSI@Schedule_Clear(next[], prev[], group[], count[], &free, tick[], size) 
 
 #undef Schedule
 
-/**
- * Declares the schedule tagged `%0`, for the ids from `0` to `%1 - 1`, static
- * when the declaration is. It is a wheel: a `Collection:Name<GROUPS, SIZE>`
- * with one group for each slot, the slot of an id being its time masked by the
- * slots. `time` holds the time of each id, and `tick` the last unit walked,
- * the id the walk of the next slot goes on from, the count, and the time that
- * id was passed over at.
- *
- *     static
- *         Schedule:JailRelease<MAX_PLAYERS>
- *     ;
- */
 #define Schedule:%0<%1> \
     SSI_CollectionGroup_Declare(%0,SSI_SCHEDULE_SLOTS,%1), \
     %0@SSI_time[_:(%1)], \

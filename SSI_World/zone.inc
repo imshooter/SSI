@@ -976,11 +976,6 @@ event OnPlayerLeftZone(playerid, Zone:zoneid);
  * # Internal
  */
 
-/**
- * Lists in each square the boxes touching it, the most specific first. The
- * list of a square ends at a box that covers all of it at every height, as
- * nothing after it can be found. Entries are indexes plus one, so zero ends it.
- */
 static stock BuildZoneGridInternal() {
     for (new area = sizeof (gZoneArea); area-- != 0;) {
         new const
@@ -1022,11 +1017,6 @@ static stock CreateZoneAreasInternal() {
     }
 }
 
-/**
- * Finds the zone a player stands in, none out of the world or the interior
- * of the zones, and when it is not the one they were in tells they left that
- * one before they entered this one.
- */
 static stock RefreshZoneInternal(playerid) {
     new
         Float:x,

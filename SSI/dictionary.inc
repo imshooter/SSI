@@ -49,11 +49,6 @@
  * # Header
  */
 
-/**
- * Makes `Dictionary:dictionary<>` in the forwards below a plain parameter, so
- * the editor shows a dictionary the way it is used. The declaration takes its
- * place after them.
- */
 #define Dictionary:%0<%1> %0
 
 #if !defined SSI@value
@@ -983,32 +978,12 @@ stock SSI@Dictionary_Clear(&count, &free, next[], prev[], slot[], const hashes[]
 
 #undef Dictionary
 
-/**
- * Declares the dictionary tagged `%0`, `Name<SIZE>` with number keys or
- * `Name<SIZE, LENGTH>` with text keys, static when the declaration is.
- *
- *     static
- *         Dictionary:Expiry<MAX_EXPIRY_BUCKETS>,
- *         Dictionary:Command<MAX_COMMANDS, MAX_COMMAND_LENGTH>
- *     ;
- */
 #define Dictionary:%0<%1> SSI_DICTIONARY_DECLARE_A:%0|||%1,,|||
 
 #define SSI_DICTIONARY_DECLARE_A:%0|||%1,%4,%5||| SSI_DICTIONARY_DECLARE_B%5X|||%0|||%1|||%4|||
 #define SSI_DICTIONARY_DECLARE_BX|||%0|||%1|||%4||| SSI_Dictionary_Declare(%0,%1)
 #define SSI_DICTIONARY_DECLARE_B,X|||%0|||%1|||%4||| SSI_DictionaryText_Declare(%0,%1,%4)
 
-/**
- * `Name<SIZE>` keeps its keys in a table with twice as many slots as its
- * capacity. A slot holds the entry of a key, or `-1`. A key starts at the slot
- * its hash points to and takes the next empty one. Removing a key pulls back
- * the keys after it that belong before the hole, so no slot is ever left marked
- * and a search stops at the first empty slot. The entries, which hold the key
- * and the value, are a `Collection:Name<SIZE>`, declared and cleared by it and
- * walked by `foreach`. An entry keeps its id while it lives. Setting and
- * removing a key take and give back an entry inline, as `Collection_Alloc` and
- * `Collection_Remove` do, since a call there costs a quarter of the time.
- */
 #define SSI_Dictionary_Declare(%0,%1) \
     %0@SSI_slot[_:(%1) * 2] = { -1, ... }, \
     %0@SSI_key[_:(%1)], \
@@ -1024,13 +999,6 @@ stock SSI@Dictionary_Clear(&count, &free, next[], prev[], slot[], const hashes[]
 #define SSI_Dictionary_Key(%0,%1) (%0@SSI_key[_:(%1)])
 #define SSI_Dictionary_Value(%0,%1) (%0@SSI_value[_:(%1)])
 
-/**
- * `Name<SIZE, LENGTH>` packs a key four characters to a cell and hashes it one
- * cell at a time. The entry keeps the packed key and its hash. The table works
- * as it does with number keys, and a search compares text only where the hash
- * matches. The packing buffer holds two cells more than `LENGTH`, so the
- * functions read `LENGTH` back with `sizeof`. A packed key uses fewer cells.
- */
 #define SSI_DictionaryText_Declare(%0,%1,%2) \
     %0@SSI_slot[_:(%1) * 2] = { -1, ... }, \
     %0@SSI_hash[_:(%1)], \

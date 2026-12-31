@@ -69,11 +69,6 @@
 
 #define INVALID_BAR_ID (Bar:-1)
 
-/**
- * The game places a pixel by its centre, so an edge half a pixel before it runs
- * between two pixels, where neither float error nor antialiasing splits one. An
- * edge left where it falls moves back only what float error could push it over.
- */
 #define BAR_PIXEL_EDGE (0.5)
 #define BAR_PIXEL_SLACK (0.0009765625)
 
@@ -91,11 +86,6 @@ enum BAR_ANCHOR {
     BAR_ANCHOR_RIGHT
 };
 
-/**
- * A bar is laid out in units, pixels when the screen is known and canvas rows
- * when it is not, `E_BAR_ACROSS` to a column and `E_BAR_DOWN` to a row. The area
- * its fill grows in and what it fills are in them.
- */
 static enum _:E_BAR_DATA {
     Float:E_BAR_X,
     Float:E_BAR_Y,

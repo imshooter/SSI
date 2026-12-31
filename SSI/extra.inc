@@ -61,11 +61,6 @@
     #define SSI_EXTRA_STRING (128)
 #endif
 
-/**
- * Makes `Extra:extra<>` in the forwards below a plain parameter, so the editor
- * shows an extra the way it is used. The declaration takes its place after
- * them.
- */
 #define Extra:%0<%1> %0
 
 enum E_EXTRA_TYPE {
@@ -199,9 +194,8 @@ forward bool:Extra_Name(Extra:extra<>, column, name[]);
 #define Extra_Name(%0,%1,%2) SSI@Extra_Name(%0@SSI_name, %0@SSI_used, _:(%0:SSI@column = (%1)), %2)
 
 /**
- * The row of an id and its columns, as the arguments of a function that
- * writes them somewhere else: the row, the defaults, the types, the sizes and
- * the names, each read at the cell a column starts, and the cells in use.
+ * @brief      Hand the row of an id and its columns to a function that writes them
+ *             somewhere else.
  *
  *     stock WriteRow(const row[], const defaults[], const E_EXTRA_TYPE:types[], const sizes[], const names[][], used) {
  *         for (new cell; cell != used; cell += sizes[cell]) {
@@ -209,6 +203,12 @@ forward bool:Extra_Name(Extra:extra<>, column, name[]);
  *     }
  *
  *     WriteRow(Extra_View(VehicleExtra, vehicleid));
+ *
+ * @param      extra  The extra.
+ * @param      id     The id.
+ *
+ * @return     - the row, the defaults, the types, the sizes and the names, each
+ *               read at the cell a column starts, and the cells in use
  */
 #define Extra_View(%0,%1) %0@SSI_data[_:(%1)], %0@SSI_default, %0@SSI_type, %0@SSI_size, %0@SSI_name, %0@SSI_used
 
@@ -352,14 +352,6 @@ stock bool:SSI@Extra_Name(const names[][], used, column, name[], size = sizeof (
 
 #undef Extra
 
-/**
- * Declares the extra tagged `%0`, `Name<IDS, CELLS>`, static when the
- * declaration is.
- *
- *     static
- *         Extra:VehicleExtra<MAX_VEHICLES, 8>
- *     ;
- */
 #define Extra:%0<%1,%2> %0@SSI_data[_:(%1)][(%2)], %0@SSI_default[(%2)], E_EXTRA_TYPE:%0@SSI_type[(%2)], %0@SSI_size[(%2)], %0@SSI_name[(%2)][SSI_EXTRA_NAME + 1], %0@SSI_used
 
 /**

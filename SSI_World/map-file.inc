@@ -150,10 +150,6 @@ static stock bool:IsMapBlankInternal(character) {
     return (character == ' ' || character == '\t' || character == '\r' || character == '\n');
 }
 
-/**
- * The comment is cut off the line in place, and an assignment in front of the
- * call is dropped: `tmpobjid = CreateObject(` names `CreateObject`.
- */
 static stock bool:SplitMapLineInternal(line[], name[MAX_MAP_CALL_NAME], args[MAP_LINE_SIZE]) {
     new
         bool:quoted,
@@ -344,11 +340,6 @@ static stock ReadMapMaterialSizeInternal(const argument[]) {
     return _:OBJECT_MATERIAL_SIZE_256x128;
 }
 
-/**
- * `SetObjectMaterialText` writes the text before the material index and
- * `SetDynamicObjectMaterialText` after it. The rest is in the same place in
- * both, and what is left out takes the streamer's default.
- */
 static stock SetMapMaterialTextInternal(STREAMER_TAG_OBJECT:objectid, arguments[MAX_MAP_ARGUMENTS][MAX_MAP_ARGUMENT_SIZE], count, index, text) {
     if (count <= text) {
         return;
@@ -403,11 +394,6 @@ static stock SetMapMaterialTextInternal(STREAMER_TAG_OBJECT:objectid, arguments[
     SetDynamicObjectMaterialText(objectid, strval(arguments[index]), arguments[text], materialSize, font, fontSize, bold, fontColour, backColour, alignment);
 }
 
-/**
- * `CreateObject` takes a draw distance after the rotation. Every other call is
- * read as `CreateDynamicObject`, where a world or interior of `-1` or none at
- * all takes the file's.
- */
 static stock STREAMER_TAG_OBJECT:CreateMapObjectInternal(const name[], const arguments[MAX_MAP_ARGUMENTS][MAX_MAP_ARGUMENT_SIZE], count, worldid, interiorid, Float:streamDistance) {
     if (count < 7) {
         return STREAMER_TAG_OBJECT:INVALID_STREAMER_ID;

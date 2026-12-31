@@ -355,12 +355,6 @@ test WidescreenFix() {
     gAspect = 0.0;
 }
 
-/**
- * The game's font is at 0.5 by 1.0 canvas units and its last print, the HUD's,
- * at 0.55 by 1.1, both made as the game makes them. A stale print holds the
- * 0.37 by 1.53 of a textdraw, as a reconnection may keep, and a stale font
- * too, as a mod drawing text each frame would make it.
- */
 AnswerScreen(width, height, fix, Float:scale = 0.8, bool:fixLast = false, stale = 0) {
     new const
         Float:column = float(width) * (1.0 / 640.0),

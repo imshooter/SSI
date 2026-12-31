@@ -301,10 +301,6 @@ static stock const gComponentData[MAX_VEHICLE_COMPONENTS][E_COMPONENT_DATA] = {
     {COMPONENT_TYPE_REAR_BUMPER  , !"Slamin Rear Bumper"     , 1100, INVALID_VEHICLE_COMPONENT_ID, COMPONENT_AVAILABILITY_EXCLUSIVE  ,                      576}
 };
 
-/**
- * Components each model takes, a row for each model from 400 and a bit for
- * each component from 1000.
- */
 static stock const gVehicleComponents[MAX_VEHICLE_MODELS][VEHICLE_COMPONENT_CELLS] = {
     {0x033C2700, 0x00000000, 0x00FFFE00, 0x00000007, 0x00000000, 0x00000000, 0x00000000},
     {0x021A27FA, 0x00000000, 0x00FFFE00, 0x00000007, 0x0003C000, 0x00000000, 0x00000000},

@@ -418,11 +418,6 @@ stock SSI@Amx_Opcode(cell) {
     return -1;
 }
 
-/**
- * The data address of the operand of the first `opcode` from a code address,
- * to write as a size `movs` or `fill` take. `0` when an unknown opcode comes
- * first.
- */
 stock SSI@Amx_Operand(address, opcode) {
     new
         found

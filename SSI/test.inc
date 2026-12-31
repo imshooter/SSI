@@ -115,19 +115,10 @@ static stock const SSI@testOperator[][] = {
     "at least "
 };
 
-/**
- * Holds what a check got, from the statement that reads it to the one that
- * compares it, so the value is read once.
- */
 stock
     SSI@testGot
 ;
 
-/**
- * Always `0`, as the condition of the loop around a check and of the branch
- * that only exists for the compiler to check the tags. A constant there would
- * be a warning.
- */
 stock
     SSI@testNever
 ;

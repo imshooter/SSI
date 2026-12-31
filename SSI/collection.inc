@@ -70,17 +70,8 @@
  * # Header
  */
 
-/**
- * Follows the tag of a collection wherever the calls write it, and is written
- * away. `#define Name:SSI@tag _:` matches it there and nowhere else.
- */
 #define SSI@tag
 
-/**
- * Makes `Collection:collection<>` in the forwards below a plain parameter, so
- * the editor shows a collection the way it is used. The declaration takes its
- * place after them.
- */
 #define Collection%9:%0<%1> %0
 
 #if !defined SSI@id
@@ -1131,22 +1122,6 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
 
 #undef Collection
 
-/**
- * Declares the collection `%0`, with the structure picked by the brackets,
- * static when the declaration is. `Collection<Generation>:` declares a plain
- * collection that counts generations. On an indexed or a group collection it
- * is an error.
- *
- *     static
- *         Collection:Business<MAX_BUSINESSES>,
- *         Collection<Generation>:Report<MAX_REPORTS>,
- *         Collection:FactionVehicle[MAX_FACTIONS]<MAX_FACTION_VEHICLES>
- *     ;
- *
- *     new
- *         Collection:OwnedHouse<MAX_PLAYERS, MAX_HOUSES>
- *     ;
- */
 #define Collection%9:%0<%1> SSI_COLLECTION_KIND:%9<>|||%0|||%1|||
 
 #define SSI_COLLECTION_KIND:<%9>%8|||%0|||%1||| SSI_COLLECTION_KIND_%9|||%0|||%1|||
@@ -1161,30 +1136,6 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
 #define SSI_COLLECTION_NO_GENERATION_0
 #define SSI_COLLECTION_NO_GENERATION_1 SSI@generation[Generation_works_on_plain_collections_only],
 
-/**
- * `Name<SIZE>` hands out the ids of one tag, takes them back, checks them and
- * walks them. Each of these takes the same time with ten ids in use or with a
- * hundred thousand, and a walk costs one step for each id in use. The ids in
- * use form a doubly linked list: `next` holds the id after each one, and its
- * last cell is the anchor, where a walk starts and ends. `prev` holds the id
- * before each id in use, never more than `size`. For an id not in use, it
- * holds the next free id written as `size * 2 + 1 - id`, always more than
- * `size`, so the free ids form a stack. A retired id holds `size * 2 + 2`. The
- * next id handed out is the one given back last, or else the lowest never
- * used, and it goes back in front of the id that was after it. The same layout
- * holds the ids given to it with `Collection_Add`, such as the players and
- * vehicles of iterator.inc.
- *
- * `prev` has one cell after the anchor that nothing reads. pawncc refuses
- * `{ 2, 1, ... }` for two cells, and that cell gives the `...` of a collection
- * of one id something to fill.
- *
- * `Collection<Generation>:Name<SIZE>` has `size` more cells after that one,
- * holding the generation of each id. A generation is counted up when its id is
- * taken out, retired or cleared. The calls on generations pass that end of
- * `prev` as an array, so on a collection without it they fail at compile time
- * on the bounds of `prev`.
- */
 #define SSI_Collection_Declare(%0,%1,%2) \
     %0@SSI_next[_:(%1) + 1] = { _:(%1), ... }, \
     %0@SSI_prev[_:(%1) * (%2 + 1) + 2] = { _:(%1) * 2, _:(%1) * 2 - 1, ... }, \
@@ -1204,20 +1155,8 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
 #define SSI_Collection_Ticket(%0,%1) SSI@Collection_Ticket(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, _:(%0:SSI@tag SSI@id = (%1)))
 #define SSI_Collection_Redeem(%0,%1) (%0:SSI@tag SSI@Collection_Redeem(%0@SSI_prev, %0@SSI_prev[sizeof %0@SSI_next + 1], sizeof %0@SSI_next - 1, %1))
 
-/**
- * One more than a number of indexes, keeping its tag.
- */
 #define SSI_COLLECTION_ONE_MORE(%0) ((%0) + (%0) / (%0))
 
-/**
- * `Name[COUNT]<SIZE>` is a `Name<SIZE>` for each index, kept in rows of the
- * same arrays, so the functions of `Name<SIZE>` run on a row. When the number
- * of indexes is tagged, the index must carry that tag. Every call checks the
- * index and answers as an empty collection when the index is out of range.
- * `foreach` does not check it, so walk only a valid index. Each row of `prev`
- * has the cell nothing reads, as `Name<SIZE>` has, and `next` and `prev` have
- * a row nothing reads after the last index, for a collection of one index.
- */
 #define SSI_CollectionIndex_Declare(%0,%1,%2) \
     %0@SSI_next[SSI_COLLECTION_ONE_MORE(%1)][_:(%2) + 1] = { { _:(%2), ... }, ... }, \
     %0@SSI_prev[SSI_COLLECTION_ONE_MORE(%1)][_:(%2) + 2] = { { _:(%2) * 2, _:(%2) * 2 - 1, ... }, ... }, \
@@ -1233,19 +1172,6 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
 #define SSI_CollectionIndex_Count(%0,%1) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? %0@SSI_count[(%1)] : 0)
 #define SSI_CollectionIndex_Clear(%0,%1) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) && SSI@Collection_Clear(%0@SSI_count[(%1)], %0@SSI_free[(%1)], %0@SSI_next[(%1)], %0@SSI_prev[(%1)], sizeof %0@SSI_next[] - 1, false))
 
-/**
- * `Name<GROUPS, SIZE>` shares one range of values out among groups, each value
- * in one group at most, as y_iterate's `Iterator:Name<GROUPS, SIZE>`. Each
- * group is a ring through its anchor, the cell `size + group`: `next` holds the
- * value after each one and `prev` the one before, so a value comes out in
- * place, keeping its `next`. `group` holds the group of each value, `-1` while
- * it is in none, and `count` the size of each group. A value goes last in its
- * group. The ids it hands out itself come from a stack held in the `prev` of
- * the ids given back, with `free` holding the top of that stack and the lowest
- * id never used. `next`, `prev` and `group` end in a cell nothing reads, so a
- * collection of one value still leaves each `...` something to fill, and the
- * size is `sizeof group - 1`.
- */
 #define SSI_CollectionGroup_Declare(%0,%1,%2) \
     %0@SSI_next[_:(%2) + _:(%1) + 1] = { 0, 1, ... }, \
     %0@SSI_prev[_:(%2) + _:(%1) + 1] = { 0, 1, ... }, \
@@ -1261,10 +1187,6 @@ stock SSI@Count_Next(const count[], length, index, low, high) {
 #define SSI_CollectionGroup_Contains(%0,%1,%2) SSI@CollectionGroup_Contains(%0@SSI_group, (sizeof %0@SSI_group - 1), sizeof %0@SSI_count, _:(%1), _:(%2))
 #define SSI_CollectionGroup_Count(%0,%1) ((0 <= (SSI@index = _:(%1)) < sizeof %0@SSI_count) ? %0@SSI_count[SSI@index] : 0)
 
-/**
- * Makes `SSI@state` and the name of a loop variable one symbol: the state an
- * iterator function keeps for that loop.
- */
 #define SSI@state%0\32; SSI@state
 
 /**

@@ -48,14 +48,6 @@ enum STRING_EDGE {
     STRING_EDGE_BOTH
 };
 
-/**
- * `Hash<text>` is djb2 worked out by the preprocessor. Each character macro
- * below turns every copy of its character into its character literal and a
- * `>`, in place, since the compiler skips literals when it matches a pattern.
- * Numbers are written as literals too, so no digit macro reads them. Once the
- * characters are done `SSI@hf` folds the list from the left, and `SSI@hz` is
- * the result. The macros before it stay behind as tags, which `_:` drops.
- */
 #define Hash<%0> (_:SSI@hc0:SSI@hc1:SSI@hc2:SSI@hc3:SSI@hc4:SSI@hc5:SSI@hc6:SSI@hc7:SSI@hc8:SSI@hc9:SSI@hca:SSI@hcb:SSI@hcc:SSI@hcd:SSI@hce:SSI@hcf:SSI@hcg:SSI@hch:SSI@hci:SSI@hcj:SSI@hck:SSI@hcl:SSI@hcm:SSI@hcn:SSI@hco:SSI@hcp:SSI@hcq:SSI@hcr:SSI@hcs:SSI@hct:SSI@hcu:SSI@hcv:SSI@hcw:SSI@hcx:SSI@hcy:SSI@hcz:SSI@hcA:SSI@hcB:SSI@hcC:SSI@hcD:SSI@hcE:SSI@hcF:SSI@hcG:SSI@hcH:SSI@hcI:SSI@hcJ:SSI@hcK:SSI@hcL:SSI@hcM:SSI@hcN:SSI@hcO:SSI@hcP:SSI@hcQ:SSI@hcR:SSI@hcS:SSI@hcT:SSI@hcU:SSI@hcV:SSI@hcW:SSI@hcX:SSI@hcY:SSI@hcZ:SSI@hpu:SSI@hpa:SSI@hpm:SSI@hpd:SSI@hps:SSI@hf:SSI@hz:$(('\255;'*'\21;'+'\26;')>%0)$)
 #define HashI<%0> (_:SSI@hlA:SSI@hlB:SSI@hlC:SSI@hlD:SSI@hlE:SSI@hlF:SSI@hlG:SSI@hlH:SSI@hlI:SSI@hlJ:SSI@hlK:SSI@hlL:SSI@hlM:SSI@hlN:SSI@hlO:SSI@hlP:SSI@hlQ:SSI@hlR:SSI@hlS:SSI@hlT:SSI@hlU:SSI@hlV:SSI@hlW:SSI@hlX:SSI@hlY:SSI@hlZ:SSI@hc0:SSI@hc1:SSI@hc2:SSI@hc3:SSI@hc4:SSI@hc5:SSI@hc6:SSI@hc7:SSI@hc8:SSI@hc9:SSI@hca:SSI@hcb:SSI@hcc:SSI@hcd:SSI@hce:SSI@hcf:SSI@hcg:SSI@hch:SSI@hci:SSI@hcj:SSI@hck:SSI@hcl:SSI@hcm:SSI@hcn:SSI@hco:SSI@hcp:SSI@hcq:SSI@hcr:SSI@hcs:SSI@hct:SSI@hcu:SSI@hcv:SSI@hcw:SSI@hcx:SSI@hcy:SSI@hcz:SSI@hcA:SSI@hcB:SSI@hcC:SSI@hcD:SSI@hcE:SSI@hcF:SSI@hcG:SSI@hcH:SSI@hcI:SSI@hcJ:SSI@hcK:SSI@hcL:SSI@hcM:SSI@hcN:SSI@hcO:SSI@hcP:SSI@hcQ:SSI@hcR:SSI@hcS:SSI@hcT:SSI@hcU:SSI@hcV:SSI@hcW:SSI@hcX:SSI@hcY:SSI@hcZ:SSI@hpu:SSI@hpa:SSI@hpm:SSI@hpd:SSI@hps:SSI@hf:SSI@hz:$(('\255;'*'\21;'+'\26;')>%0)$)
 

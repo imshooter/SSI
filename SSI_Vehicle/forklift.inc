@@ -509,11 +509,6 @@ static stock Crate:GetPhysicCrateInternal(hitid) {
     return Crate:A3D_GetExtra(Physic:hitid, A3D_EXTRA_KEY(CRATE_PHYSIC_IDENTIFIER));
 }
 
-/**
- * Moves the forks as the game did since the last call: each frame adds the
- * step of the driver's frame time, cut to a whole number, and a frame lasts
- * at most three fiftieths of a second.
- */
 static stock UpdateForkInternal(vehicleid) {
     new const
         now       = GetTickCount(),

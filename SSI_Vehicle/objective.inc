@@ -220,10 +220,6 @@ hook OnPlayerStateChange(playerid, PLAYER_STATE:newstate, PLAYER_STATE:oldstate)
     return 1;
 }
 
-/**
- * The client loses the arrow with the world, which is not reported, but the
- * interior mostly changes with it.
- */
 hook OnPlayerInteriorChange(playerid, newinteriorid, oldinteriorid) {
     RefreshPlayerObjectiveVehicle(playerid);
 

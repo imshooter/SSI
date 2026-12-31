@@ -66,34 +66,18 @@
     #define SCREEN_WATCH_INTERVAL (100)
 #endif
 
-/**
- * A game that takes half a second to answer is stopped, most of the time in its
- * menu, and finds the question for every byte waiting when it comes back.
- */
 #define SCREEN_STOPPED_ROUNDS (500 / SCREEN_WATCH_INTERVAL + 1)
 
 #define SCREEN_CHECK (0x5)
 #define SCREEN_CHECK_BITS (0xCC)
 #define SCREEN_READ_BYTES (cellbits / charbits)
 
-/**
- * An answer tells the address less the offset. Each question takes the next
- * offset, so a late answer to the last one lands on nothing, and the watch takes
- * none. The step passes over the width and the height, two cells side by side.
- */
 #define SCREEN_CHECK_OFFSET_STEP (8)
 #define SCREEN_CHECK_OFFSET_MAX (256)
 
-/**
- * The HUD code multiplies by the float this address points at: the game's own,
- * unless the Widescreen Fix pointed it at one of its own.
- */
 #define SCREEN_FIX_ADDRESS (0x589348)
 #define SCREEN_FIX_ORIGINAL (0x859524)
 
-/**
- * The HudHeightScale the fix comes with.
- */
 #define SCREEN_FIX_SCALE (0.8)
 
 #define SCREEN_WIDTH_MIN (320)
@@ -101,35 +85,15 @@
 #define SCREEN_HEIGHT_MIN (200)
 #define SCREEN_HEIGHT_MAX (4320)
 
-/**
- * The 7 bits of a size up to 8191 that no read of an integer shows, and how many
- * sizes differ only in them.
- */
 #define SCREEN_SIZE_HIDDEN_BITS (0x1333)
 #define SCREEN_SIZE_RIVALS (128)
 
-/**
- * The two lowest bits of a size may stay hidden, so sizes this many pixels apart
- * count as one.
- */
 #define SCREEN_SIZE_SPREAD (3)
 
-/**
- * The scale of the game's font and of the last text it printed, its HUD's, in
- * canvas units, when nothing else has been drawn. The font's height is 1.0.
- *
- * The game multiplies the width by its float of 1 / 640 and the height by its
- * float of 1 / 448, which the fix multiplies by its HudHeightScale, and only
- * then by the scale of a text. Floats made in that order come out bit for bit.
- */
 #define SCREEN_FONT_WIDTH (0.5)
 #define SCREEN_PRINT_WIDTH (0.55)
 #define SCREEN_PRINT_HEIGHT (1.1)
 
-/**
- * Where the game draws its radar, in canvas units, and what SA-MP makes of it on a
- * wide screen while its `/hudscalefix` is on, both scales taken from the height.
- */
 #define SCREEN_RADAR_LEFT (40.0)
 #define SCREEN_RADAR_BOTTOM (104.0)
 #define SCREEN_RADAR_WIDTH (94.0)
@@ -140,11 +104,6 @@
 #define SCREEN_RADAR_WIDE_WIDTH (96.0)
 #define SCREEN_RADAR_WIDE_HEIGHT (82.0)
 
-/**
- * The tangent of half of the 70 degrees the camera sees of a player on foot, and
- * the aspects it takes from the options of the game outside a window: 4:3, 16:9
- * and, with the bands of a cutscene, 5:4.
- */
 #define SCREEN_LENS (0.70020753)
 #define SCREEN_LENS_NARROW (4.0 / 3.0)
 #define SCREEN_LENS_WIDE (16.0 / 9.0)
@@ -165,11 +124,6 @@ enum SCREEN_SIZE {
     SCREEN_SIZE_SET
 };
 
-/**
- * In the order they are asked: all but the last three at connection, and when the
- * screen changes from the aspect to the height with the fix, or from the width on
- * without it.
- */
 static enum SCREEN_READ {
     SCREEN_READ_FIX,
     SCREEN_READ_FONT_WIDTH,
@@ -184,14 +138,6 @@ static enum SCREEN_READ {
     SCREEN_READ_LENS
 };
 
-/**
- * What a size must fit besides its integers and, with the fix, the aspect:
- * nothing, the font's scale, the font's and the last print's, the radar, or the
- * radar and the camera. The most is tried first, then the one before it and, after
- * the radar, nothing: the last print may be a text of an earlier connection, and
- * the camera follows only a window. The scales are read only at connection, as any
- * text on the screen spoils them.
- */
 static enum SCREEN_FIT {
     SCREEN_FIT_NONE,
     SCREEN_FIT_ANY,
@@ -233,13 +179,6 @@ static
     Collection:ScreenWatched<MAX_PLAYERS>
 ;
 
-/**
- * The float the HUD code multiplies by, the scale of the game's font and of the
- * last text it printed, CDraw::ms_fAspectRatio, RsGlobal.maximumWidth and
- * maximumHeight, the last vertex of the mask of the radar, its middle and its
- * bottom, and the height the camera projects. All of them follow a window that is
- * resized.
- */
 static stock const gScreenReadAddress[SCREEN_READ] = {
     SCREEN_FIX_ADDRESS,
     0xC71A64,
@@ -254,11 +193,6 @@ static stock const gScreenReadAddress[SCREEN_READ] = {
     0x8E246C
 };
 
-/**
- * The bits an answer shows of each value. Client check 5 keeps 0xCC of each
- * byte, and a read of several comes back as their XOR, so each byte is read on
- * its own.
- */
 static stock const gScreenReadBits[SCREEN_READ] = {
     0xCCCCCCCC,
     0xCCCCCCCC,
@@ -273,14 +207,6 @@ static stock const gScreenReadBits[SCREEN_READ] = {
     0xCCCCCCCC
 };
 
-/**
- * The bytes each round of the watch reads, those of two values side by side
- * following one another, and the clients it is for, `SCREEN_FIX_UNKNOWN` being all.
- * Two bytes that change alike cancel out in an XOR, but no change of the integers
- * gets past all of these, and no change between usual sizes past the radar's. The
- * rounds start over after every byte was asked for, as a game that comes back from
- * its menu answers before it draws its radar again.
- */
 static stock const gScreenWatch[][E_SCREEN_WATCH] = {
     { SCREEN_FIX_PRESENT, SCREEN_READ_ASPECT, 0, 4 },
     { SCREEN_FIX_ABSENT, SCREEN_READ_RADAR_X, 2, 6 },
@@ -290,9 +216,6 @@ static stock const gScreenWatch[][E_SCREEN_WATCH] = {
     { SCREEN_FIX_UNKNOWN, SCREEN_READ_HEIGHT, 0, 1 }
 };
 
-/**
- * The most common first, so the first that fits is the likeliest.
- */
 static stock const gScreenUsual[][2] = {
     { 1920, 1080 }, { 1366, 768 }, { 2560, 1440 }, { 1280, 720 }, { 1600, 900 },
     { 1024, 768 }, { 1440, 900 }, { 1280, 1024 }, { 1680, 1050 }, { 1360, 768 },
@@ -519,9 +442,6 @@ static stock bool:FitsSizeInternal(playerid, width, height) {
     return FitsAspectInternal(playerid, width, height);
 }
 
-/**
- * What the client sent of its aspect, `(aspect - 1) * 255`, or `-1` before it did.
- */
 static stock GetReportInternal(playerid) {
     new const
         Float:reported = GetPlayerCameraAspectRatio(playerid)
@@ -604,9 +524,6 @@ static stock bool:FitsHeightInternal(playerid, height) {
     return gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT && FitsRowInternal(playerid, height, SCREEN_FIX_SCALE);
 }
 
-/**
- * The fix takes the scale of the width from the height.
- */
 static stock bool:FitsWidthInternal(playerid, width, height) {
     new const
         SCREEN_FIT:fit = gScreen[playerid][E_SCREEN_FIT]
@@ -680,9 +597,6 @@ static stock ForgetInternal(playerid) {
     call OnPlayerScreenAspectChange(playerid, GetPlayerScreenAspect(playerid));
 }
 
-/**
- * Finds the closest to 16:9 of all the sizes that fit.
- */
 static stock bool:PickSizeInternal(playerid, report) {
     new
         widths[SCREEN_SIZE_RIVALS],
@@ -765,12 +679,6 @@ static stock bool:PickSizeInternal(playerid, report) {
     return true;
 }
 
-/**
- * The client reports a new aspect up to a second late, so a usual size is not held
- * to it, and neither is any other when none fits it. Without the fix a size that
- * was read stays while it fits, and the integers alone replace none that fits them,
- * as the radar may be one of a mod.
- */
 static stock FindSizeInternal(playerid) {
     new const
         width      = gScreen[playerid][E_SCREEN_WIDTH],

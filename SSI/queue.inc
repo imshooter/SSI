@@ -46,10 +46,6 @@
  * # Header
  */
 
-/**
- * Makes `Queue:queue<>` in the forwards below a plain parameter, so the editor
- * shows a queue the way it is used. The declaration takes its place after them.
- */
 #define Queue:%0<%1> %0
 
 #if !defined SSI@row
@@ -120,17 +116,6 @@ forward bool:Queue_IsEmpty(Queue:queue<>);
 
 #undef Queue
 
-/**
- * Declares the queue `%0` and its array, for `%1` rows of one cell, or of the
- * enum `%4`, static when the declaration is. The array has a row more, so the
- * row taken out last is never handed out again before the next is taken out,
- * and a full queue is told from an empty one by `head` and `tail` alone. `head`
- * is the first row and `tail` the next row to hand out.
- *
- *     static
- *         Queue:TaxiCall<MAX_PLAYERS, E_TAXI_CALL>
- *     ;
- */
 #define Queue:%0<%1> SSI_QUEUE_DECLARE_A:%0|||%1,,|||
 
 #define SSI_QUEUE_DECLARE_A:%0|||%1,%4,%5||| SSI_QUEUE_DECLARE_B%5X|||%0|||%1|||%4|||
