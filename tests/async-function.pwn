@@ -5,6 +5,21 @@
 #include <SSI\async>
 #include <SSI\test>
 
+forward @After(Promise:promise);
+public @After(Promise:promise) {
+    Promise_SetResult(promise, 0);
+}
+
+Promise:After(interval) {
+    new const
+        Promise:promise = Promise_New(true)
+    ;
+
+    SetTimerEx("@After", interval, false, "i", _:promise);
+
+    return promise;
+}
+
 static
     Promise:gPromise = INVALID_PROMISE,
     Promise:gSecond = INVALID_PROMISE,
@@ -14,7 +29,7 @@ static
 
 async Promise:Inner(value) {
     new const
-        got = await Promise_Ms(0) + Promise_Await(gPromise)
+        got = await After(0) + Promise_Await(gPromise)
     ;
 
     return async got + value;

@@ -6,6 +6,21 @@
 #include <SSI\test>
 #include <SSI\hooks>
 
+forward @After(Promise:promise);
+public @After(Promise:promise) {
+    Promise_SetResult(promise, 0);
+}
+
+Promise:After(interval) {
+    new const
+        Promise:promise = Promise_New(true)
+    ;
+
+    SetTimerEx("@After", interval, false, "i", _:promise);
+
+    return promise;
+}
+
 static
     Promise:gPromise = INVALID_PROMISE,
     Promise:gSecond = INVALID_PROMISE,
@@ -173,7 +188,7 @@ Released() {
 }
 
 Sleeper() {
-    Promise_Wait(100);
+    await After(100);
     ASSERT_GE(GetTickCount() - gSleepStart, 90);
     Test_Done();
 }
@@ -187,7 +202,7 @@ public @Tick() {
 
 ServerGoesOn() {
     gTicksAtStart = gTicks;
-    Promise_Wait(500);
+    await After(500);
     KillTimer(gTickTimer);
     printf("[async] %i ticks of 10 ms while a function waited 500 ms", gTicks - gTicksAtStart);
     Test_Log(gTicks - gTicksAtStart >= 20);

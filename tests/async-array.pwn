@@ -7,6 +7,21 @@
 #include <SSI\async>
 #include <SSI\test>
 
+forward @After(Promise:promise);
+public @After(Promise:promise) {
+    Promise_SetResult(promise, 0);
+}
+
+Promise:After(interval) {
+    new const
+        Promise:promise = Promise_New(true)
+    ;
+
+    SetTimerEx("@After", interval, false, "i", _:promise);
+
+    return promise;
+}
+
 /**
  * Array and string results: set and read, await_str and await_arr into locals
  * after the frame moved, into a global, with an owner, from async functions,
@@ -95,7 +110,7 @@ WaitsForArgument() {
 }
 
 async Promise:FetchName(id) {
-    await Promise_Ms(0);
+    await After(0);
 
     new
         text[12]

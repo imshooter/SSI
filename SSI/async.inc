@@ -12,21 +12,24 @@
  * Promises, the tasks of PawnPlus without a plugin: values that arrive later,
  * and functions that wait for them in the middle of their code:
  *
- *     Countdown(playerid) {
- *         for (new i = 3; i != 0; --i) {
- *             GameTextForPlayer(playerid, "%i", 1000, 4, i);
- *             await<playerid> Promise_Ms(1000);
+ *     BuyHouse(playerid, price) {
+ *         if (!await Dialog_ShowMessageBoxAsync(playerid, "House", "Buy it for $%i?", "Buy", "Leave", price)) {
+ *             return;
  *         }
  *
- *         GameTextForPlayer(playerid, "Go!", 1000, 4);
+ *         if (await<playerid> MySQL_ThreadedQueryAsync(gDatabase, "INSERT INTO ... %i", price) != 0) {
+ *             return;
+ *         }
+ *
+ *         GivePlayerMoney(playerid, -price);
  *     }
  *
  * - `await` gives the result of a promise. While the promise has none, the
  *   function is saved with its arguments and locals and returns, so its caller
  *   and the server go on. When the result comes, it goes on from the `await`.
- * - `SSI_Extra\async-dialog` and `SSI_Extra\async-mysql` give promises for
- *   dialogs and queries, and `Promise_Ms` one for some time. `Promise_New`
- *   makes one that your code finishes with `Promise_SetResult`.
+ * - The `async-*` libraries of `SSI_Extra` give promises for what answers once,
+ *   as a dialog or a query. `Promise_New` makes one that your code finishes
+ *   with `Promise_SetResult`. Time is for `SSI_Extra\inline-timers`.
  * - A function declared `async` is waited for too. It gives its caller a
  *   promise, and `return async` gives that promise its result:
  *
@@ -58,7 +61,7 @@
  *         await_str(name) FetchCharacterName(characterid);
  *
  * - `Promise_All` waits for several promises at the same time, and
- *   `Promise_Any` for the first of them, as a timeout:
+ *   `Promise_Any` for the first of them:
  *
  *         await Promise_All(LoadHouses(), LoadVehicles(), LoadBusinesses());
  *
@@ -104,16 +107,10 @@
     #define SSI_ASYNC_CELLS (256)
 #endif
 
-/**
- * Places of `await` whose code after the call is remembered, a power of two.
- */
 #if !defined SSI_ASYNC_SITES
     #define SSI_ASYNC_SITES (256)
 #endif
 
-/**
- * Results kept as arrays at the same time, and the cells of each.
- */
 #if !defined SSI_ASYNC_ARRAYS
     #define SSI_ASYNC_ARRAYS (32)
 #endif
@@ -122,10 +119,6 @@
     #define SSI_ASYNC_ARRAY_CELLS (256)
 #endif
 
-/**
- * Links from promises to the `Promise_All` and `Promise_Any` that wait for
- * them.
- */
 #if !defined SSI_ASYNC_LINKS
     #define SSI_ASYNC_LINKS (256)
 #endif
@@ -133,19 +126,8 @@
 #define INVALID_PROMISE (Promise:-1)
 #define INVALID_PROMISE_SLOT (PromiseSlot:-1)
 
-/**
- * The first local of an async function until its first `await`. That `await`
- * puts the promise of the call in its place.
- */
 #define SSI_ASYNC_FRESH (Promise:-0x5A5C17A5)
 
-/**
- * The ticket of a promise holds its slot plus `MAX_PROMISES` times a generation
- * from `1`, and the negative of the last one while the slot is free. The waits
- * of a promise and the promises of an owner group are lists, each one plus `1`
- * so that `0` is none, and a free slot keeps every field but the ticket as a
- * new promise needs it.
- */
 static enum E_PROMISE_DATA {
     E_PROMISE_TICKET,
     E_PROMISE_RESULT,
@@ -180,10 +162,6 @@ static enum E_PROMISE_WAIT_DATA {
     bool:E_PROMISE_WAIT_IN_FRAME
 };
 
-/**
- * A link of a promise to the `Promise_All` or `Promise_Any` waiting for it, or
- * of a `Promise_All` to a promise done that it holds.
- */
 static enum E_PROMISE_LINK_DATA {
     E_PROMISE_LINK_NEXT,
     Promise:E_PROMISE_LINK_TARGET,
@@ -224,12 +202,6 @@ static stock
 
 #define PromiseLoose:SSI@tag PromiseSlot:
 
-/**
- * Byte offsets and limits for the assembly of `Promise_New`,
- * `Promise_SetResult`, `Promise_Await` and the resume. A slot row is found
- * through the first dimension of its array, the ticket, the next wait and the
- * return of a site are the first cell of their row.
- */
 static enum {
     SSI_ASYNC_PROMISES        = _:MAX_PROMISES,
     SSI_ASYNC_WAITS           = MAX_PROMISE_WAITS,
@@ -289,10 +261,6 @@ static stock
  */
 forward Promise:Promise_New(bool:once = false);
 
-/**
- * With its own syntax, PawnPlus has macros of the same names, which these
- * replace.
- */
 #if defined _PawnPlus_included
     #pragma warning push
     #pragma warning disable 201
@@ -414,7 +382,7 @@ forward Promise_Await(Promise:promise);
  *         money = await LoadMoney(accountid)
  *     ;
  *
- *     await<playerid> Promise_Ms(500);
+ *     await<playerid> SavePlayer(playerid);
  *
  * It is `Promise_Await` of the call, with `Promise_Own` when there is an owner.
  */
@@ -521,25 +489,6 @@ forward Promise_FreeOwned(owner);
 #define SSI@Async_FreeOwned(_:(%0:%1),%2) SSI@Async_FreeOwned(_:%0:(%1),tagof(%0:))
 
 /**
- * @brief      Make a promise, made once, that gets the result `0` after some
- *             time.
- *
- * @param      interval  Milliseconds.
- *
- * @return     - the promise
- *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
- */
-forward Promise:Promise_Ms(interval);
-
-/**
- * @brief      Wait some time in the function this is written in.
- *
- * @param      interval  Milliseconds.
- */
-forward Promise_Wait(interval);
-#define Promise_Wait(%0) Promise_Await(Promise_Ms(%0))
-
-/**
  * @brief      A promise that gets its result when every promise given has one,
  *             so several run at the same time and a function goes on after all.
  *
@@ -562,12 +511,12 @@ forward Promise:Promise_All(Promise:...);
  * @brief      A promise that gets its result when the first of the promises
  *             given has one: the place of that promise among them, from `0`.
  *
- *     switch (await Promise_Any(Dialog_ShowInputAsync(playerid, "Code", "Write it:", "OK"), Promise_Ms(30000))) {
+ *     switch (await Promise_Any(AskToJoin(firstid), AskToJoin(secondid))) {
  *         case 0: {
- *             // answered
+ *             // the first player answered before
  *         }
  *         case 1: {
- *             // thirty seconds went by
+ *             // the second one did
  *         }
  *     }
  *
@@ -630,7 +579,6 @@ forward Promise_Waiting();
  * # Internal
  */
 
-forward @SSI_AsyncTimer(Promise:promise);
 forward @SSI_AsyncSweep();
 
 static stock PromiseSlot:SSI_AsyncSlotInternal(Promise:promise) {
@@ -712,11 +660,6 @@ static stock SSI_AsyncLooseInternal(PromiseSlot:slot) {
     }
 }
 
-/**
- * A `Promise_All` still waiting holds the promises made once that are done as
- * kept ones. The last to let one go makes it loose, never made once again, as
- * it may be inside its own `Promise_SetResult`.
- */
 static stock SSI_AsyncHoldInternal(PromiseSlot:slot, PromiseSlot:joined, link) {
     SSI@asyncLink[link][E_PROMISE_LINK_NEXT]   = SSI@asyncPromise[joined][E_PROMISE_LINKS];
     SSI@asyncLink[link][E_PROMISE_LINK_TARGET] = Promise:SSI@asyncPromise[slot][E_PROMISE_TICKET];
@@ -731,10 +674,6 @@ static stock SSI_AsyncHoldInternal(PromiseSlot:slot, PromiseSlot:joined, link) {
     }
 }
 
-/**
- * Tells the joins waiting for a promise that it is done or deleted, and lets go
- * of the promises a `Promise_All` holds.
- */
 static stock SSI_AsyncLinksInternal(PromiseSlot:slot, bool:done) {
     new const
         ticket = SSI@asyncPromise[slot][E_PROMISE_TICKET]
@@ -894,10 +833,6 @@ static stock Promise:SSI_AsyncJoinInternal(bool:any, frame) {
     return joined;
 }
 
-/**
- * Writes the string or the array of a promise to an address, and gives the
- * length or the cells written. A promise with neither leaves it as it is.
- */
 static stock SSI_AsyncFillInternal(PromiseSlot:slot, address, size) {
     new const
         block = SSI@asyncPromise[slot][E_PROMISE_ARRAY] - 1
@@ -936,11 +871,6 @@ static stock SSI_AsyncFillInternal(PromiseSlot:slot, address, size) {
     return count;
 }
 
-/**
- * Where the array of `await_arr` is for the function that waits: `1` in its
- * frame, `0` a global, `-1` elsewhere on the stack, as a frame that may be
- * gone.
- */
 static stock SSI_AsyncWhereInternal(below, span) {
     if (below <= SSI@asyncOutput < below + span) {
         return 1;
@@ -971,11 +901,6 @@ static stock SSI_AsyncKeepArrayInternal(PromiseSlot:slot) {
     return block;
 }
 
-/**
- * Prints why and stops the callback with a run time error: an odd index is
- * always outside `none`, whatever the value. The array of an `await_arr`
- * refused is forgotten, or the next `await` of its promise would fill it.
- */
 static stock SSI_AsyncFailInternal(const reason[], value) {
     new
         none[1]
@@ -987,9 +912,6 @@ static stock SSI_AsyncFailInternal(const reason[], value) {
     return none[value | 1];
 }
 
-/**
- * The operands of an opcode that changes PRI alone, `-1` for any other.
- */
 static stock SSI_AsyncPriOpInternal(cell) {
     if (cell == SSI@amxOpcode[SSI_OP_ADD] || cell == SSI@amxOpcode[SSI_OP_SUB] || cell == SSI@amxOpcode[SSI_OP_SUB_ALT] || cell == SSI@amxOpcode[SSI_OP_SMUL] || cell == SSI@amxOpcode[SSI_OP_UMUL]) {
         return 0;
@@ -1014,11 +936,6 @@ static stock SSI_AsyncPriOpInternal(cell) {
     return -1;
 }
 
-/**
- * The cell kept on the stack, counted from the last one pushed, that the code
- * after an await stores into, as `cells[i] = await F()` keeps the address of
- * `cells[i]`. `-1` when there is none.
- */
 static stock SSI_AsyncStoreInternal(ret) {
     new
         address = ret,
@@ -1063,11 +980,6 @@ static stock SSI_AsyncStoreInternal(ret) {
     }
 }
 
-/**
- * The arguments of a call pushed before an await that is one of them, as
- * `Foo(await F(), text)` pushes `text` first. Not above `0` when the await
- * is no argument, or the last one.
- */
 static stock SSI_AsyncPendingInternal(ret) {
     new
         address = ret,
@@ -1244,10 +1156,6 @@ resume_move:
 }
 
 #if defined _streamer_included && defined STREAMER_ENABLE_TAGS
-    /**
-     * After the items of a streamer type were destroyed at once, deletes the
-     * promises of the ones that are gone.
-     */
     static stock SSI_AsyncFreeGoneInternal(type) {
         for (new group; group != SSI_ASYNC_OWNER_GROUPS; ++group) {
             new
@@ -2127,20 +2035,6 @@ stock SSI@Async_FreeOwned(owner, tag) {
     return freed;
 }
 
-stock Promise:Promise_Ms(interval) {
-    new const
-        Promise:promise = Promise_New(true)
-    ;
-
-    if (promise == INVALID_PROMISE) {
-        return INVALID_PROMISE;
-    }
-
-    SetTimerEx("@SSI_AsyncTimer", interval, false, "i", _:promise);
-
-    return promise;
-}
-
 stock Promise:Promise_All(Promise:...) {
     return SSI_AsyncJoinInternal(false, __emit(lctrl 5));
 }
@@ -2206,12 +2100,6 @@ stock Promise_Waiting() {
 /**
  * # Calls
  */
-
-public @SSI_AsyncTimer(Promise:promise) {
-    Promise_SetResult(promise, 0);
-
-    return 1;
-}
 
 public @SSI_AsyncSweep() {
     SSI@asyncSweeping = false;

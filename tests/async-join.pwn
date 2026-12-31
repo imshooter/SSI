@@ -6,6 +6,21 @@
 #include <SSI\async>
 #include <SSI\test>
 
+forward @After(Promise:promise);
+public @After(Promise:promise) {
+    Promise_SetResult(promise, 0);
+}
+
+Promise:After(interval) {
+    new const
+        Promise:promise = Promise_New(true)
+    ;
+
+    SetTimerEx("@After", interval, false, "i", _:promise);
+
+    return promise;
+}
+
 /**
  * Promise_All and Promise_Any: every promise, the first one, results read after
  * the await, promises done already, none given, deleted promises, the same
@@ -31,7 +46,7 @@ WaitsOwned(Promise:a, Promise:b) {
 }
 
 async Promise:Delay(interval, value) {
-    await Promise_Ms(interval);
+    await After(interval);
 
     return async value;
 }
@@ -266,7 +281,7 @@ WaitsTogether() {
     ASSERT_LT(elapsed, 400);
     ASSERT_EQ(Promise_Result(a) + Promise_Result(b), 9);
 
-    switch (await Promise_Any(Delay(300, 1), Promise_Ms(100))) {
+    switch (await Promise_Any(Delay(300, 1), After(100))) {
         case 0: {
             ASSERT(false);
         }

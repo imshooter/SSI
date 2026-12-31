@@ -6,6 +6,21 @@
 #include <SSI\test>
 #include <SSI\hooks>
 
+forward @After(Promise:promise);
+public @After(Promise:promise) {
+    Promise_SetResult(promise, 0);
+}
+
+Promise:After(interval) {
+    new const
+        Promise:promise = Promise_New(true)
+    ;
+
+    SetTimerEx("@After", interval, false, "i", _:promise);
+
+    return promise;
+}
+
 static
     gBot = INVALID_PLAYER_ID,
     Promise:gPromise = INVALID_PROMISE,
@@ -21,7 +36,7 @@ ForVehicle(vehicleid) {
 }
 
 ForOwnerSyntax(owner) {
-    Test_Log(await<Vehicle:owner> Promise_Ms(0));
+    Test_Log(await<Vehicle:owner> After(0));
 }
 
 test BotConnects() {
