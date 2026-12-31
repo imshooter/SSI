@@ -3,6 +3,16 @@
 #endif
 #define _INC_SSI_VEHICLE_FORKLIFT
 
+#include <open.mp>
+#include <streamer>
+#include <3DAndreas>
+#include <SSI_Extra\inline-timers>
+#include <SSI_Player\fps>
+
+#include <SSI\bits>
+#include <SSI\collection>
+#include <SSI\hooks>
+
 /**
  * Crates a forklift lifts, carries and stacks. A crate is a streamer object
  * with a box of the size of its model in 3DAndreas, so crates stack on each
@@ -29,7 +39,7 @@
  *   against the mast. A crate with one crate on it is lifted with that one,
  *   so a stack of two comes up from the bottom and its top alone from its
  *   own height. What is lifted is put down when the forks lower it onto the
- *   ground or onto another crate, which it is lined up with.
+ *   ground or onto a crate with none on it, which it is lined up with.
  * - The game lets a vehicle push some models, which the server never learns.
  *   A crate a driven forklift touches without lifting goes back to its place
  *   as soon as that forklift leaves it. A forklift that stands still with its
@@ -39,19 +49,7 @@
  *   down under the forks instead.
  * - `Crate` is a collection to walk with `foreach`. Only this library changes
  *   it.
- *
- * `streamer` and `SSI_Extra\inline-timers` include `SSI\hooks` themselves, so
- * they come first.
  */
-#include <open.mp>
-#include <streamer>
-#include <3DAndreas>
-#include <SSI_Extra\inline-timers>
-#include <SSI_Player\fps>
-
-#include <SSI\bits>
-#include <SSI\collection>
-#include <SSI\hooks>
 
 /**
  * # Header
@@ -425,6 +423,41 @@ event OnCrateReturned(Crate:crateid, vehicleid);
  * # Internal
  */
 
+static stock Crate:AllocCrateInternal(modelid, worldid, interiorid) {
+    new
+        Float:minX,
+        Float:minY,
+        Float:minZ,
+        Float:maxX,
+        Float:maxY,
+        Float:maxZ
+    ;
+
+    if (!A3D_GetModelBoundingBox(modelid, minX, minY, minZ, maxX, maxY, maxZ)) {
+        return INVALID_CRATE_ID;
+    }
+
+    new const
+        Crate:crateid = Collection_Alloc(Crate)
+    ;
+
+    if (crateid == INVALID_CRATE_ID) {
+        return INVALID_CRATE_ID;
+    }
+
+    gCrateData[crateid][E_CRATE_MODEL]    = modelid;
+    gCrateData[crateid][E_CRATE_WORLD]    = worldid;
+    gCrateData[crateid][E_CRATE_INTERIOR] = interiorid;
+    gCrateData[crateid][E_CRATE_BOTTOM]   = minZ;
+    gCrateData[crateid][E_CRATE_TOP]      = maxZ;
+    gCrateData[crateid][E_CRATE_WIDTH]    = (maxX - minX) * 0.5;
+    gCrateData[crateid][E_CRATE_DEPTH]    = (maxY - minY) * 0.5;
+    gCrateData[crateid][E_CRATE_CENTER_X] = (minX + maxX) * 0.5;
+    gCrateData[crateid][E_CRATE_CENTER_Y] = (minY + maxY) * 0.5;
+
+    return crateid;
+}
+
 static stock PlaceCrateInternal(Crate:crateid, Float:x, Float:y, Float:z, Float:angle, Crate:belowid) {
     new const
         modelid       = gCrateData[crateid][E_CRATE_MODEL],
@@ -466,22 +499,6 @@ static stock PlaceCrateInternal(Crate:crateid, Float:x, Float:y, Float:z, Float:
     if (belowid != INVALID_CRATE_ID) {
         gCrateData[belowid][E_CRATE_ABOVE] = crateid;
     }
-}
-
-static stock RestoreCrateInternal(Crate:crateid) {
-    new const
-        modelid     = gCrateData[crateid][E_CRATE_MODEL],
-        worldid     = gCrateData[crateid][E_CRATE_WORLD],
-        interiorid  = gCrateData[crateid][E_CRATE_INTERIOR],
-        Float:x     = gCrateData[crateid][E_CRATE_X],
-        Float:y     = gCrateData[crateid][E_CRATE_Y],
-        Float:z     = gCrateData[crateid][E_CRATE_Z],
-        Float:angle = gCrateData[crateid][E_CRATE_ANGLE]
-    ;
-
-    DestroyDynamicObject(gCrateData[crateid][E_CRATE_OBJECT]);
-
-    gCrateData[crateid][E_CRATE_OBJECT] = CreateDynamicObject(modelid, x, y, z, 0.0, 0.0, angle, worldid, interiorid);
 }
 
 static stock Crate:GetPhysicCrateInternal(hitid) {
@@ -658,7 +675,7 @@ static stock bool:LiftCrateInternal(vehicleid) {
 
         AttachCrateInternal(crateid, vehicleid, seatY, seatTurn, 0.0);
 
-        gCrateData[crateid][E_CRATE_BELOW] = INVALID_CRATE_ID;
+        gCrateData[crateid][E_CRATE_BELOW]         = INVALID_CRATE_ID;
         gForkliftData[vehicleid][E_FORKLIFT_CRATE] = crateid;
 
         if (aboveid != INVALID_CRATE_ID) {
@@ -672,7 +689,7 @@ static stock bool:LiftCrateInternal(vehicleid) {
 
         call OnCrateLifted(crateid, vehicleid);
 
-        if (aboveid != INVALID_CRATE_ID) {
+        if (aboveid != INVALID_CRATE_ID && Collection_Contains(Crate, aboveid)) {
             call OnCrateLifted(aboveid, vehicleid);
         }
 
@@ -739,7 +756,16 @@ static stock bool:LowerCrateInternal(vehicleid, bool:forced) {
     }
 
     new const
-        Crate:belowid = (type == A3D_HIT_STATIC) ? GetPhysicCrateInternal(hitid) : INVALID_CRATE_ID,
+        Crate:restid = (type == A3D_HIT_STATIC) ? GetPhysicCrateInternal(hitid) : INVALID_CRATE_ID,
+        bool:taken   = restid != INVALID_CRATE_ID && gCrateData[restid][E_CRATE_ABOVE] != INVALID_CRATE_ID
+    ;
+
+    if (!forced && taken) {
+        return false;
+    }
+
+    new const
+        Crate:belowid = taken ? INVALID_CRATE_ID : restid,
         bool:stacked  = belowid != INVALID_CRATE_ID,
         Float:turned  = angle + turn
     ;
@@ -1005,10 +1031,24 @@ static stock TouchCratesInternal(vehicleid, bool:leaving) {
             continue;
         }
 
-        if (leaving || gCrateData[crateid][E_CRATE_TOUCHED] != now) {
-            Bits_Vet(CrateTouched, crateid);
-            RestoreCrateInternal(crateid);
+        if (!leaving && gCrateData[crateid][E_CRATE_TOUCHED] == now) {
+            continue;
         }
+
+        new const
+            modelid          = gCrateData[crateid][E_CRATE_MODEL],
+            worldid          = gCrateData[crateid][E_CRATE_WORLD],
+            interiorid       = gCrateData[crateid][E_CRATE_INTERIOR],
+            Float:crateX     = gCrateData[crateid][E_CRATE_X],
+            Float:crateY     = gCrateData[crateid][E_CRATE_Y],
+            Float:crateZ     = gCrateData[crateid][E_CRATE_Z],
+            Float:crateAngle = gCrateData[crateid][E_CRATE_ANGLE]
+        ;
+
+        Bits_Vet(CrateTouched, crateid);
+        DestroyDynamicObject(gCrateData[crateid][E_CRATE_OBJECT]);
+
+        gCrateData[crateid][E_CRATE_OBJECT] = CreateDynamicObject(modelid, crateX, crateY, crateZ, 0.0, 0.0, crateAngle, worldid, interiorid);
     }
 }
 
@@ -1026,47 +1066,12 @@ static stock StopDrivingInternal(playerid) {
     TouchCratesInternal(vehicleid, true);
 
     gForkliftData[vehicleid][E_FORKLIFT_TOUCH_TIMER] = INVALID_TIMER_ID;
-    gForkliftDriven[playerid] = INVALID_VEHICLE_ID;
+    gForkliftDriven[playerid]                        = INVALID_VEHICLE_ID;
 }
 
 /**
  * # External
  */
-
-static stock Crate:AllocCrateInternal(modelid, worldid, interiorid) {
-    new
-        Float:minX,
-        Float:minY,
-        Float:minZ,
-        Float:maxX,
-        Float:maxY,
-        Float:maxZ
-    ;
-
-    if (!A3D_GetModelBoundingBox(modelid, minX, minY, minZ, maxX, maxY, maxZ)) {
-        return INVALID_CRATE_ID;
-    }
-
-    new const
-        Crate:crateid = Collection_Alloc(Crate)
-    ;
-
-    if (crateid == INVALID_CRATE_ID) {
-        return INVALID_CRATE_ID;
-    }
-
-    gCrateData[crateid][E_CRATE_MODEL]    = modelid;
-    gCrateData[crateid][E_CRATE_WORLD]    = worldid;
-    gCrateData[crateid][E_CRATE_INTERIOR] = interiorid;
-    gCrateData[crateid][E_CRATE_BOTTOM]   = minZ;
-    gCrateData[crateid][E_CRATE_TOP]      = maxZ;
-    gCrateData[crateid][E_CRATE_WIDTH]    = (maxX - minX) * 0.5;
-    gCrateData[crateid][E_CRATE_DEPTH]    = (maxY - minY) * 0.5;
-    gCrateData[crateid][E_CRATE_CENTER_X] = (minX + maxX) * 0.5;
-    gCrateData[crateid][E_CRATE_CENTER_Y] = (minY + maxY) * 0.5;
-
-    return crateid;
-}
 
 stock Crate:CreateCrate(modelid, Float:x, Float:y, Float:z, Float:angle, worldid = 0, interiorid = 0) {
     new const
@@ -1230,6 +1235,14 @@ stock Float:GetForkliftHeight(vehicleid) {
  * # Calls
  */
 
+hook OnGameModeInit() {
+    for (new vehicleid; vehicleid != MAX_VEHICLES; ++vehicleid) {
+        ClearForkliftInternal(vehicleid);
+    }
+
+    return 1;
+}
+
 hook OnPlayerKeyStateChange(playerid, KEY:newkeys, KEY:oldkeys) {
     new const
         vehicleid = gForkliftDriven[playerid]
@@ -1275,7 +1288,7 @@ hook OnPlayerStateChange(playerid, PLAYER_STATE:newstate, PLAYER_STATE:oldstate)
         TouchCratesInternal(vehicleid, false);
     }
 
-    gForkliftDriven[playerid] = vehicleid;
+    gForkliftDriven[playerid]                        = vehicleid;
     gForkliftData[vehicleid][E_FORKLIFT_TOUCH_TIMER] = Timer_StartInline(EBC(Vehicle:vehicleid, using inline OnTouch), FORKLIFT_TOUCH_STEP);
 
     return 1;
@@ -1336,6 +1349,14 @@ hook native AddStaticVehicleEx(modelid, Float:spawnX, Float:spawnY, Float:spawnZ
 }
 
 hook native bool:DestroyVehicle(vehicleid) {
+    new const
+        driverid = GetVehicleDriver(vehicleid)
+    ;
+
+    if (driverid != INVALID_PLAYER_ID) {
+        StopDrivingInternal(driverid);
+    }
+
     if (0 <= vehicleid < MAX_VEHICLES) {
         ResetForkliftInternal(vehicleid);
     }
