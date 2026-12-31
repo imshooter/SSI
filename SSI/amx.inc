@@ -418,6 +418,27 @@ stock SSI@Amx_Opcode(cell) {
     return -1;
 }
 
+/**
+ * The data address of the operand of the first `opcode` from a code address,
+ * to write as a size `movs` or `fill` take. `0` when an unknown opcode comes
+ * first.
+ */
+stock SSI@Amx_Operand(address, opcode) {
+    new
+        found
+    ;
+
+    while ((found = SSI@Amx_Opcode(SSI@Amx_Read(address + SSI@amxCode))) != opcode) {
+        if (found == -1) {
+            return 0;
+        }
+
+        address += 4 + SSI@amxOperands[found] * 4;
+    }
+
+    return address + 4 + SSI@amxCode;
+}
+
 stock SSI@Amx_Header(offset) {
     return SSI@Amx_Read(SSI@amxBase + offset);
 }

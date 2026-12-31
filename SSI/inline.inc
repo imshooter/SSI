@@ -104,8 +104,12 @@
  * The tag of the owner tells what it is. Without one it is a player, freed when
  * they leave. `Vehicle:`, `Object:` and `Pickup:` are freed by `DestroyVehicle`,
  * `DestroyObject` and `DestroyPickup`, so a vehicle is written
- * `EBC(Vehicle:vehicleid, using inline OnFound)`. A library with a tag of its
- * own frees those with `Inline_FreeOwned` when it destroys one.
+ * `EBC(Vehicle:vehicleid, using inline OnFound)`. With the streamer included
+ * before this file and `STREAMER_ENABLE_TAGS`, its items are owners too:
+ * `DynamicObject:`, `DynamicArea:` and the rest are freed by their
+ * `DestroyDynamic*`, `DestroyAllDynamic*` and `Streamer_DestroyAllItems`. A
+ * library with a tag of its own frees those with `Inline_FreeOwned` when it
+ * destroys one.
  */
 
 /**
@@ -244,7 +248,9 @@ static enum E_INLINE_DATA {
     E_INLINE_ZERO_SKIP,
     bool:E_INLINE_SCALAR,
     E_INLINE_OWNER,
-    E_INLINE_OWNER_TAG
+    E_INLINE_OWNER_TAG,
+    E_INLINE_OWNER_PREV,
+    E_INLINE_OWNER_NEXT
 };
 
 static stock
@@ -265,12 +271,11 @@ static stock
 static stock
     SSI@inlineGeneration[SSI_INLINE_CLOSURES],
     SSI@inlineRecord[SSI_INLINE_CLOSURES][E_INLINE_DATA],
-    SSI@inlineData[SSI_INLINE_CLOSURES][SSI_INLINE_CELLS + 3]
-;
-
-static stock
-    Collection:InlineClosure<SSI_INLINE_CLOSURES>,
-    Collection:InlineOwner<SSI_INLINE_OWNER_GROUPS, SSI_INLINE_CLOSURES>
+    SSI@inlineData[SSI_INLINE_CLOSURES][SSI_INLINE_CELLS + 3],
+    InlineClosure:SSI@inlineFree[_:SSI_INLINE_CLOSURES],
+    SSI@inlineOwnerHead[SSI_INLINE_OWNER_GROUPS],
+    SSI@inlineFreeCount,
+    SSI@inlineHigh
 ;
 
 static enum {
@@ -290,6 +295,7 @@ static stock
     SSI@inlineDataBase,
     SSI@inlinePatchIn,
     SSI@inlinePatchOut,
+    SSI@inlinePatchCapture,
     SSI@inlinePatchOnce,
     SSI@inlinePatchFill,
     SSI@inlineValue,
@@ -424,23 +430,6 @@ static stock InlineClosure:SSI_InlineSlotInternal(Inline:closure) {
     return slot;
 }
 
-static stock SSI_InlineOperandInternal(address, wanted) {
-    new
-        opcode = SSI@Amx_Opcode(SSI@Amx_Read(address + SSI@amxCode))
-    ;
-
-    while (opcode != wanted) {
-        if (opcode == -1) {
-            return SSI_InlineLayoutInternal(-1);
-        }
-
-        address += 4 + SSI@amxOperands[opcode] * 4;
-        opcode = SSI@Amx_Opcode(SSI@Amx_Read(address + SSI@amxCode));
-    }
-
-    return address + 4 + SSI@amxCode;
-}
-
 static stock SSI_InlineRecordInternal(record[E_INLINE_DATA], Inline:closure, InlineSite:site, locals, params, args, image) {
     record[E_INLINE_TICKET]    = closure;
     record[E_INLINE_SITE]      = site;
@@ -453,6 +442,7 @@ static stock SSI_InlineRecordInternal(record[E_INLINE_DATA], Inline:closure, Inl
     record[E_INLINE_COUNT]     = SSI@inlineParams[site];
     record[E_INLINE_ZERO_SKIP] = (SSI_INLINE_FAST - SSI@inlineParams[site]) * 8;
     record[E_INLINE_SCALAR]    = SSI@inlineScalar[site] && SSI@inlineParams[site] <= SSI_INLINE_FAST;
+    record[E_INLINE_OWNER_TAG] = SSI_INLINE_NO_OWNER;
 }
 
 static stock SSI_InlineMismatchInternal(InlineSite:site, const signature[]) {
@@ -740,11 +730,15 @@ stock Inline:SSI@Inline_Capture(InlineSite:site, const signature[]) {
         return INVALID_INLINE;
     }
 
-    new const
-        InlineClosure:slot = Collection_Alloc(InlineClosure)
+    new
+        InlineClosure:slot
     ;
 
-    if (slot == INVALID_INLINE_CLOSURE) {
+    if (SSI@inlineFreeCount != 0) {
+        slot = SSI@inlineFree[--SSI@inlineFreeCount];
+    } else if (SSI@inlineHigh != _:SSI_INLINE_CLOSURES) {
+        slot = InlineClosure:SSI@inlineHigh++;
+    } else {
         return INVALID_INLINE;
     }
 
@@ -758,19 +752,17 @@ stock Inline:SSI@Inline_Capture(InlineSite:site, const signature[]) {
     ;
 
     SSI_InlineRecordInternal(SSI@inlineRecord[slot], closure, site, locals, params, args, image);
-    SSI_InlineOwnInternal(slot, owner, tag);
+
+    if (tag != SSI_INLINE_NO_OWNER) {
+        SSI_InlineOwnInternal(slot, owner, tag);
+    }
 
     __emit(
         load.s.pri span,
-        shr.c.pri 2,
-        push.pri,
-        push.s span,
-        push.c 0,
-        push.s source,
-        push.s image,
-        push.c 20,
-        sysreq.c memcpy,
-        stack 24
+        sref.pri SSI@inlinePatchCapture,
+        load.s.alt image,
+        load.s.pri source,
+        movs 4
     );
 
     return closure;
@@ -783,6 +775,10 @@ stock InlineSite:SSI@Inline_Own(owner, tag, InlineSite:site) {
     return site;
 }
 
+/**
+ * The closures of an owner group are a list in their records, each slot plus
+ * `1` so that `0` is none.
+ */
 static stock SSI_InlineOwnInternal(InlineClosure:slot, owner, tag) {
     SSI@inlineRecord[slot][E_INLINE_OWNER] = owner;
     SSI@inlineRecord[slot][E_INLINE_OWNER_TAG] = tag;
@@ -791,7 +787,38 @@ static stock SSI_InlineOwnInternal(InlineClosure:slot, owner, tag) {
         return;
     }
 
-    Collection_Add(InlineOwner<(owner ^ tag) & (SSI_INLINE_OWNER_GROUPS - 1)>, _:slot);
+    new const
+        group = (owner ^ tag) & (SSI_INLINE_OWNER_GROUPS - 1),
+        head  = SSI@inlineOwnerHead[group]
+    ;
+
+    SSI@inlineRecord[slot][E_INLINE_OWNER_PREV] = 0;
+    SSI@inlineRecord[slot][E_INLINE_OWNER_NEXT] = head;
+
+    if (head != 0) {
+        SSI@inlineRecord[InlineClosure:(head - 1)][E_INLINE_OWNER_PREV] = _:slot + 1;
+    }
+
+    SSI@inlineOwnerHead[group] = _:slot + 1;
+}
+
+static stock SSI_InlineUnownInternal(InlineClosure:slot) {
+    new const
+        prev = SSI@inlineRecord[slot][E_INLINE_OWNER_PREV],
+        next = SSI@inlineRecord[slot][E_INLINE_OWNER_NEXT]
+    ;
+
+    if (prev == 0) {
+        SSI@inlineOwnerHead[(SSI@inlineRecord[slot][E_INLINE_OWNER] ^ SSI@inlineRecord[slot][E_INLINE_OWNER_TAG]) & (SSI_INLINE_OWNER_GROUPS - 1)] = next;
+    } else {
+        SSI@inlineRecord[InlineClosure:(prev - 1)][E_INLINE_OWNER_NEXT] = next;
+    }
+
+    if (next != 0) {
+        SSI@inlineRecord[InlineClosure:(next - 1)][E_INLINE_OWNER_PREV] = prev;
+    }
+
+    SSI@inlineRecord[slot][E_INLINE_OWNER_TAG] = SSI_INLINE_NO_OWNER;
 }
 
 stock bool:SSI@Inline_Give(Inline:closure, owner, tag) {
@@ -804,7 +831,7 @@ stock bool:SSI@Inline_Give(Inline:closure, owner, tag) {
     }
 
     if (SSI@inlineRecord[slot][E_INLINE_OWNER_TAG] != SSI_INLINE_NO_OWNER) {
-        Collection_Remove(InlineOwner<>, _:slot);
+        SSI_InlineUnownInternal(slot);
     }
 
     SSI_InlineOwnInternal(slot, owner, tag);
@@ -818,10 +845,17 @@ stock SSI@Inline_FreeOwned(owner, tag) {
     ;
 
     new
-        freed = 0
+        freed,
+        next
     ;
 
-    foreach (new InlineClosure:slot : InlineOwner<group>) {
+    for (new at = SSI@inlineOwnerHead[group]; at != 0; at = next) {
+        new const
+            InlineClosure:slot = InlineClosure:(at - 1)
+        ;
+
+        next = SSI@inlineRecord[slot][E_INLINE_OWNER_NEXT];
+
         if (SSI@inlineRecord[slot][E_INLINE_OWNER] != owner) {
             continue;
         }
@@ -836,6 +870,66 @@ stock SSI@Inline_FreeOwned(owner, tag) {
 
     return freed;
 }
+
+#if defined _streamer_included && defined STREAMER_ENABLE_TAGS
+    /**
+     * After the items of a streamer type were destroyed at once, frees the
+     * inlines of the ones that are gone.
+     */
+    static stock SSI_InlineFreeGoneInternal(type) {
+        for (new group; group != SSI_INLINE_OWNER_GROUPS; ++group) {
+            new
+                next
+            ;
+
+            for (new at = SSI@inlineOwnerHead[group]; at != 0; at = next) {
+                new const
+                    InlineClosure:slot = InlineClosure:(at - 1),
+                    owner = SSI@inlineRecord[slot][E_INLINE_OWNER],
+                    tag = SSI@inlineRecord[slot][E_INLINE_OWNER_TAG]
+                ;
+
+                new
+                    bool:gone
+                ;
+
+                next = SSI@inlineRecord[slot][E_INLINE_OWNER_NEXT];
+
+                switch (type) {
+                    case STREAMER_TYPE_OBJECT: {
+                        gone = tag == tagof(STREAMER_TAG_OBJECT:) && !IsValidDynamicObject(STREAMER_TAG_OBJECT:owner);
+                    }
+                    case STREAMER_TYPE_PICKUP: {
+                        gone = tag == tagof(STREAMER_TAG_PICKUP:) && !IsValidDynamicPickup(STREAMER_TAG_PICKUP:owner);
+                    }
+                    case STREAMER_TYPE_CP: {
+                        gone = tag == tagof(STREAMER_TAG_CP:) && !IsValidDynamicCP(STREAMER_TAG_CP:owner);
+                    }
+                    case STREAMER_TYPE_RACE_CP: {
+                        gone = tag == tagof(STREAMER_TAG_RACE_CP:) && !IsValidDynamicRaceCP(STREAMER_TAG_RACE_CP:owner);
+                    }
+                    case STREAMER_TYPE_MAP_ICON: {
+                        gone = tag == tagof(STREAMER_TAG_MAP_ICON:) && !IsValidDynamicMapIcon(STREAMER_TAG_MAP_ICON:owner);
+                    }
+                    case STREAMER_TYPE_3D_TEXT_LABEL: {
+                        gone = tag == tagof(STREAMER_TAG_3D_TEXT_LABEL:) && !IsValidDynamic3DTextLabel(STREAMER_TAG_3D_TEXT_LABEL:owner);
+                    }
+                    case STREAMER_TYPE_AREA: {
+                        gone = tag == tagof(STREAMER_TAG_AREA:) && !IsValidDynamicArea(STREAMER_TAG_AREA:owner);
+                    }
+                    case STREAMER_TYPE_ACTOR: {
+                        gone = tag == tagof(STREAMER_TAG_ACTOR:) && !IsValidDynamicActor(STREAMER_TAG_ACTOR:owner);
+                    }
+                    default: {}
+                }
+
+                if (gone) {
+                    Inline_Free(SSI@inlineRecord[slot][E_INLINE_TICKET]);
+                }
+            }
+        }
+    }
+#endif
 
 /**
  * # External
@@ -1104,11 +1198,11 @@ stock bool:Inline_Free(Inline:closure) {
     }
 
     if (SSI@inlineRecord[slot][E_INLINE_OWNER_TAG] != SSI_INLINE_NO_OWNER) {
-        Collection_Remove(InlineOwner<>, _:slot);
+        SSI_InlineUnownInternal(slot);
     }
 
     SSI@inlineRecord[slot][E_INLINE_TICKET] = INVALID_INLINE;
-    Collection_Remove(InlineClosure, slot);
+    SSI@inlineFree[SSI@inlineFreeCount++] = slot;
 
     return true;
 }
@@ -1118,16 +1212,21 @@ stock bool:Inline_IsValid(Inline:closure) {
 }
 
 stock Inline_Count() {
-    return Collection_Count(InlineClosure);
+    return SSI@inlineHigh - SSI@inlineFreeCount;
 }
 
 static stock SSI_InlinePatchInternal() {
     SSI@inlineRecordBase = __emit(const.pri SSI@inlineRecord) + sizeof SSI@inlineRecord * 4;
     SSI@inlineDataBase = __emit(const.pri SSI@inlineData) + sizeof SSI@inlineData * 4;
-    SSI@inlinePatchIn = SSI_InlineOperandInternal(__addressof(Inline_Call), SSI_OP_MOVS);
-    SSI@inlinePatchOut = SSI_InlineOperandInternal(SSI@inlinePatchIn - SSI@amxCode + 4, SSI_OP_MOVS);
-    SSI@inlinePatchOnce = SSI_InlineOperandInternal(__addressof(Inline_CallOnce), SSI_OP_MOVS);
-    SSI@inlinePatchFill = SSI_InlineOperandInternal(__addressof(SSI_InlineParamInternal), SSI_OP_FILL);
+    SSI@inlinePatchIn = SSI@Amx_Operand(__addressof(Inline_Call), SSI_OP_MOVS);
+    SSI@inlinePatchOut = SSI@Amx_Operand(SSI@inlinePatchIn - SSI@amxCode + 4, SSI_OP_MOVS);
+    SSI@inlinePatchOnce = SSI@Amx_Operand(__addressof(Inline_CallOnce), SSI_OP_MOVS);
+    SSI@inlinePatchFill = SSI@Amx_Operand(__addressof(SSI_InlineParamInternal), SSI_OP_FILL);
+    SSI@inlinePatchCapture = SSI@Amx_Operand(__addressof(SSI@Inline_Capture), SSI_OP_MOVS);
+
+    if (SSI@inlinePatchIn == 0 || SSI@inlinePatchOut == 0 || SSI@inlinePatchOnce == 0 || SSI@inlinePatchFill == 0 || SSI@inlinePatchCapture == 0) {
+        SSI_InlineLayoutInternal(-1);
+    }
 }
 
 /**
@@ -1163,3 +1262,133 @@ hook native bool:DestroyPickup(pickup) {
 
     return DestroyPickup(pickup);
 }
+
+#if defined _streamer_included && defined STREAMER_ENABLE_TAGS
+    hook native DestroyDynamicObject(STREAMER_TAG_OBJECT:objectid) {
+        Inline_FreeOwned(objectid);
+
+        return DestroyDynamicObject(objectid);
+    }
+
+    hook native DestroyDynamicPickup(STREAMER_TAG_PICKUP:pickupid) {
+        Inline_FreeOwned(pickupid);
+
+        return DestroyDynamicPickup(pickupid);
+    }
+
+    hook native DestroyDynamicCP(STREAMER_TAG_CP:checkpointid) {
+        Inline_FreeOwned(checkpointid);
+
+        return DestroyDynamicCP(checkpointid);
+    }
+
+    hook native DestroyDynamicRaceCP(STREAMER_TAG_RACE_CP:checkpointid) {
+        Inline_FreeOwned(checkpointid);
+
+        return DestroyDynamicRaceCP(checkpointid);
+    }
+
+    hook native DestroyDynamicMapIcon(STREAMER_TAG_MAP_ICON:iconid) {
+        Inline_FreeOwned(iconid);
+
+        return DestroyDynamicMapIcon(iconid);
+    }
+
+    hook native DestroyDynamic3DTextLabel(STREAMER_TAG_3D_TEXT_LABEL:id) {
+        Inline_FreeOwned(id);
+
+        return DestroyDynamic3DTextLabel(id);
+    }
+
+    hook native DestroyDynamicArea(STREAMER_TAG_AREA:areaid) {
+        Inline_FreeOwned(areaid);
+
+        return DestroyDynamicArea(areaid);
+    }
+
+    hook native DestroyDynamicActor(STREAMER_TAG_ACTOR:actorid) {
+        Inline_FreeOwned(actorid);
+
+        return DestroyDynamicActor(actorid);
+    }
+
+    hook native DestroyAllDynamicObjects() {
+        new const
+            result = DestroyAllDynamicObjects()
+        ;
+
+        SSI_InlineFreeGoneInternal(STREAMER_TYPE_OBJECT);
+
+        return result;
+    }
+
+    hook native DestroyAllDynamicPickups() {
+        new const
+            result = DestroyAllDynamicPickups()
+        ;
+
+        SSI_InlineFreeGoneInternal(STREAMER_TYPE_PICKUP);
+
+        return result;
+    }
+
+    hook native DestroyAllDynamicCPs() {
+        new const
+            result = DestroyAllDynamicCPs()
+        ;
+
+        SSI_InlineFreeGoneInternal(STREAMER_TYPE_CP);
+
+        return result;
+    }
+
+    hook native DestroyAllDynamicRaceCPs() {
+        new const
+            result = DestroyAllDynamicRaceCPs()
+        ;
+
+        SSI_InlineFreeGoneInternal(STREAMER_TYPE_RACE_CP);
+
+        return result;
+    }
+
+    hook native DestroyAllDynamicMapIcons() {
+        new const
+            result = DestroyAllDynamicMapIcons()
+        ;
+
+        SSI_InlineFreeGoneInternal(STREAMER_TYPE_MAP_ICON);
+
+        return result;
+    }
+
+    hook native DestroyAllDynamic3DTextLabels() {
+        new const
+            result = DestroyAllDynamic3DTextLabels()
+        ;
+
+        SSI_InlineFreeGoneInternal(STREAMER_TYPE_3D_TEXT_LABEL);
+
+        return result;
+    }
+
+    hook native DestroyAllDynamicAreas() {
+        new const
+            result = DestroyAllDynamicAreas()
+        ;
+
+        SSI_InlineFreeGoneInternal(STREAMER_TYPE_AREA);
+
+        return result;
+    }
+
+    hook native Streamer_DestroyAllItems(type, serverwide = 1) {
+        new const
+            result = Streamer_DestroyAllItems(type, serverwide)
+        ;
+
+        SSI_InlineFreeGoneInternal(type);
+
+        return result;
+    }
+#endif
