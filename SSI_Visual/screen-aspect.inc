@@ -39,9 +39,10 @@
  *   `SCREEN_WATCH_INTERVAL` milliseconds the official client is asked for the XOR
  *   of several bytes, one check that comes back different when the size is, and
  *   only then for each byte. A game that stops while its screen changes finds the
- *   question waiting and answers it in the first frame it draws. Without the fix
- *   the most common size that fits is guessed, and an uncommon one is not known
- *   until the player connects again.
+ *   question waiting and answers it in the first frame it draws.
+ * - Without the fix the new size comes from where the game drew its radar and, in
+ *   a window, from its camera. While neither tells it, as with a mod that moves the
+ *   radar, the most common size that fits is guessed.
  */
 
 /**
@@ -125,6 +126,30 @@
 #define SCREEN_PRINT_WIDTH (0.55)
 #define SCREEN_PRINT_HEIGHT (1.1)
 
+/**
+ * Where the game draws its radar, in canvas units, and what SA-MP makes of it on a
+ * wide screen while its `/hudscalefix` is on, both scales taken from the height.
+ */
+#define SCREEN_RADAR_LEFT (40.0)
+#define SCREEN_RADAR_BOTTOM (104.0)
+#define SCREEN_RADAR_WIDTH (94.0)
+#define SCREEN_RADAR_HEIGHT (76.0)
+#define SCREEN_RADAR_WIDE_ASPECT (1.6)
+#define SCREEN_RADAR_WIDE_COLUMN (0.00222)
+#define SCREEN_RADAR_WIDE_ROW (0.00242)
+#define SCREEN_RADAR_WIDE_WIDTH (96.0)
+#define SCREEN_RADAR_WIDE_HEIGHT (82.0)
+
+/**
+ * The tangent of half of the 70 degrees the camera sees of a player on foot, and
+ * the aspects it takes from the options of the game outside a window: 4:3, 16:9
+ * and, with the bands of a cutscene, 5:4.
+ */
+#define SCREEN_LENS (0.70020753)
+#define SCREEN_LENS_NARROW (4.0 / 3.0)
+#define SCREEN_LENS_WIDE (16.0 / 9.0)
+#define SCREEN_LENS_BANDS (5.0 / 4.0)
+
 #define ScreenWatched:SSI@tag _:
 
 enum SCREEN_FIX {
@@ -140,27 +165,40 @@ enum SCREEN_SIZE {
     SCREEN_SIZE_SET
 };
 
+/**
+ * In the order they are asked: all but the last three at connection, and when the
+ * screen changes from the aspect to the height with the fix, or from the width on
+ * without it.
+ */
 static enum SCREEN_READ {
     SCREEN_READ_FIX,
-    SCREEN_READ_WIDTH,
-    SCREEN_READ_HEIGHT,
-    SCREEN_READ_ASPECT,
     SCREEN_READ_FONT_WIDTH,
     SCREEN_READ_FONT_HEIGHT,
     SCREEN_READ_PRINT_WIDTH,
-    SCREEN_READ_PRINT_HEIGHT
+    SCREEN_READ_PRINT_HEIGHT,
+    SCREEN_READ_ASPECT,
+    SCREEN_READ_WIDTH,
+    SCREEN_READ_HEIGHT,
+    SCREEN_READ_RADAR_X,
+    SCREEN_READ_RADAR_Y,
+    SCREEN_READ_LENS
 };
 
 /**
  * What a size must fit besides its integers and, with the fix, the aspect:
- * nothing, the font's scale, or the font's and the last print's. The last print
- * may be a text of an earlier connection, so the most is tried first. The scales
- * are read only at connection, as any text on the screen spoils them.
+ * nothing, the font's scale, the font's and the last print's, the radar, or the
+ * radar and the camera. The most is tried first, then the one before it and, after
+ * the radar, nothing: the last print may be a text of an earlier connection, and
+ * the camera follows only a window. The scales are read only at connection, as any
+ * text on the screen spoils them.
  */
 static enum SCREEN_FIT {
+    SCREEN_FIT_NONE,
     SCREEN_FIT_ANY,
     SCREEN_FIT_FONT,
-    SCREEN_FIT_PRINT
+    SCREEN_FIT_PRINT,
+    SCREEN_FIT_RADAR,
+    SCREEN_FIT_LENS
 };
 
 static enum _:E_SCREEN_PLAYER {
@@ -180,6 +218,7 @@ static enum _:E_SCREEN_PLAYER {
 };
 
 static enum _:E_SCREEN_WATCH {
+    SCREEN_FIX:E_SCREEN_WATCH_FIX,
     SCREEN_READ:E_SCREEN_WATCH_READ,
     E_SCREEN_WATCH_FIRST,
     E_SCREEN_WATCH_BYTES
@@ -195,19 +234,24 @@ static
 ;
 
 /**
- * The float the HUD code multiplies by, RsGlobal.maximumWidth and maximumHeight,
- * CDraw::ms_fAspectRatio, the scale of the game's font and the scale of the last
- * text it printed. All of them follow a window that is resized.
+ * The float the HUD code multiplies by, the scale of the game's font and of the
+ * last text it printed, CDraw::ms_fAspectRatio, RsGlobal.maximumWidth and
+ * maximumHeight, the last vertex of the mask of the radar, its middle and its
+ * bottom, and the height the camera projects. All of them follow a window that is
+ * resized.
  */
 static stock const gScreenReadAddress[SCREEN_READ] = {
     SCREEN_FIX_ADDRESS,
-    0xC17044,
-    0xC17048,
-    0xC3EFA4,
     0xC71A64,
     0xC71A68,
     0xC71AAC,
-    0xC71AB0
+    0xC71AB0,
+    0xC3EFA4,
+    0xC17044,
+    0xC17048,
+    0xC8052C,
+    0xC80530,
+    0x8E246C
 };
 
 /**
@@ -217,27 +261,33 @@ static stock const gScreenReadAddress[SCREEN_READ] = {
  */
 static stock const gScreenReadBits[SCREEN_READ] = {
     0xCCCCCCCC,
-    0x0000CCCC,
-    0x0000CCCC,
     0xCCCCCCCC,
     0xCCCCCCCC,
+    0xCCCCCCCC,
+    0xCCCCCCCC,
+    0xCCCCCCCC,
+    0x0000CCCC,
+    0x0000CCCC,
     0xCCCCCCCC,
     0xCCCCCCCC,
     0xCCCCCCCC
 };
 
 /**
- * The bytes each round of the watch reads, those of the width and of the height
- * following one another. Two that change alike cancel out in an XOR, but no
- * change the bytes show gets past all of these. The aspect is the last, as only
- * the fix makes it the one of the screen.
+ * The bytes each round of the watch reads, those of two values side by side
+ * following one another, and the clients it is for, `SCREEN_FIX_UNKNOWN` being all.
+ * Two bytes that change alike cancel out in an XOR, but no change of the integers
+ * gets past all of these, and no change between usual sizes past the radar's. The
+ * rounds start over after every byte was asked for, as a game that comes back from
+ * its menu answers before it draws its radar again.
  */
 static stock const gScreenWatch[][E_SCREEN_WATCH] = {
-    { SCREEN_READ_WIDTH, 0, 5 },
-    { SCREEN_READ_WIDTH, 1, 5 },
-    { SCREEN_READ_WIDTH, 0, 6 },
-    { SCREEN_READ_HEIGHT, 0, 1 },
-    { SCREEN_READ_ASPECT, 0, 4 }
+    { SCREEN_FIX_PRESENT, SCREEN_READ_ASPECT, 0, 4 },
+    { SCREEN_FIX_ABSENT, SCREEN_READ_RADAR_X, 2, 6 },
+    { SCREEN_FIX_UNKNOWN, SCREEN_READ_WIDTH, 0, 5 },
+    { SCREEN_FIX_UNKNOWN, SCREEN_READ_WIDTH, 1, 5 },
+    { SCREEN_FIX_UNKNOWN, SCREEN_READ_WIDTH, 0, 6 },
+    { SCREEN_FIX_UNKNOWN, SCREEN_READ_HEIGHT, 0, 1 }
 };
 
 /**
@@ -251,7 +301,7 @@ static stock const gScreenUsual[][2] = {
     { 1280, 960 }, { 1152, 864 }, { 1600, 1200 }, { 1400, 1050 }, { 1176, 664 },
     { 1600, 1024 }, { 1920, 1440 }, { 2048, 1152 }, { 2048, 1536 }, { 2880, 1800 },
     { 5120, 1440 }, { 3840, 1600 }, { 3840, 2400 }, { 3840, 1080 }, { 5120, 2880 },
-    { 5120, 2160 }, { 7680, 4320 }
+    { 5120, 2160 }, { 7680, 4320 }, { 1728, 1080 }
 };
 
 static stock const
@@ -504,9 +554,47 @@ static stock bool:FitsRowInternal(playerid, height, Float:scale) {
     return gScreen[playerid][E_SCREEN_FIT] != SCREEN_FIT_PRINT || FitsAnswerInternal(playerid, SCREEN_READ_PRINT_HEIGHT, _:(row * SCREEN_PRINT_HEIGHT));
 }
 
+static stock bool:FitsLensInternal(playerid, Float:tangent) {
+    return FitsAnswerInternal(playerid, SCREEN_READ_LENS, _:(1.0 / tangent));
+}
+
+static stock bool:FitsRadarHeightInternal(playerid, height, bool:wide) {
+    new const
+        Float:row  = float(height) * (wide ? SCREEN_RADAR_WIDE_ROW : 1.0 / SCREEN_CANVAS_HEIGHT),
+        Float:half = (wide ? SCREEN_RADAR_WIDE_HEIGHT : SCREEN_RADAR_HEIGHT) * row * 0.5
+    ;
+
+    return FitsAnswerInternal(playerid, SCREEN_READ_RADAR_Y, _:(float(height) - row * SCREEN_RADAR_BOTTOM + half + half));
+}
+
+static stock bool:FitsRadarInternal(playerid, width, height, bool:wide) {
+    new const
+        Float:aspect = float(width) / float(height)
+    ;
+
+    if (wide && aspect < SCREEN_RADAR_WIDE_ASPECT) {
+        return false;
+    }
+
+    new const
+        Float:column = float(width) * (wide ? SCREEN_RADAR_WIDE_COLUMN / aspect : 1.0 / SCREEN_CANVAS_WIDTH),
+        Float:length = (wide ? SCREEN_RADAR_WIDE_WIDTH : SCREEN_RADAR_WIDTH) * column
+    ;
+
+    return FitsAnswerInternal(playerid, SCREEN_READ_RADAR_X, _:(length * 0.5 + column * SCREEN_RADAR_LEFT)) && FitsRadarHeightInternal(playerid, height, wide);
+}
+
 static stock bool:FitsHeightInternal(playerid, height) {
-    if (gScreen[playerid][E_SCREEN_FIT] == SCREEN_FIT_ANY) {
-        return true;
+    switch (gScreen[playerid][E_SCREEN_FIT]) {
+        case SCREEN_FIT_ANY: {
+            return true;
+        }
+
+        case SCREEN_FIT_RADAR, SCREEN_FIT_LENS: {
+            return FitsRadarHeightInternal(playerid, height, false) || FitsRadarHeightInternal(playerid, height, true);
+        }
+
+        default: {}
     }
 
     if (FitsRowInternal(playerid, height, 1.0)) {
@@ -519,9 +607,21 @@ static stock bool:FitsHeightInternal(playerid, height) {
 /**
  * The fix takes the scale of the width from the height.
  */
-static stock bool:FitsWidthInternal(playerid, width) {
-    if (gScreen[playerid][E_SCREEN_FIT] == SCREEN_FIT_ANY || gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT) {
+static stock bool:FitsWidthInternal(playerid, width, height) {
+    new const
+        SCREEN_FIT:fit = gScreen[playerid][E_SCREEN_FIT]
+    ;
+
+    if (fit == SCREEN_FIT_ANY || gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT) {
         return true;
+    }
+
+    if (fit == SCREEN_FIT_LENS && !FitsLensInternal(playerid, float(height) * SCREEN_LENS / float(width))) {
+        return false;
+    }
+
+    if (fit == SCREEN_FIT_LENS || fit == SCREEN_FIT_RADAR) {
+        return FitsRadarInternal(playerid, width, height, false) || FitsRadarInternal(playerid, width, height, true);
     }
 
     new const
@@ -532,7 +632,7 @@ static stock bool:FitsWidthInternal(playerid, width) {
         return false;
     }
 
-    return gScreen[playerid][E_SCREEN_FIT] != SCREEN_FIT_PRINT || FitsAnswerInternal(playerid, SCREEN_READ_PRINT_WIDTH, _:(column * SCREEN_PRINT_WIDTH));
+    return fit != SCREEN_FIT_PRINT || FitsAnswerInternal(playerid, SCREEN_READ_PRINT_WIDTH, _:(column * SCREEN_PRINT_WIDTH));
 }
 
 static stock ListSizesInternal(playerid, SCREEN_READ:read, least, most, sizes[SCREEN_SIZE_RIVALS]) {
@@ -629,7 +729,7 @@ static stock bool:PickSizeInternal(playerid, report) {
                 continue;
             }
 
-            if (!FitsWidthInternal(playerid, width)) {
+            if (!FitsWidthInternal(playerid, width, height)) {
                 continue;
             }
 
@@ -667,28 +767,40 @@ static stock bool:PickSizeInternal(playerid, report) {
 
 /**
  * The client reports a new aspect up to a second late, so a usual size is not held
- * to it, and neither is any other when none fits it.
+ * to it, and neither is any other when none fits it. Without the fix a size that
+ * was read stays while it fits, and the integers alone replace none that fits them,
+ * as the radar may be one of a mod.
  */
 static stock FindSizeInternal(playerid) {
-    if (gScreen[playerid][E_SCREEN_SOURCE] == SCREEN_SIZE_SET && FitsSizeInternal(playerid, gScreen[playerid][E_SCREEN_WIDTH], gScreen[playerid][E_SCREEN_HEIGHT])) {
+    new const
+        width      = gScreen[playerid][E_SCREEN_WIDTH],
+        height     = gScreen[playerid][E_SCREEN_HEIGHT],
+        bool:kept  = width != 0 && FitsSizeInternal(playerid, width, height),
+        bool:fixed = gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT,
+        report     = fixed ? GetReportInternal(playerid) : -1
+    ;
+
+    if (kept && gScreen[playerid][E_SCREEN_SOURCE] == SCREEN_SIZE_SET) {
         gScreen[playerid][E_SCREEN_FIT] = SCREEN_FIT_ANY;
 
         return;
     }
 
-    new const
-        bool:fixed = gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT,
-        report     = fixed ? GetReportInternal(playerid) : -1
-    ;
-
     new
         widths[2],
-        heights[2],
-        SCREEN_FIT:fit = gScreen[playerid][E_SCREEN_FIT] + SCREEN_FIT:1
+        heights[2]
     ;
 
-    while (fit-- != SCREEN_FIT_ANY) {
+    for (new SCREEN_FIT:fit = gScreen[playerid][E_SCREEN_FIT]; fit != SCREEN_FIT_NONE; fit = (fit == SCREEN_FIT_RADAR) ? SCREEN_FIT_ANY : fit - SCREEN_FIT:1) {
+        if (fit == SCREEN_FIT_LENS && (FitsLensInternal(playerid, SCREEN_LENS / SCREEN_LENS_NARROW) || FitsLensInternal(playerid, SCREEN_LENS / SCREEN_LENS_WIDE) || FitsLensInternal(playerid, SCREEN_LENS / SCREEN_LENS_BANDS))) {
+            continue;
+        }
+
         gScreen[playerid][E_SCREEN_FIT] = fit;
+
+        if (kept && !fixed && (fit == SCREEN_FIT_ANY || gScreen[playerid][E_SCREEN_SOURCE] == SCREEN_SIZE_READ && FitsHeightInternal(playerid, height) && FitsWidthInternal(playerid, width, height))) {
+            return;
+        }
 
         new const
             bool:told = fixed || fit != SCREEN_FIT_ANY,
@@ -710,7 +822,7 @@ static stock FindSizeInternal(playerid) {
         return;
     }
 
-    if (gScreen[playerid][E_SCREEN_WIDTH] != 0) {
+    if (width != 0) {
         ForgetInternal(playerid);
     }
 }
@@ -738,7 +850,11 @@ static stock AskInternal(playerid, SCREEN_READ:from, SCREEN_READ:to) {
 }
 
 static stock AskAgainInternal(playerid) {
-    AskInternal(playerid, SCREEN_READ_WIDTH, (gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT) ? SCREEN_READ_FONT_WIDTH : SCREEN_READ_ASPECT);
+    if (gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT) {
+        AskInternal(playerid, SCREEN_READ_ASPECT, SCREEN_READ_RADAR_X);
+    } else {
+        AskInternal(playerid, SCREEN_READ_WIDTH, SCREEN_READ);
+    }
 }
 
 /**
@@ -840,7 +956,7 @@ stock GetPlayerUsualScreenSizes(playerid, widths[], heights[], size = sizeof (wi
             continue;
         }
 
-        if (!FitsWidthInternal(playerid, width)) {
+        if (!FitsWidthInternal(playerid, width, height)) {
             continue;
         }
 
@@ -894,7 +1010,7 @@ hook OnPlayerConnect(playerid) {
 
     gScreen[playerid][E_SCREEN_FIT] = SCREEN_FIT_PRINT;
 
-    AskInternal(playerid, SCREEN_READ_FIX, SCREEN_READ);
+    AskInternal(playerid, SCREEN_READ_FIX, SCREEN_READ_RADAR_X);
 
     return 1;
 }
@@ -973,7 +1089,7 @@ hook OnClientCheckResponse(playerid, actionid, memaddr, retndata) {
         if ((gScreen[playerid][E_SCREEN_ANSWER][read] & bits) != value) {
             if (gScreen[playerid][E_SCREEN_ANSWERED]) {
                 gScreen[playerid][E_SCREEN_ANSWERED] = false;
-                gScreen[playerid][E_SCREEN_FIT]      = SCREEN_FIT_ANY;
+                gScreen[playerid][E_SCREEN_FIT]      = (gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT) ? SCREEN_FIT_ANY : SCREEN_FIT_LENS;
             }
 
             gScreen[playerid][E_SCREEN_ANSWER][read] = gScreen[playerid][E_SCREEN_ANSWER][read] & ~bits | value;
@@ -991,6 +1107,7 @@ hook OnClientCheckResponse(playerid, actionid, memaddr, retndata) {
 
         if (gScreen[playerid][E_SCREEN_PENDING] == 0 && !gScreen[playerid][E_SCREEN_ANSWERED]) {
             gScreen[playerid][E_SCREEN_ANSWERED] = true;
+            gScreen[playerid][E_SCREEN_ROUND]    = sizeof (gScreenWatch) - 1;
 
             FindSizeInternal(playerid);
         }
@@ -1033,9 +1150,15 @@ public @SSI_ScreenWatch() {
             continue;
         }
 
+        new
+            round = gScreen[playerid][E_SCREEN_ROUND]
+        ;
+
+        do {
+            round = (round + 1) % sizeof (gScreenWatch);
+        } while (gScreenWatch[round][E_SCREEN_WATCH_FIX] != SCREEN_FIX_UNKNOWN && gScreenWatch[round][E_SCREEN_WATCH_FIX] != gScreen[playerid][E_SCREEN_FIX]);
+
         new const
-            rounds           = (gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT) ? sizeof (gScreenWatch) : sizeof (gScreenWatch) - 1,
-            round            = (gScreen[playerid][E_SCREEN_ROUND] + 1) % rounds,
             SCREEN_READ:from = gScreenWatch[round][E_SCREEN_WATCH_READ]
         ;
 
