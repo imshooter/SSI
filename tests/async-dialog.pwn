@@ -12,7 +12,7 @@ static
 ;
 
 Answer(playerid, response, listitem, const text[]) {
-    CallLocalFunction("OnDialogResponse", "iiiis", playerid, SSI_DIALOG_ASYNC_ID, response, listitem, text);
+    CallLocalFunction("OnDialogResponse", "iiiis", playerid, SSI_DIALOG_ID, response, listitem, text);
 }
 
 AskName(playerid) {
@@ -125,6 +125,82 @@ test CancelDropsTheFunction() {
     ASSERT_FALSE(Dialog_Cancel(gBot));
     Answer(gBot, 1, 0, "5");
     ASSERT_EQ(Promise_Waiting(), 0);
+}
+
+Check(DIALOG_STYLE:want, const wanted[]) {
+    new
+        DIALOG_STYLE:style,
+        title[32],
+        body[64],
+        button1[16],
+        button2[16]
+    ;
+
+    ASSERT(GetPlayerDialogData(gBot, style, title, sizeof (title), body, sizeof (body), button1, sizeof (button1), button2, sizeof (button2)));
+    ASSERT_EQ(_:style, _:want);
+    ASSERT_SAME(title, "Title");
+    ASSERT_SAME(body, wanted);
+    ASSERT_SAME(button1, "Yes");
+    ASSERT_SAME(button2, "No");
+    ASSERT_EQ(GetPlayerDialogID(gBot), SSI_DIALOG_ID);
+    ASSERT(Dialog_IsWaiting(gBot));
+}
+
+Promise:ShowStyle(DIALOG_STYLE:style, const name[]) {
+    new const
+        number = 7,
+        Float:value = 1.5
+    ;
+
+    switch (style) {
+        case DIALOG_STYLE_MSGBOX: {
+            return Dialog_ShowMessageBoxAsync(gBot, "Title", "%s %i %.1f", "Yes", "No", name, number, value);
+        }
+        case DIALOG_STYLE_INPUT: {
+            return Dialog_ShowInputAsync(gBot, "Title", "%s %i %.1f", "Yes", "No", name, number, value);
+        }
+        case DIALOG_STYLE_LIST: {
+            return Dialog_ShowListAsync(gBot, "Title", "%s %i %.1f", "Yes", "No", name, number, value);
+        }
+        case DIALOG_STYLE_PASSWORD: {
+            return Dialog_ShowPasswordAsync(gBot, "Title", "%s %i %.1f", "Yes", "No", name, number, value);
+        }
+        case DIALOG_STYLE_TABLIST: {
+            return Dialog_ShowTabListAsync(gBot, "Title", "%s %i %.1f", "Yes", "No", name, number, value);
+        }
+        default: {
+            return Dialog_ShowTabListHeadersAsync(gBot, "Title", "%s %i %.1f", "Yes", "No", name, number, value);
+        }
+    }
+}
+
+test EveryStyle() {
+    for (new DIALOG_STYLE:style; style <= DIALOG_STYLE_TABLIST_HEADERS; ++style) {
+        new
+            answer[E_ASYNC_DIALOG]
+        ;
+
+        new const
+            Promise:promise = ShowStyle(style, "ab")
+        ;
+
+        Promise_Keep(promise);
+        Check(style, "ab 7 1.5");
+        Answer(gBot, 1, _:style, "typed");
+        ASSERT_FALSE(Dialog_IsWaiting(gBot));
+
+        Promise_GetResultArray(promise, answer);
+        ASSERT_EQ(answer[E_ASYNC_DIALOG_RESPONSE], 1);
+        ASSERT_EQ(answer[E_ASYNC_DIALOG_LISTITEM], _:style);
+        ASSERT_SAME(answer[E_ASYNC_DIALOG_INPUTTEXT], "typed");
+        Promise_Delete(promise);
+    }
+}
+
+test BodyWithoutValues() {
+    Dialog_ShowInputAsync(gBot, "Title", "100% plain", "Yes", "No");
+    Check(DIALOG_STYLE_INPUT, "100% plain");
+    ASSERT(Dialog_Cancel(gBot));
 }
 
 test NotConnectedGoesOnAtOnce() {
