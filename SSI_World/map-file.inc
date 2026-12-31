@@ -146,32 +146,13 @@ event OnMapBuildingRemoved(modelid, Float:x, Float:y, Float:z, Float:radius);
  * # Internal
  */
 
-/**
- * @brief      Whether a character is a space, a tab or a line ending.
- *
- * @param      character  Character to check.
- *
- * @return     - `true` it is blank
- *             - `false` it is not
- */
 static stock bool:IsMapBlankInternal(character) {
     return (character == ' ' || character == '\t' || character == '\r' || character == '\n');
 }
 
 /**
- * @brief      Split a line into the name of the call and what is between its
- *             brackets.
- *
- * A comment is cut off first, unless it is inside quotes. An assignment in
- * front of the call is dropped, so `tmpobjid = CreateObject(` names
- * `CreateObject`.
- *
- * @param      line      Line to split. Its comment is cut off in place.
- * @param      name      Reads back the name of the call.
- * @param      args      Reads back what is between the brackets.
- *
- * @return     - `true` it is a call
- *             - `false` it is blank, a comment, or not a call
+ * The comment is cut off the line in place, and an assignment in front of the
+ * call is dropped: `tmpobjid = CreateObject(` names `CreateObject`.
  */
 static stock bool:SplitMapLineInternal(line[], name[MAX_MAP_CALL_NAME], args[MAP_LINE_SIZE]) {
     new
@@ -181,6 +162,12 @@ static stock bool:SplitMapLineInternal(line[], name[MAX_MAP_CALL_NAME], args[MAP
     ;
 
     for (new i; line[i] != EOS; ++i) {
+        if (line[i] == '\\' && line[i + 1] == '"') {
+            ++i;
+
+            continue;
+        }
+
         if (line[i] == '"') {
             quoted = !quoted;
 
@@ -243,16 +230,6 @@ static stock bool:SplitMapLineInternal(line[], name[MAX_MAP_CALL_NAME], args[MAP
     return true;
 }
 
-/**
- * @brief      Split the arguments of a call at the commas outside quotes.
- *
- * Each one is trimmed, and a string loses its quotes.
- *
- * @param      args       What is between the brackets.
- * @param      arguments  Reads back each argument.
- *
- * @return     - how many arguments there are
- */
 static stock SplitMapArgumentsInternal(const args[], arguments[MAX_MAP_ARGUMENTS][MAX_MAP_ARGUMENT_SIZE]) {
     new
         count,
@@ -262,10 +239,11 @@ static stock SplitMapArgumentsInternal(const args[], arguments[MAX_MAP_ARGUMENTS
 
     for (new i; args[i] != EOS; ++i) {
         new const
-            character = args[i]
+            bool:escaped = args[i] == '\\' && args[i + 1] == '"',
+            character    = escaped ? args[++i] : args[i]
         ;
 
-        if (character == '"') {
+        if (character == '"' && !escaped) {
             quoted = !quoted;
 
             continue;
@@ -277,7 +255,7 @@ static stock SplitMapArgumentsInternal(const args[], arguments[MAX_MAP_ARGUMENTS
             }
 
             arguments[count][length] = EOS;
-            length = 0;
+            length                   = 0;
 
             if (++count == MAX_MAP_ARGUMENTS) {
                 return count;
@@ -310,13 +288,6 @@ static stock SplitMapArgumentsInternal(const args[], arguments[MAX_MAP_ARGUMENTS
     return count + 1;
 }
 
-/**
- * @brief      Read a whole number written in decimal or as `0x` hexadecimal.
- *
- * @param      argument  Text to read.
- *
- * @return     - the number
- */
 static stock ReadMapIntegerInternal(const argument[]) {
     if (argument[0] != '0') {
         return strval(argument);
@@ -359,15 +330,6 @@ static stock ReadMapIntegerInternal(const argument[]) {
     return value;
 }
 
-/**
- * @brief      Read a material size, as its number or as the name of its
- *             constant.
- *
- * @param      argument  Text to read.
- *
- * @return     - the size
- *             - `OBJECT_MATERIAL_SIZE_256x128` when it is neither
- */
 static stock ReadMapMaterialSizeInternal(const argument[]) {
     if ('0' <= argument[0] <= '9') {
         return strval(argument);
@@ -383,37 +345,9 @@ static stock ReadMapMaterialSizeInternal(const argument[]) {
 }
 
 /**
- * @brief      Turn `\n` written in a material text into a new line.
- *
- * @param      text  Text to change, in place.
- */
-static stock ReadMapTextInternal(text[]) {
-    for (new i; text[i] != EOS; ++i) {
-        if (text[i] != '\\') {
-            continue;
-        }
-
-        if (text[i + 1] != 'n') {
-            continue;
-        }
-
-        strdel(text, i, i + 1);
-        text[i] = '\n';
-    }
-}
-
-/**
- * @brief      Put a text on the last object made.
- *
  * `SetObjectMaterialText` writes the text before the material index and
- * `SetDynamicObjectMaterialText` after it. Everything from the size on is in the
- * same place in both, and what is left out takes the streamer's default.
- *
- * @param      objectid   Object to write on.
- * @param      arguments  Arguments of the line. The text is changed in place.
- * @param      count      How many it has.
- * @param      index      Which argument is the material index.
- * @param      text       Which argument is the text.
+ * `SetDynamicObjectMaterialText` after it. The rest is in the same place in
+ * both, and what is left out takes the streamer's default.
  */
 static stock SetMapMaterialTextInternal(STREAMER_TAG_OBJECT:objectid, arguments[MAX_MAP_ARGUMENTS][MAX_MAP_ARGUMENT_SIZE], count, index, text) {
     if (count <= text) {
@@ -458,61 +392,21 @@ static stock SetMapMaterialTextInternal(STREAMER_TAG_OBJECT:objectid, arguments[
         alignment = strval(arguments[9]);
     }
 
-    ReadMapTextInternal(arguments[text]);
+    for (new i; arguments[text][i] != EOS; ++i) {
+        if (arguments[text][i] == '\\' && arguments[text][i + 1] == 'n') {
+            strdel(arguments[text], i, i + 1);
+
+            arguments[text][i] = '\n';
+        }
+    }
 
     SetDynamicObjectMaterialText(objectid, strval(arguments[index]), arguments[text], materialSize, font, fontSize, bold, fontColour, backColour, alignment);
 }
 
 /**
- * @brief      Whether a call makes an object.
- *
- * `CreateObject`, `CreateDynamicObject`, and any other name that starts with
- * Create and ends with Object. `CreatePlayerObject` is not one: its first
- * argument is a player.
- *
- * @param      name  Name of the call.
- *
- * @return     - `true` it makes an object
- *             - `false` it does not
- */
-static stock bool:IsMapObjectCallInternal(const name[]) {
-    new const
-        length = strlen(name)
-    ;
-
-    if (length < 12) {
-        return false;
-    }
-
-    if (!strequal(name, "Create", false, 6)) {
-        return false;
-    }
-
-    if (!strequal(name[length - 6], "Object")) {
-        return false;
-    }
-
-    return !strequal(name, "CreatePlayerObject");
-}
-
-/**
- * @brief      Make the object a line asks for.
- *
  * `CreateObject` takes a draw distance after the rotation. Every other call is
- * read as `CreateDynamicObject`: world, interior, player, stream distance and
- * draw distance, where a world or interior of `-1` or none at all takes the
- * file's.
- *
- * @param      name            Name of the call.
- * @param      arguments       Its arguments.
- * @param      count           How many it has.
- * @param      worldid         The file's world.
- * @param      interiorid      The file's interior.
- * @param      streamDistance  The file's stream distance.
- *
- * @return     - the object
- *             - `INVALID_STREAMER_ID` the line has too few arguments, or the
- *               streamer refused it
+ * read as `CreateDynamicObject`, where a world or interior of `-1` or none at
+ * all takes the file's.
  */
 static stock STREAMER_TAG_OBJECT:CreateMapObjectInternal(const name[], const arguments[MAX_MAP_ARGUMENTS][MAX_MAP_ARGUMENT_SIZE], count, worldid, interiorid, Float:streamDistance) {
     if (count < 7) {
@@ -570,54 +464,6 @@ static stock STREAMER_TAG_OBJECT:CreateMapObjectInternal(const name[], const arg
 }
 
 /**
- * @brief      Add the custom model a line asks for, unless its id is taken.
- *
- * @param      arguments  Arguments of the `AddSimpleModel` line: world, base
- *                        model, new model, dff and txd.
- * @param      count      How many it has.
- *
- * @return     - `true` it is added
- *             - `false` when:
- *                 + the line has too few arguments
- *                 + the id is already a custom model
- *                 + the server refused it
- */
-static stock bool:AddMapModelInternal(const arguments[MAX_MAP_ARGUMENTS][MAX_MAP_ARGUMENT_SIZE], count) {
-    if (count < 5) {
-        return false;
-    }
-
-    new const
-        modelid = strval(arguments[2])
-    ;
-
-    if (IsValidCustomModel(modelid)) {
-        return false;
-    }
-
-    return AddSimpleModel(strval(arguments[0]), strval(arguments[1]), modelid, arguments[3], arguments[4]);
-}
-
-/**
- * @brief      Remove the building of a `RemoveBuildingForPlayer` line.
- *
- * @param      arguments  Arguments of the line.
- * @param      count      How many it has.
- *
- * @return     - `true` it was kept
- *             - `false` when:
- *                 + the line has too few arguments
- *                 + there are already `MAX_MAP_REMOVALS`
- */
-static stock bool:AddMapRemovalInternal(const arguments[MAX_MAP_ARGUMENTS][MAX_MAP_ARGUMENT_SIZE], count) {
-    if (count < 6) {
-        return false;
-    }
-
-    return RemoveMapBuilding(strval(arguments[1]), floatstr(arguments[2]), floatstr(arguments[3]), floatstr(arguments[4]), floatstr(arguments[5]));
-}
-
-/**
  * # External
  */
 
@@ -650,10 +496,12 @@ stock LoadMap(const filename[], worldid = -1, interiorid = -1, STREAMER_TAG_OBJE
         }
 
         new const
-            count = SplitMapArgumentsInternal(args, arguments)
+            count       = SplitMapArgumentsInternal(args, arguments),
+            suffix      = strlen(name) - 6,
+            bool:object = suffix >= 6 && strequal(name, "Create", false, 6) && strequal(name[suffix], "Object")
         ;
 
-        if (IsMapObjectCallInternal(name)) {
+        if (object && !strequal(name, "CreatePlayerObject")) {
             objectid = CreateMapObjectInternal(name, arguments, count, world, interior, streamDistance);
 
             if (objectid == STREAMER_TAG_OBJECT:INVALID_STREAMER_ID) {
@@ -674,21 +522,31 @@ stock LoadMap(const filename[], worldid = -1, interiorid = -1, STREAMER_TAG_OBJE
                 continue;
             }
 
-            world = strval(arguments[0]);
-            interior = strval(arguments[1]);
+            world          = strval(arguments[0]);
+            interior       = strval(arguments[1]);
             streamDistance = floatstr(arguments[2]);
 
             continue;
         }
 
         if (strequal(name, "RemoveBuildingForPlayer")) {
-            AddMapRemovalInternal(arguments, count);
+            if (count < 6) {
+                continue;
+            }
+
+            RemoveMapBuilding(strval(arguments[1]), floatstr(arguments[2]), floatstr(arguments[3]), floatstr(arguments[4]), floatstr(arguments[5]));
 
             continue;
         }
 
         if (strequal(name, "AddSimpleModel")) {
-            AddMapModelInternal(arguments, count);
+            new const
+                modelid = strval(arguments[2])
+            ;
+
+            if (count > 4 && !IsValidCustomModel(modelid)) {
+                AddSimpleModel(strval(arguments[0]), strval(arguments[1]), modelid, arguments[3], arguments[4]);
+            }
 
             continue;
         }
