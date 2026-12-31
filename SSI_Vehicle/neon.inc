@@ -20,8 +20,8 @@
  *   the height of the axles plus `VEHICLE_NEON_LIFT`, so they fit the model. A
  *   model without wheels has them `VEHICLE_NEON_LOW` of its height down.
  * - They keep the world and interior of the vehicle when the script moves it
- *   with `SetVehicleVirtualWorld` or `LinkVehicleToInterior`, and go away with
- *   it in `DestroyVehicle`.
+ *   with `SetVehicleVirtualWorld` or `LinkVehicleToInterior` and when it
+ *   respawns, and go away with it in `DestroyVehicle`.
  */
 
 /**
@@ -87,7 +87,7 @@ static
  * @param      neon       The colour, or `VEHICLE_NEON_NONE` to take it off.
  *
  * @return     - `true` it was set
- *             - `false` `vehicleid` is not a vehicle
+ *             - `false` `vehicleid` is not a vehicle or `neon` is not a colour
  */
 forward bool:SetVehicleNeon(vehicleid, VEHICLE_NEON:neon);
 
@@ -136,6 +136,10 @@ stock bool:SetVehicleNeon(vehicleid, VEHICLE_NEON:neon) {
         return false;
     }
 
+    if (!(VEHICLE_NEON_NONE <= neon < VEHICLE_NEON)) {
+        return false;
+    }
+
     RemoveVehicleNeonInternal(vehicleid);
 
     if (neon == VEHICLE_NEON_NONE) {
@@ -155,10 +159,10 @@ stock bool:SetVehicleNeon(vehicleid, VEHICLE_NEON:neon) {
     GetVehicleModelInfo(GetVehicleModel(vehicleid), VEHICLE_MODEL_INFO_WHEELSFRONT, wheelX, wheelY, wheelZ);
 
     new const
-        count = (sizeX < VEHICLE_NEON_NARROW) ? 1 : VEHICLE_NEON_TUBES,
+        count      = (sizeX < VEHICLE_NEON_NARROW) ? 1 : VEHICLE_NEON_TUBES,
         Float:side = (count == 1) ? 0.0 : sizeX * VEHICLE_NEON_SIDE,
-        Float:low = (wheelZ < 0.0) ? wheelZ + VEHICLE_NEON_LIFT : -sizeZ * VEHICLE_NEON_LOW,
-        worldid = GetVehicleVirtualWorld(vehicleid),
+        Float:low  = (wheelZ < 0.0) ? wheelZ + VEHICLE_NEON_LIFT : -sizeZ * VEHICLE_NEON_LOW,
+        worldid    = GetVehicleVirtualWorld(vehicleid),
         interiorid = GetVehicleInterior(vehicleid)
     ;
 
@@ -167,7 +171,7 @@ stock bool:SetVehicleNeon(vehicleid, VEHICLE_NEON:neon) {
         AttachDynamicObjectToVehicle(gVehicleNeon[vehicleid][E_VEHICLE_NEON_TUBE][i], vehicleid, (i == 0) ? -side : side, 0.0, low, 0.0, 0.0, 0.0);
     }
 
-    gVehicleNeon[vehicleid][E_VEHICLE_NEON_COLOUR] = neon;
+    gVehicleNeon[vehicleid][E_VEHICLE_NEON_COLOUR]     = neon;
     gVehicleNeon[vehicleid][E_VEHICLE_NEON_TUBE_COUNT] = count;
 
     return true;
@@ -184,6 +188,12 @@ stock VEHICLE_NEON:GetVehicleNeon(vehicleid) {
 /**
  * # Calls
  */
+
+hook OnVehicleSpawn(vehicleid) {
+    SetVehicleNeonDataInternal(vehicleid, E_STREAMER_INTERIOR_ID, GetVehicleInterior(vehicleid));
+
+    return 1;
+}
 
 hook native bool:DestroyVehicle(vehicleid) {
     if (IsValidVehicle(vehicleid)) {
