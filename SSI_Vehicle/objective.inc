@@ -5,13 +5,16 @@
 
 #include <open.mp>
 #include <streamer>
+#include <SSI\collection>
+#include <SSI\iterator>
+#include <SSI\task>
 #include <SSI\hooks>
 
 /**
- * Marks the vehicle a player was sent to with the yellow arrow and a radar
- * blip. The marks are hidden while the player is in it, as driver or
- * passenger, and come back when they get out. A player is sent to one vehicle
- * at a time.
+ * Marks the vehicle a player was sent to: with the yellow arrow while it is
+ * near them, and with a blip on the radar, which follows it, while it is too
+ * far to be seen. There is no mark while they are in it, as driver or
+ * passenger. A player is sent to one vehicle at a time, until it is destroyed.
  */
 
 /**
@@ -26,10 +29,17 @@
     #define VEHICLE_OBJECTIVE_ICON_COLOUR (0)
 #endif
 
+#if !defined VEHICLE_OBJECTIVE_ICON_STEP
+    #define VEHICLE_OBJECTIVE_ICON_STEP (1000)
+#endif
+
 static
     gObjectiveVehicle[MAX_PLAYERS] = { INVALID_VEHICLE_ID, ... },
-    STREAMER_TAG_MAP_ICON:gObjectiveIcon[MAX_PLAYERS] = { STREAMER_TAG_MAP_ICON:INVALID_STREAMER_ID, ... }
+    STREAMER_TAG_MAP_ICON:gObjectiveIcon[MAX_PLAYERS],
+    Collection:ObjectiveIcon<MAX_PLAYERS>
 ;
+
+#define ObjectiveIcon:SSI@tag _:
 
 /**
  * # Functions
@@ -44,7 +54,8 @@ static
  * @param      vehicleid  Vehicle to send them to.
  *
  * @return     - `true` they are sent to it
- *             - `false` `vehicleid` is not a valid vehicle
+ *             - `false` `vehicleid` is not a vehicle or `playerid` is not
+ *               connected
  */
 forward bool:SetPlayerObjectiveVehicle(playerid, vehicleid);
 
@@ -60,8 +71,6 @@ forward bool:ClearPlayerObjectiveVehicle(playerid);
 
 /**
  * @brief      The vehicle a player was sent to.
- *
- * A vehicle destroyed since is found here, since open.mp does not report it.
  *
  * @param      playerid  Player to read.
  *
@@ -87,46 +96,28 @@ forward bool:RefreshPlayerObjectiveVehicle(playerid);
  * # Internal
  */
 
-static stock bool:IsPlayerInObjectiveInternal(playerid) {
-    return GetPlayerVehicleID(playerid) == gObjectiveVehicle[playerid];
-}
-
-static stock ClearObjectiveIconInternal(playerid) {
-    if (gObjectiveIcon[playerid] == STREAMER_TAG_MAP_ICON:INVALID_STREAMER_ID) {
-        return 0;
+static stock HideObjectiveIconInternal(playerid) {
+    if (Collection_Remove(ObjectiveIcon, playerid)) {
+        DestroyDynamicMapIcon(gObjectiveIcon[playerid]);
     }
-
-    DestroyDynamicMapIcon(gObjectiveIcon[playerid]);
-    gObjectiveIcon[playerid] = STREAMER_TAG_MAP_ICON:INVALID_STREAMER_ID;
-
-    return 1;
 }
 
-static stock ShowObjectiveInternal(playerid, bool:shown) {
+static stock MarkObjectiveInternal(playerid, bool:near) {
     new const
-        vehicleid = gObjectiveVehicle[playerid]
+        vehicleid   = gObjectiveVehicle[playerid],
+        bool:inside = GetPlayerVehicleID(playerid) == vehicleid
     ;
 
-    if (vehicleid == INVALID_VEHICLE_ID) {
-        return 0;
+    SetVehicleParamsForPlayer(vehicleid, playerid, .objective = !inside);
+
+    if (inside || near) {
+        HideObjectiveIconInternal(playerid);
+
+        return;
     }
 
-    SetVehicleParamsForPlayer(vehicleid, playerid, .objective = shown);
-
-    return 1;
-}
-
-static stock ShowObjectiveIconInternal(playerid) {
-    new const
-        vehicleid = gObjectiveVehicle[playerid]
-    ;
-
-    if (vehicleid == INVALID_VEHICLE_ID) {
-        return 0;
-    }
-
-    if (gObjectiveIcon[playerid] != STREAMER_TAG_MAP_ICON:INVALID_STREAMER_ID) {
-        return 1;
+    if (!Collection_Add(ObjectiveIcon, playerid)) {
+        return;
     }
 
     new
@@ -139,12 +130,8 @@ static stock ShowObjectiveIconInternal(playerid) {
 
     gObjectiveIcon[playerid] = CreateDynamicMapIcon(x, y, z,
         VEHICLE_OBJECTIVE_ICON, VEHICLE_OBJECTIVE_ICON_COLOUR,
-        .playerid = playerid, .style = MAPICON_GLOBAL
+        .playerid = playerid, .streamdistance = -1.0, .style = MAPICON_GLOBAL
     );
-
-    Streamer_SetIntData(STREAMER_TYPE_MAP_ICON, gObjectiveIcon[playerid], E_STREAMER_ATTACHED_VEHICLE, vehicleid);
-
-    return 1;
 }
 
 /**
@@ -152,6 +139,10 @@ static stock ShowObjectiveIconInternal(playerid) {
  */
 
 stock bool:SetPlayerObjectiveVehicle(playerid, vehicleid) {
+    if (!IsPlayerConnected(playerid)) {
+        return false;
+    }
+
     if (!IsValidVehicle(vehicleid)) {
         return false;
     }
@@ -160,18 +151,18 @@ stock bool:SetPlayerObjectiveVehicle(playerid, vehicleid) {
 
     gObjectiveVehicle[playerid] = vehicleid;
 
-    ShowObjectiveInternal(playerid, !IsPlayerInObjectiveInternal(playerid));
+    MarkObjectiveInternal(playerid, IsVehicleStreamedIn(vehicleid, playerid));
 
     return true;
 }
 
 stock bool:ClearPlayerObjectiveVehicle(playerid) {
-    if (gObjectiveVehicle[playerid] == INVALID_VEHICLE_ID) {
+    if (GetPlayerObjectiveVehicle(playerid) == INVALID_VEHICLE_ID) {
         return false;
     }
 
-    ShowObjectiveInternal(playerid, false);
-    ClearObjectiveIconInternal(playerid);
+    SetVehicleParamsForPlayer(gObjectiveVehicle[playerid], playerid, .objective = false);
+    HideObjectiveIconInternal(playerid);
 
     gObjectiveVehicle[playerid] = INVALID_VEHICLE_ID;
 
@@ -179,25 +170,19 @@ stock bool:ClearPlayerObjectiveVehicle(playerid) {
 }
 
 stock GetPlayerObjectiveVehicle(playerid) {
-    if (gObjectiveVehicle[playerid] == INVALID_VEHICLE_ID) {
-        return INVALID_VEHICLE_ID;
-    }
-
-    if (!IsValidVehicle(gObjectiveVehicle[playerid])) {
-        ClearPlayerObjectiveVehicle(playerid);
-
-        return INVALID_VEHICLE_ID;
-    }
-
-    return gObjectiveVehicle[playerid];
+    return IsPlayerConnected(playerid) ? gObjectiveVehicle[playerid] : INVALID_VEHICLE_ID;
 }
 
 stock bool:RefreshPlayerObjectiveVehicle(playerid) {
-    if (gObjectiveVehicle[playerid] == INVALID_VEHICLE_ID) {
+    new const
+        vehicleid = GetPlayerObjectiveVehicle(playerid)
+    ;
+
+    if (vehicleid == INVALID_VEHICLE_ID) {
         return false;
     }
 
-    ShowObjectiveInternal(playerid, !IsPlayerInObjectiveInternal(playerid));
+    MarkObjectiveInternal(playerid, IsVehicleStreamedIn(vehicleid, playerid));
 
     return true;
 }
@@ -206,11 +191,21 @@ stock bool:RefreshPlayerObjectiveVehicle(playerid) {
  * # Calls
  */
 
-hook OnPlayerConnect(playerid) {
-    gObjectiveVehicle[playerid] = INVALID_VEHICLE_ID;
-    gObjectiveIcon[playerid] = STREAMER_TAG_MAP_ICON:INVALID_STREAMER_ID;
+task ObjectiveIconStep[VEHICLE_OBJECTIVE_ICON_STEP]() {
+    foreach (new playerid : ObjectiveIcon) {
+        new
+            Float:x,
+            Float:y,
+            Float:z
+        ;
 
-    return 1;
+        Streamer_GetItemPos(STREAMER_TYPE_MAP_ICON, gObjectiveIcon[playerid], x, y, z);
+
+        if (GetVehicleDistanceFromPoint(gObjectiveVehicle[playerid], x, y, z) > 1.0) {
+            GetVehiclePos(gObjectiveVehicle[playerid], x, y, z);
+            Streamer_SetItemPos(STREAMER_TYPE_MAP_ICON, gObjectiveIcon[playerid], x, y, z);
+        }
+    }
 }
 
 hook OnPlayerDisconnect(playerid, reason) {
@@ -219,22 +214,15 @@ hook OnPlayerDisconnect(playerid, reason) {
     return 1;
 }
 
-/**
- * Getting in hides the marks and getting out shows them.
- */
 hook OnPlayerStateChange(playerid, PLAYER_STATE:newstate, PLAYER_STATE:oldstate) {
-    if (gObjectiveVehicle[playerid] == INVALID_VEHICLE_ID) {
-        return 1;
-    }
-
-    ShowObjectiveInternal(playerid, !IsPlayerInObjectiveInternal(playerid));
+    RefreshPlayerObjectiveVehicle(playerid);
 
     return 1;
 }
 
 /**
- * The arrow is lost when the player changes world, which has no callback, so
- * it is shown again when the interior changes with it.
+ * The client loses the arrow with the world, which is not reported, but the
+ * interior mostly changes with it.
  */
 hook OnPlayerInteriorChange(playerid, newinteriorid, oldinteriorid) {
     RefreshPlayerObjectiveVehicle(playerid);
@@ -242,34 +230,30 @@ hook OnPlayerInteriorChange(playerid, newinteriorid, oldinteriorid) {
     return 1;
 }
 
-/**
- * The arrow can only be set on a vehicle the client has, so it is set when the
- * vehicle streams in, and the blip is removed.
- */
 hook OnVehicleStreamIn(vehicleid, forplayerid) {
-    if (gObjectiveVehicle[forplayerid] != vehicleid) {
-        return 1;
+    if (gObjectiveVehicle[forplayerid] == vehicleid) {
+        MarkObjectiveInternal(forplayerid, true);
     }
-
-    ClearObjectiveIconInternal(forplayerid);
-    ShowObjectiveInternal(forplayerid, !IsPlayerInObjectiveInternal(forplayerid));
 
     return 1;
 }
 
-/**
- * The arrow is gone with the vehicle, so the blip takes its place.
- */
 hook OnVehicleStreamOut(vehicleid, forplayerid) {
-    if (gObjectiveVehicle[forplayerid] != vehicleid) {
-        return 1;
+    if (gObjectiveVehicle[forplayerid] == vehicleid) {
+        MarkObjectiveInternal(forplayerid, false);
     }
-
-    if (IsPlayerInObjectiveInternal(forplayerid)) {
-        return 1;
-    }
-
-    ShowObjectiveIconInternal(forplayerid);
 
     return 1;
+}
+
+hook native bool:DestroyVehicle(vehicleid) {
+    if (IsValidVehicle(vehicleid)) {
+        foreach (new playerid : Character) {
+            if (gObjectiveVehicle[playerid] == vehicleid) {
+                ClearPlayerObjectiveVehicle(playerid);
+            }
+        }
+    }
+
+    return DestroyVehicle(vehicleid);
 }

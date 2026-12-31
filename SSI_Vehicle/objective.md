@@ -1,6 +1,6 @@
 # objective
 
-Marks the vehicle a player was sent to with the yellow arrow and a radar blip. The marks are hidden while the player is in it, as driver or passenger, and come back when they get out. A player is sent to one vehicle at a time.
+Marks the vehicle a player was sent to: with the yellow arrow while it is near them, and with a blip on the radar, which follows it, while it is too far to be seen. There is no mark while they are in it, as driver or passenger. A player is sent to one vehicle at a time, until it is destroyed.
 
 ![The yellow arrow over a trailer the player was sent to](../demo/SSI_Vehicle-objective.png)
 
