@@ -366,7 +366,7 @@ public @SSI_TaskSpread() {
             }
         }
 
-        SSI_TaskStartInternal(slot, interval * before / total);
+        SSI_TaskStartInternal(slot, interval / total * before);
     }
 
     return 1;
