@@ -3,6 +3,14 @@
 #endif
 #define _INC_SSI_VEHICLE_FREIGHT
 
+#include <open.mp>
+#include <streamer>
+#include <3DAndreas>
+
+#include <SSI\bits>
+#include <SSI\collection>
+#include <SSI\hooks>
+
 /**
  * Freight that rides in the back of a vehicle, each piece in a slot of a grid
  * set for that vehicle. A slot is where the bottom of a piece stands, so
@@ -23,20 +31,14 @@
  *   `FREIGHT_REACH` from the end of the vehicle model. On a flat bed the
  *   forks reach over, and half the crate at least is over the outer slots on
  *   that side. Walls round a floor hold the forks up, so there the crate goes
- *   in once its bottom comes down to their top. Towards the sides it is not brought from its centre stays over
- *   the slots. Brought from an end of the vehicle, the crate goes to the free
- *   slot furthest in, and from a side to the nearest. A stack of two takes two
- *   free slots of one row, side by side, or the next slot by the same rule
- *   when no row has two. `OnCrateLoad` can refuse a crate, once each time it
- *   is lowered, and the crate or the stack is then put down as usual.
+ *   in once its bottom comes down to their top. Towards the sides it is not
+ *   brought from, its centre stays over the slots. Brought from an end of the
+ *   vehicle, the crate goes to the free slot furthest in, and from a side to
+ *   the nearest. A stack of two takes two free slots of one row, side by side,
+ *   or the next slot by the same rule when no row has two. `OnCrateLoad` can
+ *   refuse a crate, once each time it is lowered, and the crate or the stack
+ *   is then put down as usual.
  */
-#include <open.mp>
-#include <streamer>
-#include <3DAndreas>
-
-#include <SSI\bits>
-#include <SSI\collection>
-#include <SSI\hooks>
 
 /**
  * # Header
@@ -97,6 +99,14 @@ static
     static
         Bits:FreightRefused<MAX_CRATES>
     ;
+
+    static stock const FREIGHT_SIDE:gFreightFacedSide[] = {
+        FREIGHT_SIDE_FRONT,
+        FREIGHT_SIDE_LEFT,
+        FREIGHT_SIDE_BACK,
+        FREIGHT_SIDE_RIGHT,
+        FREIGHT_SIDE_FRONT
+    };
 #endif
 
 /**
@@ -270,16 +280,44 @@ forward bool:IsVehicleFreightOpen(vehicleid);
  */
 
 static stock ResetFreightInternal(vehicleid) {
-    gFreightData[vehicleid][E_FREIGHT_COLUMNS] = 0;
-    gFreightData[vehicleid][E_FREIGHT_ROWS] = 0;
-    gFreightData[vehicleid][E_FREIGHT_COUNT] = 0;
+    ClearVehicleFreight(vehicleid);
 
-    for (new i; i != MAX_FREIGHT_SLOTS; ++i) {
-        gFreightData[vehicleid][E_FREIGHT_OBJECT][i] = STREAMER_TAG_OBJECT:INVALID_STREAMER_ID;
-    }
+    gFreightData[vehicleid][E_FREIGHT_COLUMNS] = 0;
+    gFreightData[vehicleid][E_FREIGHT_ROWS]    = 0;
 
     Collection_Remove(FreightOpen, vehicleid);
 }
+
+static stock GetSlotOffsetInternal(vehicleid, slot, &Float:x, &Float:y) {
+    new const
+        columns         = gFreightData[vehicleid][E_FREIGHT_COLUMNS],
+        Float:left      = gFreightData[vehicleid][E_FREIGHT_X],
+        Float:front     = gFreightData[vehicleid][E_FREIGHT_Y],
+        Float:columnGap = gFreightData[vehicleid][E_FREIGHT_COLUMN_GAP],
+        Float:rowGap    = gFreightData[vehicleid][E_FREIGHT_ROW_GAP]
+    ;
+
+    x = left + float(slot % columns) * columnGap;
+    y = front - float(slot / columns) * rowGap;
+}
+
+#if defined _INC_SSI_VEHICLE_FORKLIFT
+    static stock RankSlotInternal(slot, Float:score, &first, &Float:firstScore, &second, &Float:secondScore) {
+        if (first == -1 || score > firstScore) {
+            second      = first;
+            secondScore = firstScore;
+            first       = slot;
+            firstScore  = score;
+
+            return;
+        }
+
+        if (second == -1 || score > secondScore) {
+            second      = slot;
+            secondScore = score;
+        }
+    }
+#endif
 
 /**
  * # External
@@ -309,23 +347,32 @@ stock bool:SetVehicleFreight(vehicleid, columns, rows, Float:x, Float:y, Float:f
     ;
 
     GetVehicleModelInfo(GetVehicleModel(vehicleid), VEHICLE_MODEL_INFO_SIZE, width, length, height);
+
+    new const
+        Float:right      = x + float(columns - 1) * columnGap,
+        Float:back       = y - float(rows - 1) * rowGap,
+        Float:halfWidth  = width * 0.5,
+        Float:halfLength = length * 0.5,
+        Float:radius     = VectorSize(halfWidth, halfLength, 0.0) + FREIGHT_REACH
+    ;
+
     ClearVehicleFreight(vehicleid);
 
-    gFreightData[vehicleid][E_FREIGHT_COLUMNS] = columns;
-    gFreightData[vehicleid][E_FREIGHT_ROWS] = rows;
-    gFreightData[vehicleid][E_FREIGHT_X] = x;
-    gFreightData[vehicleid][E_FREIGHT_Y] = y;
-    gFreightData[vehicleid][E_FREIGHT_FLOOR] = floor;
-    gFreightData[vehicleid][E_FREIGHT_RIM] = rim;
-    gFreightData[vehicleid][E_FREIGHT_COLUMN_GAP] = columnGap;
-    gFreightData[vehicleid][E_FREIGHT_ROW_GAP] = rowGap;
-    gFreightData[vehicleid][E_FREIGHT_RIGHT] = x + float(columns - 1) * columnGap;
-    gFreightData[vehicleid][E_FREIGHT_BACK] = y - float(rows - 1) * rowGap;
-    gFreightData[vehicleid][E_FREIGHT_HALF_WIDTH] = width * 0.5;
-    gFreightData[vehicleid][E_FREIGHT_HALF_LENGTH] = length * 0.5;
-    gFreightData[vehicleid][E_FREIGHT_RADIUS] = VectorSize(width * 0.5, length * 0.5, 0.0) + FREIGHT_REACH;
-    gFreightData[vehicleid][E_FREIGHT_SIDES] = sides;
-    gFreightData[vehicleid][E_FREIGHT_BED] = bed;
+    gFreightData[vehicleid][E_FREIGHT_COLUMNS]     = columns;
+    gFreightData[vehicleid][E_FREIGHT_ROWS]        = rows;
+    gFreightData[vehicleid][E_FREIGHT_X]           = x;
+    gFreightData[vehicleid][E_FREIGHT_Y]           = y;
+    gFreightData[vehicleid][E_FREIGHT_FLOOR]       = floor;
+    gFreightData[vehicleid][E_FREIGHT_RIM]         = rim;
+    gFreightData[vehicleid][E_FREIGHT_COLUMN_GAP]  = columnGap;
+    gFreightData[vehicleid][E_FREIGHT_ROW_GAP]     = rowGap;
+    gFreightData[vehicleid][E_FREIGHT_RIGHT]       = right;
+    gFreightData[vehicleid][E_FREIGHT_BACK]        = back;
+    gFreightData[vehicleid][E_FREIGHT_HALF_WIDTH]  = halfWidth;
+    gFreightData[vehicleid][E_FREIGHT_HALF_LENGTH] = halfLength;
+    gFreightData[vehicleid][E_FREIGHT_RADIUS]      = radius;
+    gFreightData[vehicleid][E_FREIGHT_SIDES]       = sides;
+    gFreightData[vehicleid][E_FREIGHT_BED]         = bed;
 
     return true;
 }
@@ -336,8 +383,7 @@ stock AddVehicleFreight(vehicleid, modelid, slot = -1) {
     }
 
     new const
-        columns = gFreightData[vehicleid][E_FREIGHT_COLUMNS],
-        slots = columns * gFreightData[vehicleid][E_FREIGHT_ROWS]
+        slots = GetVehicleFreightSlots(vehicleid)
     ;
 
     if (slot == -1) {
@@ -353,6 +399,8 @@ stock AddVehicleFreight(vehicleid, modelid, slot = -1) {
     }
 
     new
+        Float:slotX,
+        Float:slotY,
         Float:minX,
         Float:minY,
         Float:minZ,
@@ -361,21 +409,21 @@ stock AddVehicleFreight(vehicleid, modelid, slot = -1) {
         Float:maxZ
     ;
 
+    GetSlotOffsetInternal(vehicleid, slot, slotX, slotY);
     A3D_GetModelBoundingBox(modelid, minX, minY, minZ, maxX, maxY, maxZ);
+
+    new const
+        Float:standZ = gFreightData[vehicleid][E_FREIGHT_FLOOR] - minZ
+    ;
 
     new const
         STREAMER_TAG_OBJECT:objectid = CreateDynamicObject(modelid, 0.0, 0.0, -50.0, 0.0, 0.0, 0.0)
     ;
 
-    AttachDynamicObjectToVehicle(objectid, vehicleid,
-        gFreightData[vehicleid][E_FREIGHT_X] + float(slot % columns) * gFreightData[vehicleid][E_FREIGHT_COLUMN_GAP],
-        gFreightData[vehicleid][E_FREIGHT_Y] - float(slot / columns) * gFreightData[vehicleid][E_FREIGHT_ROW_GAP],
-        gFreightData[vehicleid][E_FREIGHT_FLOOR] - minZ,
-        0.0, 0.0, 0.0
-    );
+    AttachDynamicObjectToVehicle(objectid, vehicleid, slotX, slotY, standZ, 0.0, 0.0, 0.0);
 
     gFreightData[vehicleid][E_FREIGHT_OBJECT][slot] = objectid;
-    gFreightData[vehicleid][E_FREIGHT_COUNT] += 1;
+    gFreightData[vehicleid][E_FREIGHT_COUNT]       += 1;
 
     return slot;
 }
@@ -396,7 +444,7 @@ stock bool:RemoveVehicleFreight(vehicleid, slot) {
     DestroyDynamicObject(gFreightData[vehicleid][E_FREIGHT_OBJECT][slot]);
 
     gFreightData[vehicleid][E_FREIGHT_OBJECT][slot] = STREAMER_TAG_OBJECT:INVALID_STREAMER_ID;
-    gFreightData[vehicleid][E_FREIGHT_COUNT] -= 1;
+    gFreightData[vehicleid][E_FREIGHT_COUNT]       -= 1;
 
     return true;
 }
@@ -413,6 +461,7 @@ stock bool:ClearVehicleFreight(vehicleid) {
     for (new i; i != MAX_FREIGHT_SLOTS; ++i) {
         if (gFreightData[vehicleid][E_FREIGHT_OBJECT][i] != STREAMER_TAG_OBJECT:INVALID_STREAMER_ID) {
             DestroyDynamicObject(gFreightData[vehicleid][E_FREIGHT_OBJECT][i]);
+
             gFreightData[vehicleid][E_FREIGHT_OBJECT][i] = STREAMER_TAG_OBJECT:INVALID_STREAMER_ID;
         }
     }
@@ -423,11 +472,19 @@ stock bool:ClearVehicleFreight(vehicleid) {
 }
 
 stock GetVehicleFreightCount(vehicleid) {
-    return (0 <= vehicleid < MAX_VEHICLES) ? gFreightData[vehicleid][E_FREIGHT_COUNT] : 0;
+    if (!(0 <= vehicleid < MAX_VEHICLES)) {
+        return 0;
+    }
+
+    return gFreightData[vehicleid][E_FREIGHT_COUNT];
 }
 
 stock GetVehicleFreightSlots(vehicleid) {
-    return (0 <= vehicleid < MAX_VEHICLES) ? gFreightData[vehicleid][E_FREIGHT_COLUMNS] * gFreightData[vehicleid][E_FREIGHT_ROWS] : 0;
+    if (!(0 <= vehicleid < MAX_VEHICLES)) {
+        return 0;
+    }
+
+    return gFreightData[vehicleid][E_FREIGHT_COLUMNS] * gFreightData[vehicleid][E_FREIGHT_ROWS];
 }
 
 stock STREAMER_TAG_OBJECT:GetVehicleFreightObject(vehicleid, slot) {
@@ -443,16 +500,14 @@ stock bool:GetVehicleFreightPos(vehicleid, slot, &Float:x, &Float:y, &Float:z) {
         return false;
     }
 
-    new const
-        columns = gFreightData[vehicleid][E_FREIGHT_COLUMNS]
+    new
+        Float:slotX,
+        Float:slotY
     ;
 
-    return A3D_GetVehicleOffsetPosition(vehicleid,
-        gFreightData[vehicleid][E_FREIGHT_X] + float(slot % columns) * gFreightData[vehicleid][E_FREIGHT_COLUMN_GAP],
-        gFreightData[vehicleid][E_FREIGHT_Y] - float(slot / columns) * gFreightData[vehicleid][E_FREIGHT_ROW_GAP],
-        gFreightData[vehicleid][E_FREIGHT_FLOOR],
-        x, y, z
-    );
+    GetSlotOffsetInternal(vehicleid, slot, slotX, slotY);
+
+    return A3D_GetVehicleOffsetPosition(vehicleid, slotX, slotY, gFreightData[vehicleid][E_FREIGHT_FLOOR], x, y, z);
 }
 
 stock bool:SetVehicleFreightOpen(vehicleid, bool:open) {
@@ -482,7 +537,7 @@ stock bool:IsVehicleFreightOpen(vehicleid) {
  */
 
 #if defined _INC_SSI_VEHICLE_FORKLIFT
-    hook OnCrateLower(Crate:crateid, vehicleid, Float:x, Float:y, Float:z) {
+    hook OnCrateLower(Crate:crateid, forkliftid, Float:x, Float:y, Float:z) {
         if (Bits_Test(FreightRefused, crateid)) {
             return 0;
         }
@@ -493,79 +548,109 @@ stock bool:IsVehicleFreightOpen(vehicleid) {
 
         new
             Float:width,
-            Float:depth
-        ;
-
-        GetCrateSize(crateid, width, depth);
-
-        new
+            Float:depth,
             Float:heading
         ;
 
-        GetVehicleZAngle(vehicleid, heading);
+        GetCrateSize(crateid, width, depth);
+        GetVehicleZAngle(forkliftid, heading);
 
         new const
             Crate:aboveid = GetCrateAbove(crateid),
-            worldid = GetVehicleVirtualWorld(vehicleid),
-            Float:size = (width > depth) ? width : depth,
-            Float:half = size * 0.5
+            bool:stack    = aboveid != INVALID_CRATE_ID,
+            worldid       = GetVehicleVirtualWorld(forkliftid),
+            Float:size    = (width > depth) ? width : depth,
+            Float:half    = size * 0.5
         ;
 
-        foreach (new freightid : FreightOpen) {
-            if (GetVehicleVirtualWorld(freightid) != worldid) {
+        foreach (new vehicleid : FreightOpen) {
+            if (GetVehicleVirtualWorld(vehicleid) != worldid) {
+                continue;
+            }
+
+            new
+                Float:vehicleX,
+                Float:vehicleY,
+                Float:vehicleZ,
+                Float:angle
+            ;
+
+            GetVehiclePos(vehicleid, vehicleX, vehicleY, vehicleZ);
+
+            if (VectorSize(x - vehicleX, y - vehicleY, 0.0) > gFreightData[vehicleid][E_FREIGHT_RADIUS] + size) {
+                continue;
+            }
+
+            GetVehicleZAngle(vehicleid, angle);
+
+            new const
+                Float:facing = heading - angle,
+                Float:turn   = facing - float(floatround(facing / 360.0)) * 360.0,
+                quarter      = floatround(turn / 90.0)
+            ;
+
+            if (floatabs(turn - float(quarter) * 90.0) > FREIGHT_FACING) {
+                continue;
+            }
+
+            new const
+                FREIGHT_SIDE:from = gFreightFacedSide[quarter + 2]
+            ;
+
+            if (!(gFreightData[vehicleid][E_FREIGHT_SIDES] & from)) {
                 continue;
             }
 
             new
                 Float:offsetX,
                 Float:offsetY,
-                Float:offsetZ,
-                Float:angle
+                Float:offsetZ
             ;
 
-            GetVehiclePos(freightid, offsetX, offsetY, offsetZ);
-
-            if (VectorSize(x - offsetX, y - offsetY, 0.0) > gFreightData[freightid][E_FREIGHT_RADIUS] + size) {
-                continue;
-            }
-
-            GetVehicleZAngle(freightid, angle);
+            A3D_GetVehiclePositionOffset(vehicleid, x, y, z, offsetX, offsetY, offsetZ);
 
             new const
-                Float:turn = heading - angle - 360.0 * float(floatround((heading - angle) / 360.0)),
-                FREIGHT_SIDE:from = (floatabs(turn) <= FREIGHT_FACING) ? FREIGHT_SIDE_BACK
-                    : (floatabs(turn + 90.0) <= FREIGHT_FACING) ? FREIGHT_SIDE_LEFT
-                    : (floatabs(turn - 90.0) <= FREIGHT_FACING) ? FREIGHT_SIDE_RIGHT
-                    : (floatabs(turn) >= 180.0 - FREIGHT_FACING) ? FREIGHT_SIDE_FRONT
-                    : FREIGHT_SIDE_NONE
+                Float:floor = gFreightData[vehicleid][E_FREIGHT_FLOOR],
+                Float:rim   = gFreightData[vehicleid][E_FREIGHT_RIM]
             ;
 
-            if (!(gFreightData[freightid][E_FREIGHT_SIDES] & from)) {
-                continue;
-            }
-
-            A3D_GetVehiclePositionOffset(freightid, x, y, z, offsetX, offsetY, offsetZ);
-
-            if (!(gFreightData[freightid][E_FREIGHT_FLOOR] - FREIGHT_FLOOR_REACH <= offsetZ <= gFreightData[freightid][E_FREIGHT_FLOOR] + gFreightData[freightid][E_FREIGHT_RIM] + FORKLIFT_DROP_GAP)) {
+            if (!(floor - FREIGHT_FLOOR_REACH <= offsetZ <= floor + rim + FORKLIFT_DROP_GAP)) {
                 continue;
             }
 
             new const
-                Float:left = gFreightData[freightid][E_FREIGHT_X],
-                Float:front = gFreightData[freightid][E_FREIGHT_Y],
-                Float:columnGap = gFreightData[freightid][E_FREIGHT_COLUMN_GAP],
-                Float:rowGap = gFreightData[freightid][E_FREIGHT_ROW_GAP],
+                columns          = gFreightData[vehicleid][E_FREIGHT_COLUMNS],
+                rows             = gFreightData[vehicleid][E_FREIGHT_ROWS],
+                Float:left       = gFreightData[vehicleid][E_FREIGHT_X],
+                Float:front      = gFreightData[vehicleid][E_FREIGHT_Y],
+                Float:right      = gFreightData[vehicleid][E_FREIGHT_RIGHT],
+                Float:back       = gFreightData[vehicleid][E_FREIGHT_BACK],
+                Float:columnGap  = gFreightData[vehicleid][E_FREIGHT_COLUMN_GAP],
+                Float:rowGap     = gFreightData[vehicleid][E_FREIGHT_ROW_GAP],
+                Float:halfWidth  = gFreightData[vehicleid][E_FREIGHT_HALF_WIDTH],
+                Float:halfLength = gFreightData[vehicleid][E_FREIGHT_HALF_LENGTH],
+                bool:bed         = gFreightData[vehicleid][E_FREIGHT_BED]
+            ;
+
+            new const
                 Float:sideGap = (columnGap * 0.5 > half) ? columnGap * 0.5 : half,
-                Float:endGap = (rowGap * 0.5 > half) ? rowGap * 0.5 : half,
-                Float:right = gFreightData[freightid][E_FREIGHT_RIGHT],
-                Float:back = gFreightData[freightid][E_FREIGHT_BACK],
-                Float:bodyX = gFreightData[freightid][E_FREIGHT_HALF_WIDTH] + half + FREIGHT_REACH,
-                Float:bodyY = gFreightData[freightid][E_FREIGHT_HALF_LENGTH] + half + FREIGHT_REACH,
-                bool:bed = gFreightData[freightid][E_FREIGHT_BED],
-                Float:minX = (from != FREIGHT_SIDE_LEFT) ? left - sideGap : (bed ? left - sideGap - half : -bodyX),
-                Float:maxX = (from != FREIGHT_SIDE_RIGHT) ? right + sideGap : (bed ? right + sideGap + half : bodyX),
-                Float:minY = (from != FREIGHT_SIDE_BACK) ? back - endGap : (bed ? back - endGap - half : -bodyY),
-                Float:maxY = (from != FREIGHT_SIDE_FRONT) ? front + endGap : (bed ? front + endGap + half : bodyY)
+                Float:endGap  = (rowGap * 0.5 > half) ? rowGap * 0.5 : half,
+                Float:bodyX   = halfWidth + half + FREIGHT_REACH,
+                Float:bodyY   = halfLength + half + FREIGHT_REACH
+            ;
+
+            new const
+                Float:openLeft  = bed ? left - sideGap - half : -bodyX,
+                Float:openRight = bed ? right + sideGap + half : bodyX,
+                Float:openBack  = bed ? back - endGap - half : -bodyY,
+                Float:openFront = bed ? front + endGap + half : bodyY
+            ;
+
+            new const
+                Float:minX = (from == FREIGHT_SIDE_LEFT) ? openLeft : left - sideGap,
+                Float:maxX = (from == FREIGHT_SIDE_RIGHT) ? openRight : right + sideGap,
+                Float:minY = (from == FREIGHT_SIDE_BACK) ? openBack : back - endGap,
+                Float:maxY = (from == FREIGHT_SIDE_FRONT) ? openFront : front + endGap
             ;
 
             if (!(minX <= offsetX <= maxX)) {
@@ -577,99 +662,88 @@ stock bool:IsVehicleFreightOpen(vehicleid) {
             }
 
             new const
-                columns = gFreightData[freightid][E_FREIGHT_COLUMNS],
-                rows = gFreightData[freightid][E_FREIGHT_ROWS],
-                bool:end = from == FREIGHT_SIDE_BACK || from == FREIGHT_SIDE_FRONT,
+                bool:end     = from == FREIGHT_SIDE_BACK || from == FREIGHT_SIDE_FRONT,
                 Float:inward = (from == FREIGHT_SIDE_FRONT) ? -100.0 : 100.0
             ;
 
             new
-                Float:best,
-                Float:nextBest,
-                Float:pairBest,
-                found = -1,
-                next = -1,
-                pairFound = -1,
-                pairNext = -1
+                Float:firstScore,
+                Float:secondScore,
+                Float:pairScore,
+                first      = -1,
+                second     = -1,
+                pairFirst  = -1,
+                pairSecond = -1
             ;
 
             for (new row, i, Float:slotY = front; row != rows; ++row, slotY -= rowGap) {
                 new
-                    Float:rowBest,
-                    Float:rowNextBest,
-                    rowFound = -1,
-                    rowNext = -1
+                    Float:rowFirstScore,
+                    Float:rowSecondScore,
+                    rowFirst  = -1,
+                    rowSecond = -1
                 ;
 
                 for (new column, Float:slotX = left; column != columns; ++column, ++i, slotX += columnGap) {
-                    if (gFreightData[freightid][E_FREIGHT_OBJECT][i] != STREAMER_TAG_OBJECT:INVALID_STREAMER_ID) {
+                    if (gFreightData[vehicleid][E_FREIGHT_OBJECT][i] != STREAMER_TAG_OBJECT:INVALID_STREAMER_ID) {
                         continue;
                     }
 
                     new const
-                        Float:score = end ? slotY * inward - floatabs(slotX - offsetX) : -VectorSize(offsetX - slotX, offsetY - slotY, 0.0)
+                        Float:aside = floatabs(slotX - offsetX),
+                        Float:score = end ? slotY * inward - aside : -VectorSize(offsetX - slotX, offsetY - slotY, 0.0)
                     ;
 
-                    if (found == -1 || score > best) {
-                        nextBest = best;
-                        next = found;
-                        best = score;
-                        found = i;
-                    } else if (next == -1 || score > nextBest) {
-                        nextBest = score;
-                        next = i;
-                    }
-
-                    if (rowFound == -1 || score > rowBest) {
-                        rowNextBest = rowBest;
-                        rowNext = rowFound;
-                        rowBest = score;
-                        rowFound = i;
-                    } else if (rowNext == -1 || score > rowNextBest) {
-                        rowNextBest = score;
-                        rowNext = i;
-                    }
+                    RankSlotInternal(i, score, first, firstScore, second, secondScore);
+                    RankSlotInternal(i, score, rowFirst, rowFirstScore, rowSecond, rowSecondScore);
                 }
 
-                if (rowNext != -1 && (pairFound == -1 || rowBest > pairBest)) {
-                    pairBest = rowBest;
-                    pairFound = rowFound;
-                    pairNext = rowNext;
+                if (rowSecond != -1 && (pairFirst == -1 || rowFirstScore > pairScore)) {
+                    pairScore  = rowFirstScore;
+                    pairFirst  = rowFirst;
+                    pairSecond = rowSecond;
                 }
             }
 
-            if (found == -1) {
+            if (first == -1) {
                 continue;
             }
 
-            if (aboveid != INVALID_CRATE_ID && pairFound != -1) {
-                found = pairFound;
-                next = pairNext;
-            }
+            new const
+                bool:paired = stack && pairFirst != -1,
+                slot        = paired ? pairFirst : first,
+                topSlot     = paired ? pairSecond : second
+            ;
 
-            if (aboveid != INVALID_CRATE_ID && next == -1) {
+            if (stack && topSlot == -1) {
                 continue;
             }
 
-            if (call OnCrateLoad(crateid, vehicleid, freightid, found) || (aboveid != INVALID_CRATE_ID && call OnCrateLoad(aboveid, vehicleid, freightid, next))) {
+            if (call OnCrateLoad(crateid, forkliftid, vehicleid, slot)) {
                 Bits_Let(FreightRefused, crateid);
 
                 return 0;
             }
 
-            AddVehicleFreight(freightid, GetCrateModel(crateid), found);
+            if (stack && call OnCrateLoad(aboveid, forkliftid, vehicleid, topSlot)) {
+                Bits_Let(FreightRefused, crateid);
 
-            if (aboveid != INVALID_CRATE_ID) {
-                AddVehicleFreight(freightid, GetCrateModel(aboveid), next);
+                return 0;
             }
 
-            call OnCrateLoaded(crateid, vehicleid, freightid, found);
+            AddVehicleFreight(vehicleid, GetCrateModel(crateid), slot);
 
-            if (aboveid != INVALID_CRATE_ID) {
-                call OnCrateLoaded(aboveid, vehicleid, freightid, next);
+            if (stack) {
+                AddVehicleFreight(vehicleid, GetCrateModel(aboveid), topSlot);
             }
 
-            if (aboveid != INVALID_CRATE_ID && IsValidCrate(aboveid)) {
+            call OnCrateLoaded(crateid, forkliftid, vehicleid, slot);
+
+            if (stack) {
+                call OnCrateLoaded(aboveid, forkliftid, vehicleid, topSlot);
+            }
+
+            if (stack && IsValidCrate(aboveid)) {
                 DestroyCrate(aboveid);
             }
 
@@ -746,7 +820,6 @@ hook native AddStaticVehicleEx(modelid, Float:spawnX, Float:spawnY, Float:spawnZ
 
 hook native bool:DestroyVehicle(vehicleid) {
     if (0 <= vehicleid < MAX_VEHICLES) {
-        ClearVehicleFreight(vehicleid);
         ResetFreightInternal(vehicleid);
     }
 
