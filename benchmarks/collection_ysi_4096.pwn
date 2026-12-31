@@ -12,7 +12,7 @@ new
 
 Setup() {
     for (new i; i != 2048; ++i) {
-        Iter_Alloc(Pool);
+        Iter_Add(Pool, i);
     }
 
     for (new i; i < 4096; i += 2) {

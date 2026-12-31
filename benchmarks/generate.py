@@ -114,6 +114,59 @@ Run() {
             write('hooks_%s_%d' % (side.lower(), count), text)
 
 
+def natives():
+    for side in ('SSI', 'YSI', 'PawnPlus'):
+        for count in (0, 1, 10):
+            if side == 'SSI':
+                text = head(side, '#include <SSI\\hooks>')
+            elif side == 'YSI':
+                text = head(side, '#define _FOREACH_NO_TEST\n#include <YSI_Coding\\y_hooks>')
+            else:
+                text = head(side, '#include <PawnPlus>')
+
+            text += '''
+#define HOOKS (%d)
+
+new
+    gHits
+;
+''' % count
+
+            for k in range(count):
+                if side == 'SSI':
+                    text += '\nhook native SetPlayerHealth@%d(playerid, Float:health) {\n    ++gHits;\n\n    return SetPlayerHealth(playerid, health);\n}\n' % k
+                elif side == 'YSI':
+                    text += '\n#include <YSI_Coding\\y_hooks>\n\nhook native SetPlayerHealth(playerid, Float:health) {\n    ++gHits;\n\n    return continue(playerid, health);\n}\n'
+                else:
+                    text += '\nforward @Native%d(playerid, Float:health);\npublic @Native%d(playerid, Float:health) {\n    ++gHits;\n\n    return SetPlayerHealth(playerid, health);\n}\n' % (k, k)
+
+            setup = ''
+            if side == 'PawnPlus':
+                setup = '    pp_native_hook_recursive(false);\n' + ''.join('    pawn_add_hook("SetPlayerHealth", "if", "@Native%d");\n' % k for k in range(count))
+
+            text += '''
+Setup() {
+%s}
+
+Run() {
+    gHits = 0;
+    SetPlayerHealth(0, 50.0);
+    Bench_Check("native hooks run", gHits, HOOKS);
+
+    Bench_Begin();
+
+    do {
+        for (new i; i != BENCH_BATCH; ++i) {
+            SetPlayerHealth(0, 50.0);
+        }
+    } while (Bench_Next(BENCH_BATCH));
+
+    Bench_End("natives", "native with %d hooks");
+}
+''' % (setup, count) + FIRST + MAIN + START
+            write('natives_%s_%d' % (side.lower(), count), text)
+
+
 COLLECTION_RUN = Template('''
 Run() {
     new
@@ -208,7 +261,9 @@ Setup() {
             walk='foreach (new k : Pool) {\n            gBenchSink += k;\n        }') + FIRST + MAIN + START
         write('collection_ssi_%d' % size, text)
 
-        text = head('YSI', '#define _FOREACH_NO_TEST\n#include <YSI_Data\\y_iterate>') + '''
+        # Iter_Alloc takes milliseconds with 99000 ids in use
+        batch = '#define BENCH_BATCH (100)\n' if size == 100000 else ''
+        text = head('YSI', batch + '#define _FOREACH_NO_TEST\n#include <YSI_Data\\y_iterate>') + '''
 new
     Iterator:Pool<%d>,
     Iterator:Set<%d>
@@ -216,7 +271,7 @@ new
 
 Setup() {
     for (new i; i != %d; ++i) {
-        Iter_Alloc(Pool);
+        Iter_Add(Pool, i);
     }
 
     for (new i; i < %d; i += 2) {
@@ -1185,6 +1240,7 @@ def pawncmd():
     write('command_pawncmd', text + MAIN + START)
 
 hooks()
+natives()
 collection()
 dictionary()
 bits()

@@ -23,7 +23,9 @@
     #define BENCH_ROUNDS (5)
 #endif
 
-#define BENCH_BATCH (1000)
+#if !defined BENCH_BATCH
+    #define BENCH_BATCH (1000)
+#endif
 
 new
     gBenchSink,

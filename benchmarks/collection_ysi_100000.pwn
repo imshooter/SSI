@@ -1,6 +1,7 @@
 #define BENCH_SIDE "YSI"
 
 #include <open.mp>
+#define BENCH_BATCH (100)
 #define _FOREACH_NO_TEST
 #include <YSI_Data\y_iterate>
 #include "bench.inc"
@@ -12,7 +13,7 @@ new
 
 Setup() {
     for (new i; i != 99000; ++i) {
-        Iter_Alloc(Pool);
+        Iter_Add(Pool, i);
     }
 
     for (new i; i < 100000; i += 2) {
