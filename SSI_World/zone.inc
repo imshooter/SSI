@@ -1000,8 +1000,8 @@ static stock BuildZoneGridInternal() {
 
                 if (count != 0) {
                     new const
-                        last = gZoneCell[cellX][cellY][count - 1] - 1,
-                        left = cellX * ZONE_CELL_SIZE - ZONE_GRID_OFFSET,
+                        last   = gZoneCell[cellX][cellY][count - 1] - 1,
+                        left   = cellX * ZONE_CELL_SIZE - ZONE_GRID_OFFSET,
                         bottom = cellY * ZONE_CELL_SIZE - ZONE_GRID_OFFSET
                     ;
 
@@ -1038,7 +1038,7 @@ static stock RefreshZoneInternal(playerid) {
 
     new const
         Zone:previous = gZonePlayer[playerid],
-        Zone:current = (GetPlayerVirtualWorld(playerid) == ZONE_WORLD && GetPlayerInterior(playerid) == ZONE_INTERIOR) ? GetZoneAtPoint2D(x, y) : INVALID_ZONE_ID
+        Zone:current  = (GetPlayerVirtualWorld(playerid) == ZONE_WORLD && GetPlayerInterior(playerid) == ZONE_INTERIOR) ? GetZoneAtPoint2D(x, y) : INVALID_ZONE_ID
     ;
 
     if (current == previous) {

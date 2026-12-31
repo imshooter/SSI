@@ -3,6 +3,8 @@
 #endif
 #define _INC_SSI_VEHICLE_COMPONENTS
 
+#include <open.mp>
+
 /**
  * The tuning parts of the game: their type, name, price, shop and pair, and
  * which vehicle models take each one.

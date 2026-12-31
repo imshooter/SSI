@@ -223,12 +223,12 @@ stock SpeedCamera:CreateSpeedCamera(Float:x, Float:y, Float:z, Float:angle, Floa
         return INVALID_SPEED_CAMERA_ID;
     }
 
-    gSpeedCameraData[cameraid][E_SPEED_CAMERA_X] = x;
-    gSpeedCameraData[cameraid][E_SPEED_CAMERA_Y] = y;
-    gSpeedCameraData[cameraid][E_SPEED_CAMERA_Z] = z;
-    gSpeedCameraData[cameraid][E_SPEED_CAMERA_LIMIT] = limit;
+    gSpeedCameraData[cameraid][E_SPEED_CAMERA_X]      = x;
+    gSpeedCameraData[cameraid][E_SPEED_CAMERA_Y]      = y;
+    gSpeedCameraData[cameraid][E_SPEED_CAMERA_Z]      = z;
+    gSpeedCameraData[cameraid][E_SPEED_CAMERA_LIMIT]  = limit;
     gSpeedCameraData[cameraid][E_SPEED_CAMERA_OBJECT] = CreateDynamicObject(modelid, x, y, z, 0.0, 0.0, angle, worldid, interiorid);
-    gSpeedCameraData[cameraid][E_SPEED_CAMERA_AREA] = CreateDynamicSphere(x, y, z, range, worldid, interiorid);
+    gSpeedCameraData[cameraid][E_SPEED_CAMERA_AREA]   = CreateDynamicSphere(x, y, z, range, worldid, interiorid);
 
     Streamer_SetIntData(STREAMER_TYPE_AREA, gSpeedCameraData[cameraid][E_SPEED_CAMERA_AREA], E_STREAMER_CUSTOM(SPEED_CAMERA_STREAMER_IDENTIFIER), _:cameraid);
 

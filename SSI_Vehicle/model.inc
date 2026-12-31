@@ -113,7 +113,6 @@ enum VEHICLE_FLAGS: (<<= 1) {
 
 #define VEHICLE_NOT_GROUND (VEHICLE_PLANE | VEHICLE_HELICOPTER | VEHICLE_BOAT | VEHICLE_ONWATER | VEHICLE_TRAIN)
 
-
 /**
  * Flags of a row of `gVehicleModelData`, written without the prefix, such as
  * VEHICLE<CAR | POLICE | NONE | NONE>.
