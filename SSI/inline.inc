@@ -36,7 +36,7 @@
  * - `@.closure(...)` calls it. A call runs on the copy and keeps what the
  *   inline changed for the next call. The outer function never sees the
  *   changes. `@once.closure(...)`, or `@@.closure(...)`, calls it once and
- *   frees it.
+ *   frees it. With `PP_SYNTAX_@@`, `@@` is of PawnPlus: write `@once.` then.
  * - Parameters are cells of any tag, or arrays of a given size, which take a
  *   string: `inline OnAnswer(response, text[64])`. A parameter the call leaves
  *   out is `0`, or an empty string. References are not allowed.
@@ -54,40 +54,34 @@
  * A function that takes an inline:
  *
  *     static
- *         Inline:gDialog[MAX_PLAYERS] = { INVALID_INLINE, ... }
+ *         Inline:gWatch[MAX_PLAYERS] = { INVALID_INLINE, ... }
  *     ;
  *
- *     stock Dialog_ShowInline(
- *         playerid,
- *         Inline:callback<iis>,
- *         style,
- *         const title[],
- *         const body[],
- *         const button1[],
- *         const button2[] = ""
- *     ) {
- *         Inline_Free(gDialog[playerid]);
- *         gDialog[playerid] = callback;
- *
- *         return ShowPlayerDialog(playerid, DIALOG_ID, style, title, body, button1, button2);
+ *     stock Keys_WatchInline(playerid, Inline:callback<ii>) {
+ *         Inline_Free(gWatch[playerid]);
+ *         gWatch[playerid] = callback;
  *     }
  *
- *     hook OnDialogResponse(playerid, dialogid, response, listitem, inputtext[]) {
- *         new const
- *             Inline:callback = gDialog[playerid]
- *         ;
- *
- *         gDialog[playerid] = INVALID_INLINE;
- *         @once.callback(response, listitem, inputtext);
+ *     hook OnPlayerKeyStateChange(playerid, KEY:newkeys, KEY:oldkeys) {
+ *         Inline_Call(gWatch[playerid], _:newkeys, _:oldkeys);
  *
  *         return 1;
  *     }
  *
+ *     hook OnPlayerDisconnect(playerid, reason) {
+ *         Inline_Free(gWatch[playerid]);
+ *
+ *         return 1;
+ *     }
+ *
+ * - An inline is for what is called again and again, as a timer. What answers
+ *   once, as a dialog or a query, is waited for with the `await` of
+ *   `SSI\async`.
  * - Whoever takes an `Inline:` owns it, and ends it with `Inline_CallOnce`,
  *   `@once.` or `@@.`, which call and free it, or with `Inline_Free`. They do
  *   nothing with a handle freed or never made, so `INVALID_INLINE` needs no
  *   check.
- * - `Inline:callback<iis>` takes only an inline with those parameters: `i` a
+ * - `Inline:callback<ii>` takes only an inline with those parameters: `i` a
  *   cell, `f` a float, `s` a string. Another shape stops with a run time error
  *   at the capture, naming the inline. A float and a cell look the same there.
  * - A handle of one shape does not go where another is wanted, and any of them
@@ -96,15 +90,15 @@
  *   for leaks.
  *
  * An inline can belong to something, as with y_ebc. It is freed when that
- * thing goes, so an answer that comes later, as from the database, never runs,
- * even when something else took its id by then:
+ * thing goes, so it is never called again, even when something else took its id
+ * by then:
  *
- *     MySQL_ThreadedQueryInline(gDatabase, EBC(playerid, using inline OnFound), "SELECT ...");
+ *     Timer_StartInline(EBC(playerid, using inline OnTick), 60000);
  *
  * The tag of the owner tells what it is. Without one it is a player, freed when
  * they leave. `Vehicle:`, `Object:` and `Pickup:` are freed by `DestroyVehicle`,
  * `DestroyObject` and `DestroyPickup`, so a vehicle is written
- * `EBC(Vehicle:vehicleid, using inline OnFound)`. With the streamer included
+ * `EBC(Vehicle:vehicleid, using inline OnTick)`. With the streamer included
  * before this file and `STREAMER_ENABLE_TAGS`, its items are owners too:
  * `DynamicObject:`, `DynamicArea:` and the rest are freed by their
  * `DestroyDynamic*`, `DestroyAllDynamic*` and `Streamer_DestroyAllItems`. A
@@ -136,54 +130,21 @@
 #define INVALID_INLINE_SITE (InlineSite:-1)
 #define INVALID_INLINE_CLOSURE (InlineClosure:-1)
 
-/**
- * Declares an inline inside a function. The body after it never runs where it
- * is written.
- *
- *     inline OnTick() {
- *     }
- */
 #define inline%0(%1) static InlineSite:%0 = INVALID_INLINE_SITE; while (SSI@Inline_None:SSI@Inline_Start(%0,#%0))for(SSI@Inline_Params:%1|;SSI@Inline_Loop();)
 #define SSI@Inline_None:SSI@Inline_Start(%0))for(SSI@Inline_Params:| SSI@Inline_Start(%0))for(
 #define SSI@Inline_Params:%0| new %0
 
-/**
- * Marks an argument as an inline. The capture is done by the `Inline:` it is
- * passed as.
- *
- *     Timer_StartInline(using inline OnTick, 1000);
- */
 #define using%0inline
 
-/**
- * Ends the call of an inline with a value of any tag, whatever the outer
- * function returns, or with `0` when no value is given.
- *
- *     @return listitem;
- *     @return;
- */
 #define @return%0; SSI@Inline_Return(SSI@Inline_Nothing:SSI@Inline_Value:(%0));
 #define inline_return%0; SSI@Inline_Return(SSI@Inline_Nothing:SSI@Inline_Value:(%0));
 #define SSI@Inline_Nothing:SSI@Inline_Value:() 0
 #define SSI@Inline_Value:(%0) _:(%0)
 
-/**
- * Calls an inline with its parameters, the same as `Inline_Call`.
- *
- *     @.callback(response, listitem, inputtext);
- */
 #define @.%0(%1) Inline_Call(SSI@Inline_Callee:%0,SSI@Inline_Args:(%1))
 #define SSI@Inline_Callee:%0,SSI@Inline_Args:() SSI@Inline_Callee:%0
 #define SSI@Inline_Args:(%0) %0
 
-/**
- * Calls an inline once with its parameters and frees it, the same as
- * `Inline_CallOnce`. `@@.` is the short form. PawnPlus also defines `@@` when
- * `PP_SYNTAX_@@` is set, so that syntax cannot be used together with this one.
- *
- *     @once.callback(response, listitem, inputtext);
- *     @@.callback(response, listitem, inputtext);
- */
 #define @once.%0(%1) Inline_CallOnce(SSI@Inline_Callee:%0,SSI@Inline_Args:(%1))
 #define @@.%0(%1) Inline_CallOnce(SSI@Inline_Callee:%0,SSI@Inline_Args:(%1))
 
@@ -191,7 +152,7 @@
  * @brief      Give an inline to an owner, as y_ebc does: it is freed, and never
  *             called again, when the owner goes.
  *
- *     MySQL_ThreadedQueryInline(gDatabase, EBC(playerid, using inline OnFound), "SELECT ...");
+ *     Timer_StartInline(EBC(playerid, using inline OnTick), 1000);
  *     Timer_StartInline(EBC(Vehicle:vehicleid, using inline OnTick), 1000);
  *
  * The owner is a variable, whose tag tells what it is, or an id written with
@@ -205,19 +166,16 @@ forward InlineSite:EBC(owner, InlineSite:callback);
 #define EBC(%0,%1) SSI@Inline_Own(_:(%0),tagof(%0),%1)
 #define SSI@Inline_Own(_:(%0:%1),%2,%3) SSI@Inline_Own(_:%0:(%1),tagof(%0:),%3)
 
-/**
- * An inline that takes the parameters written between `<` and `>`: `i` a
- * cell, `f` a float, `s` a string.
- *
- *     stock Dialog_ShowInline(playerid, Inline:callback<iis>)
- */
 #define Inline:%0<%1> Inline_%1:%0
 
 /**
- * Makes `Inline:callback<...>` work for a shape of five or more parameters.
- * Shapes of up to four are already made.
+ * @brief      Make `Inline:callback<...>` work for a shape of five or more
+ *             parameters. Shapes of up to four are already made.
  *
  *     Inline_Signature(iiiis)
+ *
+ * @param      shape  A letter for each parameter: `i` a cell, `f` a float, `s` a
+ *                    string.
  */
 #define Inline_Signature(%0) stock Inline_%0:operator=(InlineSite:site) return Inline_%0:SSI@Inline_Capture(site, #%0); stock Inline:operator=(Inline_%0:closure) return Inline:_:closure;
 
@@ -775,10 +733,6 @@ stock InlineSite:SSI@Inline_Own(owner, tag, InlineSite:site) {
     return site;
 }
 
-/**
- * The closures of an owner group are a list in their records, each slot plus
- * `1` so that `0` is none.
- */
 static stock SSI_InlineOwnInternal(InlineClosure:slot, owner, tag) {
     SSI@inlineRecord[slot][E_INLINE_OWNER] = owner;
     SSI@inlineRecord[slot][E_INLINE_OWNER_TAG] = tag;
@@ -872,10 +826,6 @@ stock SSI@Inline_FreeOwned(owner, tag) {
 }
 
 #if defined _streamer_included && defined STREAMER_ENABLE_TAGS
-    /**
-     * After the items of a streamer type were destroyed at once, frees the
-     * inlines of the ones that are gone.
-     */
     static stock SSI_InlineFreeGoneInternal(type) {
         for (new group; group != SSI_INLINE_OWNER_GROUPS; ++group) {
             new

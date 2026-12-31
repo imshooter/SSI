@@ -1,19 +1,19 @@
-#if defined _INC_SSI_EXTRA_INLINE_PG
+#if defined _INC_SSI_EXTRA_ASYNC_PG
     #endinput
 #endif
-#define _INC_SSI_EXTRA_INLINE_PG
+#define _INC_SSI_EXTRA_ASYNC_PG
 
 #include <open.mp>
 #include <omp-postgresql>
-#include <SSI\inline>
+#include <SSI\async>
 #include <SSI\collection>
 #include <SSI\hooks>
 
 /**
- * Queries of the omp-postgresql component answered by an inline, with every
+ * Queries of the omp-postgresql component waited for with `await`, with every
  * value sent apart from the query, so nothing is ever escaped:
  *
- *     #include <SSI_Extra\inline-pg>
+ *     #include <SSI_Extra\async-pg>
  *
  *     new
  *         gDatabase
@@ -26,28 +26,20 @@
  *     }
  *
  *     ShowAge(playerid, const name[]) {
- *         inline OnFound(error) {
- *             if (error != PG_ERROR_NONE) {
- *                 @return;
- *             }
- *
- *             if (Postgres_Rows() == 0) {
- *                 @return;
- *             }
- *
- *             new
- *                 days
- *             ;
- *
- *             Postgres_GetInt(0, "days", days);
- *             SendClientMessage(playerid, -1, "Registered %i days ago.", days);
+ *         if (await<playerid> Postgres_QueryAsync(gDatabase, "SELECT current_date - registered AS days FROM accounts WHERE name = %s", name) != PG_ERROR_NONE) {
+ *             return;
  *         }
  *
- *         Postgres_QueryInline(
- *             gDatabase,
- *             using inline OnFound,
- *             "SELECT current_date - registered AS days FROM accounts WHERE name = %s", name
- *         );
+ *         if (Postgres_Rows() == 0) {
+ *             return;
+ *         }
+ *
+ *         new
+ *             days
+ *         ;
+ *
+ *         Postgres_GetInt(0, "days", days);
+ *         SendClientMessage(playerid, -1, "Registered %i days ago.", days);
  *     }
  *
  * - A query is written as for `format`, and each specifier is a parameter
@@ -58,18 +50,16 @@
  * - The queries of a connection run one after another, in the order they were
  *   sent. One sent before the connection is up, or while the component holds
  *   all the jobs it takes, waits here and goes when there is room.
- * - The inline takes the error of the query, `PG_ERROR_NONE` when it ran. It is
- *   called once, on the main thread, with the result active, so the getters
- *   read it. The result is gone once the inline returns.
+ * - The promise gets the error of the query, `PG_ERROR_NONE` when it ran and
+ *   `-1` when it could not be sent. The function goes on on the main thread,
+ *   inside the answer of the query, so the getters read its result until the
+ *   next `await` or the end of the function.
  * - `Postgres_Query` sends a query that needs no answer, so a write spends no
- *   inline. A failed query of either kind calls `OnPostgresQueryFailed`.
+ *   promise. A failed query of either kind calls `OnPostgresQueryFailed`.
  * - The script can run jobs of its own through the component next to these.
  *   They share its room, and closing one lets the waiting queries go.
  * - Text goes in and comes out in the code page of the clients, Windows-1252,
  *   since the component speaks UTF-8 only. Strings are unpacked.
- * - The inline keeps the arguments and locals of the function that started it,
- *   so the player id needs no passing. A player who left by then is still in
- *   it: check that the player is the same one when it matters.
  * - The connection settings come from the service file the component reads,
  *   named by `PGSERVICEFILE` in the environment of the server.
  */
@@ -102,7 +92,7 @@ static enum E_POSTGRES_REQUEST_DATA {
     E_POSTGRES_REQUEST_CONNECTION,
     E_POSTGRES_REQUEST_STATEMENT,
     E_POSTGRES_REQUEST_JOB,
-    Inline:E_POSTGRES_REQUEST_INLINE,
+    Promise:E_POSTGRES_REQUEST_PROMISE,
     PostgresRequest:E_POSTGRES_REQUEST_NEXT
 };
 
@@ -121,10 +111,6 @@ static stock
     SSI@postgresState[6]
 ;
 
-/**
- * The characters of Windows-1252 from `0x80` to `0x9F`. The five it leaves out
- * keep their own value.
- */
 static stock const SSI@postgresCodePage[32] = {
     0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
     0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
@@ -149,9 +135,8 @@ static stock const SSI@postgresCodePage[32] = {
 forward Postgres_Connect(const profile[], pool = 1);
 
 /**
- * @brief      Close a connection. The queries still waiting here call their
- *             inline with `PG_ERROR_CONNECTION`, and the ones sent are
- *             cancelled.
+ * @brief      Close a connection. The promises of the queries still waiting
+ *             here get `PG_ERROR_CONNECTION`, and the ones sent are cancelled.
  *
  * @param      connection  The connection.
  *
@@ -161,25 +146,23 @@ forward Postgres_Connect(const profile[], pool = 1);
 forward bool:Postgres_Close(connection);
 
 /**
- * @brief      Send a query, then call an inline with its error.
+ * @brief      Send a query, and give the promise of its answer.
  *
  * @param      connection  The connection.
- * @param      callback    The inline, as `using inline Name`, taking the error,
- *                         `PG_ERROR_NONE` when the query ran.
  * @param      format      The query, with a specifier for each argument after
  *                         it.
  *
- * @return     - `true` the query is sent, or waits for room
- *             - `false` the inline is freed, when:
- *                 + it could not be captured
+ * @return     - the promise, made once, that gets the error, `PG_ERROR_NONE`
+ *               when the query ran and `-1` at once when:
  *                 + a specifier is unknown or quoted
  *                 + the arguments do not match the specifiers
  *                 + the query does not fit `SSI_POSTGRES_QUERY_LENGTH`
  *                 + a text does not fit `SSI_POSTGRES_TEXT_LENGTH`
  *                 + the component refused it, or `connection` is closed
  *                 + `SSI_POSTGRES_REQUESTS` queries are waiting
+ *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
  */
-forward bool:Postgres_QueryInline(connection, Inline:callback<i>, const format[], OPEN_MP_TAGS:...);
+forward Promise:Postgres_QueryAsync(connection, const format[], OPEN_MP_TAGS:...);
 
 /**
  * @brief      Send a query that needs no answer.
@@ -189,16 +172,16 @@ forward bool:Postgres_QueryInline(connection, Inline:callback<i>, const format[]
  *                         it.
  *
  * @return     - `true` the query is sent, or waits for room
- *             - `false` for the reasons of `Postgres_QueryInline`
+ *             - `false` when a promise of `Postgres_QueryAsync` would get `-1`
  */
 forward bool:Postgres_Query(connection, const format[], OPEN_MP_TAGS:...);
 
 /**
- * @brief      The rows of the active result. Called in the inline of a query,
- *             as the getters below.
+ * @brief      The rows of the active result, that of the query whose `await`
+ *             the function went on from. The getters below read it too.
  *
  * @return     - the count
- *             - `0` outside an inline, or for a query that returned none
+ *             - `0` without a result, or for a query that returned none
  */
 forward Postgres_Rows();
 
@@ -206,7 +189,7 @@ forward Postgres_Rows();
  * @brief      The rows the active query changed.
  *
  * @return     - the count
- *             - `0` outside an inline, or for a query that changes none
+ *             - `0` without a result, or for a query that changes none
  */
 forward Postgres_AffectedRows();
 
@@ -306,8 +289,8 @@ forward bool:Postgres_GetErrorState(output[], size = sizeof (output));
 event OnPostgresConnected(connection);
 
 /**
- * @brief      A connection gave up after its attempts. The queries waiting for
- *             it called their inline with `PG_ERROR_CONNECTION`. A new
+ * @brief      A connection gave up after its attempts. The promises of the
+ *             queries waiting for it got `PG_ERROR_CONNECTION`. A new
  *             connection tries again.
  *
  * @param      connection  The connection.
@@ -316,7 +299,7 @@ event OnPostgresConnected(connection);
 event OnPostgresConnectionFailed(connection, const message[]);
 
 /**
- * @brief      A query failed, with an inline or without.
+ * @brief      A query failed, with a promise or without.
  *
  * @param      connection  The connection.
  * @param      error       The kind of error, one of `PG_ERROR_*`.
@@ -695,13 +678,12 @@ static stock SSI_PostgresAbandonInternal(connection) {
 
     while (request != INVALID_POSTGRES_REQUEST) {
         new const
-            PostgresRequest:next = SSI@postgresRequest[request][E_POSTGRES_REQUEST_NEXT],
-            Inline:closure = SSI@postgresRequest[request][E_POSTGRES_REQUEST_INLINE]
+            Promise:promise = SSI@postgresRequest[request][E_POSTGRES_REQUEST_PROMISE]
         ;
 
         if (SSI@postgresRequest[request][E_POSTGRES_REQUEST_CONNECTION] != connection) {
             previous = request;
-            request = next;
+            request = SSI@postgresRequest[request][E_POSTGRES_REQUEST_NEXT];
 
             continue;
         }
@@ -709,13 +691,14 @@ static stock SSI_PostgresAbandonInternal(connection) {
         SSI_PostgresUnlinkInternal(previous, request);
         pg_statement_close(SSI@postgresRequest[request][E_POSTGRES_REQUEST_STATEMENT]);
         Collection_Remove(PostgresRequest, request);
-        Inline_CallOnce(closure, PG_ERROR_CONNECTION);
+        Promise_SetResult(promise, PG_ERROR_CONNECTION);
 
-        request = next;
+        previous = INVALID_POSTGRES_REQUEST;
+        request = SSI@postgresHead;
     }
 }
 
-static stock bool:SSI_PostgresSendInternal(connection, Inline:closure, const query[], first) {
+static stock bool:SSI_PostgresSendInternal(connection, Promise:promise, const query[], first) {
     new
         frame
     ;
@@ -730,8 +713,6 @@ static stock bool:SSI_PostgresSendInternal(connection, Inline:closure, const que
     ;
 
     if (!statement) {
-        Inline_Free(closure);
-
         return false;
     }
 
@@ -741,7 +722,6 @@ static stock bool:SSI_PostgresSendInternal(connection, Inline:closure, const que
 
     if (request == INVALID_POSTGRES_REQUEST) {
         pg_statement_close(statement);
-        Inline_Free(closure);
 
         return false;
     }
@@ -749,7 +729,7 @@ static stock bool:SSI_PostgresSendInternal(connection, Inline:closure, const que
     SSI@postgresRequest[request][E_POSTGRES_REQUEST_CONNECTION] = connection;
     SSI@postgresRequest[request][E_POSTGRES_REQUEST_STATEMENT] = statement;
     SSI@postgresRequest[request][E_POSTGRES_REQUEST_JOB] = 0;
-    SSI@postgresRequest[request][E_POSTGRES_REQUEST_INLINE] = closure;
+    SSI@postgresRequest[request][E_POSTGRES_REQUEST_PROMISE] = promise;
 
     if (SSI_PostgresWaitingInternal(connection)) {
         SSI_PostgresFlushInternal();
@@ -762,7 +742,6 @@ static stock bool:SSI_PostgresSendInternal(connection, Inline:closure, const que
     if (!SSI_PostgresAliveInternal(connection)) {
         Collection_Remove(PostgresRequest, request);
         pg_statement_close(statement);
-        Inline_Free(closure);
 
         return false;
     }
@@ -816,20 +795,24 @@ stock bool:Postgres_Close(connection) {
     return true;
 }
 
-stock bool:Postgres_QueryInline(connection, Inline:callback<i>, const format[], OPEN_MP_TAGS:...) {
+stock Promise:Postgres_QueryAsync(connection, const format[], OPEN_MP_TAGS:...) {
     new const
-        Inline:closure = callback
+        Promise:promise = Promise_New(true)
     ;
 
-    if (!Inline_IsValid(closure)) {
-        return false;
+    if (promise == INVALID_PROMISE) {
+        return INVALID_PROMISE;
     }
 
-    return SSI_PostgresSendInternal(connection, closure, format, 3);
+    if (!SSI_PostgresSendInternal(connection, promise, format, 2)) {
+        Promise_SetResult(promise, -1);
+    }
+
+    return promise;
 }
 
 stock bool:Postgres_Query(connection, const format[], OPEN_MP_TAGS:...) {
-    return SSI_PostgresSendInternal(connection, INVALID_INLINE, format, 2);
+    return SSI_PostgresSendInternal(connection, INVALID_PROMISE, format, 2);
 }
 
 stock Postgres_Rows() {
@@ -927,7 +910,7 @@ hook OnPgComplete(job, context) {
 
     new const
         connection = SSI@postgresRequest[request][E_POSTGRES_REQUEST_CONNECTION],
-        Inline:closure = SSI@postgresRequest[request][E_POSTGRES_REQUEST_INLINE],
+        Promise:promise = SSI@postgresRequest[request][E_POSTGRES_REQUEST_PROMISE],
         error = SSI_PostgresErrorInternal(job)
     ;
 
@@ -938,7 +921,7 @@ hook OnPgComplete(job, context) {
     }
 
     SSI@postgresJob = job;
-    Inline_CallOnce(closure, error);
+    Promise_SetResult(promise, error);
     SSI@postgresJob = 0;
 
     pg_job_close(job);
@@ -946,9 +929,6 @@ hook OnPgComplete(job, context) {
     return ~0;
 }
 
-/**
- * A job closed anywhere in the script makes room, so the waiting queries go.
- */
 hook native bool:pg_job_close(job) {
     if (!pg_job_close(job)) {
         return false;
