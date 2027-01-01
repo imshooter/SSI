@@ -43,6 +43,17 @@
  *
  * The dictionary is named by its tag, which its entries carry. Keys and values
  * take any tag.
+ *
+ * An entry is a number from `0` to `SIZE - 1` that stays with its key until the
+ * key is removed, so an array of that size keeps a whole record for each key:
+ *
+ *     static
+ *         Dictionary:Price<MAX_PRICES, MAX_PRICE_NAME>,
+ *         gPrice[Price:MAX_PRICES][E_PRICE]
+ *     ;
+ *
+ *     Dictionary_Set(Price<>, "bread", 0);
+ *     gPrice[Dictionary_Entry(Price<>, "bread")][E_PRICE_SELL] = 4;
  */
 
 /**
@@ -154,6 +165,18 @@ forward Dictionary_Count(Dictionary:dictionary<>);
  */
 forward Dictionary_Clear(Dictionary:dictionary<>);
 #define Dictionary_Clear(%0) SSI_DICTIONARY_A:%0<>Y|||Clear|||()
+
+/**
+ * @brief      The entry of a key, as `foreach` walks them.
+ *
+ * @param      dictionary  `Name`, or `Name<>` for text keys.
+ * @param      key         The key.
+ *
+ * @return     - the entry, with the tag of the dictionary
+ *             - `-1` with that tag, when it is not in
+ */
+forward Dictionary_Entry(Dictionary:dictionary<>, key);
+#define Dictionary_Entry(%0,%1) SSI_DICTIONARY_A:%0<>Y|||Entry|||(,%1)
 
 /**
  * @brief      The key of an entry, as `foreach` walks them.
@@ -993,6 +1016,7 @@ stock SSI@Dictionary_Clear(&count, &free, next[], prev[], slot[], const hashes[]
 #define SSI_Dictionary_Set(%0,%1,%2) SSI@Dictionary_Set(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_key, %0@SSI_value, sizeof %0@SSI_slot, sizeof %0@SSI_key, _:(%1), _:(%2))
 #define SSI_Dictionary_Get(%0,%1,%2) SSI@Dictionary_Get(%0@SSI_slot, %0@SSI_key, %0@SSI_value, sizeof %0@SSI_slot, _:(%1), _:%2)
 #define SSI_Dictionary_Contains(%0,%1) (SSI@Dictionary_Slot(%0@SSI_slot, %0@SSI_key, sizeof %0@SSI_slot, _:(%1)) >= 0)
+#define SSI_Dictionary_Entry(%0,%1) ((SSI@value = SSI@Dictionary_Slot(%0@SSI_slot, %0@SSI_key, sizeof %0@SSI_slot, _:(%1))) >= 0 ? (%0:%0@SSI_slot[SSI@value]) : (%0:-1))
 #define SSI_Dictionary_Remove(%0,%1) SSI@Dictionary_Remove(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_key, sizeof %0@SSI_slot, sizeof %0@SSI_key, _:(%1))
 #define SSI_Dictionary_Count(%0) (%0@SSI_count)
 #define SSI_Dictionary_Clear(%0) SSI@Dictionary_Clear(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_key, sizeof %0@SSI_slot, sizeof %0@SSI_key, true)
@@ -1010,6 +1034,7 @@ stock SSI@Dictionary_Clear(&count, &free, next[], prev[], slot[], const hashes[]
 #define SSI_DictionaryText_Set(%0,%1,%2) SSI@DictionaryText_Set(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, sizeof %0@SSI_hash, (sizeof %0@SSI_pack - 1) char, sizeof %0@SSI_pack - 2, %1, _:(%2))
 #define SSI_DictionaryText_Get(%0,%1,%2) (SSI@found = SSI@DictionaryText_Find(%0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, (sizeof %0@SSI_pack - 1) char, %1, _:%2) >= 0)
 #define SSI_DictionaryText_Contains(%0,%1) (SSI@DictionaryText_Find(%0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, (sizeof %0@SSI_pack - 1) char, %1, SSI@value) >= 0)
+#define SSI_DictionaryText_Entry(%0,%1) ((SSI@value = SSI@DictionaryText_Find(%0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, (sizeof %0@SSI_pack - 1) char, %1, SSI@value)) >= 0 ? (%0:%0@SSI_slot[SSI@value]) : (%0:-1))
 #define SSI_DictionaryText_Remove(%0,%1) SSI@DictionaryText_Remove(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_hash, %0@SSI_key, %0@SSI_value, %0@SSI_pack, sizeof %0@SSI_slot, sizeof %0@SSI_hash, (sizeof %0@SSI_pack - 1) char, %1)
 #define SSI_DictionaryText_Count(%0) (%0@SSI_count)
 #define SSI_DictionaryText_Clear(%0) SSI@Dictionary_Clear(%0@SSI_count, %0@SSI_free, %0@SSI_next, %0@SSI_prev, %0@SSI_slot, %0@SSI_hash, sizeof %0@SSI_slot, sizeof %0@SSI_hash, false)

@@ -322,7 +322,7 @@ SmallTextRun(ops, pool) {
 
         if (strlen(gTextPool[pick]) <= TEXT_LENGTH) {
             for (new i; i != count; ++i) {
-                if (strequal(keys[i], gTextPool[pick])) {
+                if (SSI@Equal(keys[i], gTextPool[pick])) {
                     at = i;
                     break;
                 }
@@ -403,7 +403,7 @@ SmallTextRun(ops, pool) {
             ;
 
             for (new i; i != count; ++i) {
-                if (strequal(keys[i], walked)) {
+                if (SSI@Equal(keys[i], walked)) {
                     found = i;
                     break;
                 }
@@ -447,7 +447,7 @@ LargeTextRun(ops, pool) {
 
         if (strlen(gTextPool[pick]) <= TEXT_LENGTH) {
             for (new i; i != count; ++i) {
-                if (strequal(keys[i], gTextPool[pick])) {
+                if (SSI@Equal(keys[i], gTextPool[pick])) {
                     at = i;
                     break;
                 }
@@ -528,7 +528,7 @@ LargeTextRun(ops, pool) {
             ;
 
             for (new i; i != count; ++i) {
-                if (strequal(keys[i], walked)) {
+                if (SSI@Equal(keys[i], walked)) {
                     found = i;
                     break;
                 }
@@ -546,6 +546,54 @@ LargeTextRun(ops, pool) {
 
         ASSERT_EQ(visits, count);
     }
+}
+
+test Entries() {
+    new
+        rows[SmallText:7],
+        SmallText:entry
+    ;
+
+    Dictionary_Clear(SmallText<>);
+    Dictionary_Set(SmallText<>, "gold", 1);
+    Dictionary_Set(SmallText<>, "bread", 2);
+    rows[Dictionary_Entry(SmallText<>, "gold")] = 700;
+    rows[Dictionary_Entry(SmallText<>, "bread")] = 4;
+    Dictionary_Set(SmallText<>, "milk", 3);
+    Dictionary_Set(SmallText<>, "gold", 9);
+
+    entry = Dictionary_Entry(SmallText<>, "gold");
+    ASSERT_EQ(rows[entry], 700);
+    ASSERT_EQ(Dictionary_Value(SmallText<>, entry), 9);
+
+    entry = Dictionary_Entry(SmallText<>, "bread");
+    ASSERT_EQ(rows[entry], 4);
+
+    entry = Dictionary_Entry(SmallText<>, "salt");
+    ASSERT_EQ(_:entry, -1);
+
+    Dictionary_Remove(SmallText<>, "gold");
+    entry = Dictionary_Entry(SmallText<>, "gold");
+    ASSERT_EQ(_:entry, -1);
+    Dictionary_Clear(SmallText<>);
+
+    Dictionary_Clear(LargeNumber);
+
+    for (new key = -140; key != 140; ++key) {
+        Dictionary_Set(LargeNumber, key * 977, key);
+    }
+
+    for (new key = -140; key != 140; ++key) {
+        new const
+            LargeNumber:at = Dictionary_Entry(LargeNumber, key * 977)
+        ;
+
+        ASSERT_EQ(Dictionary_Key(LargeNumber, at), key * 977);
+        ASSERT_EQ(Dictionary_Value(LargeNumber, at), key);
+    }
+
+    ASSERT_EQ(_:Dictionary_Entry(LargeNumber, 1), -1);
+    Dictionary_Clear(LargeNumber);
 }
 
 test Numbers() {
