@@ -4,7 +4,7 @@
 
 #include <open.mp>
 #include <streamer>
-#include <SSI_Extra\async-object>
+#include <SSI\async\object>
 #include <SSI\test>
 #include <SSI\hooks>
 

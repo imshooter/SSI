@@ -36,9 +36,9 @@
  *   the function is saved with its arguments and locals and returns, so its
  *   caller and the server go on. When the result comes, it goes on from the
  *   `await`.
- * - The `async-*` libraries of `SSI_Extra` give async tasks for what answers
+ * - The libraries of `SSI\async` give async tasks for what answers
  *   once, as a dialog or a query. `AsyncTask_New` makes one that your code
- *   finishes with `AsyncTask_SetResult`. Time is for `SSI_Extra\inline-timers`.
+ *   finishes with `AsyncTask_SetResult`. Time is for `SSI\inline\timers`.
  * - A function declared `async` is waited for too. It gives its caller an async
  *   task, and `return async` gives that async task its result:
  *
@@ -81,7 +81,7 @@
  * - An async task made once, as those of `async` functions, is deleted when its
  *   result is taken, or at the end of the server tick when nobody takes it.
  *   `AsyncTask_Keep` keeps one.
- * - `SSI_Extra\async-pawnplus` makes async tasks of the tasks of PawnPlus, in a
+ * - `SSI\async\pawnplus` makes async tasks of the tasks of PawnPlus, in a
  *   script that has both.
  *
  * What to watch for:

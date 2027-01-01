@@ -2,7 +2,7 @@
 #define SSI_TEST_EXIT
 
 #include <open.mp>
-#include <SSI_Extra\async-argon2>
+#include <SSI\async\argon2>
 #include <SSI\test>
 
 /**

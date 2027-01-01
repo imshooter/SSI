@@ -2,7 +2,7 @@
 #define SSI_TEST_EXIT
 
 #include <open.mp>
-#include <SSI_Extra\async-bcrypt>
+#include <SSI\async\bcrypt>
 #include <SSI\test>
 
 /**

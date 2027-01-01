@@ -3,7 +3,7 @@
 
 #include <open.mp>
 #include <SSI\task>
-#include <SSI_Extra\inline-timers>
+#include <SSI\inline\timers>
 #include <SSI\test>
 #include <SSI\hooks>
 

@@ -2,7 +2,7 @@
 #define SSI_TEST_EXIT
 
 #include <open.mp>
-#include <SSI_Extra\async-pawnplus>
+#include <SSI\async\pawnplus>
 #include <SSI\test>
 #include <SSI\hooks>
 

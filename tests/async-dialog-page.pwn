@@ -4,7 +4,7 @@
 #define SSI_DIALOG_PAGES (DialogPage:2)
 
 #include <open.mp>
-#include <SSI_Extra\async-dialog>
+#include <SSI\async\dialog>
 #include <SSI\test>
 #include <SSI\hooks>
 

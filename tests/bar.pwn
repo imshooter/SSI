@@ -3,7 +3,7 @@
 
 #include <open.mp>
 #include <SSI\test>
-#include <SSI_Visual\bar>
+#include <SSI\visual\bar>
 #include <SSI\hooks>
 
 static

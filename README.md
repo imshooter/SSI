@@ -15,7 +15,7 @@ Simply install to your project:
 sampctl package install imshooter/SSI
 ```
 
-Or copy the `SSI`, `SSI_Extra`, `SSI_Player`, `SSI_Vehicle`, `SSI_Visual` and `SSI_World` folders into the include folder of your compiler, such as `qawno/include`.
+Or copy the `SSI` folder into the include folder of your compiler, such as `qawno/include`.
 
 Include in your code and begin using the library:
 
@@ -55,54 +55,59 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 | [va](https://github.com/imshooter/SSI/wiki/SSI-va) | Variable arguments: `___(n)` passes on the arguments a function got, from its `n`th on, anywhere among the arguments of a call, as y_va's `___`. |
 | [version](https://github.com/imshooter/SSI/wiki/SSI-version) | The version shared by the SSI libraries and their startup banner. |
 
-### SSI_Extra
+### SSI\async
 
 | Library | Description |
 | --- | --- |
-| [async-argon2](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-argon2) | Passwords hashed and checked with Argon2id through the async_crypto plugin, waited for with `await`. |
-| [async-bcrypt](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-bcrypt) | Passwords hashed and checked with bcrypt, waited for with `await`. |
-| [async-dialog](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-dialog) | Dialogs waited for with `await`, as PawnPlus's pp-dialogs. |
-| [async-mysql](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-mysql) | Queries of the mysql component waited for with `await`. |
-| [async-object](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-object) | Dynamic objects waited for with `await`: until one arrives, until a player finishes editing one, or until a player selects one. |
-| [async-pawnplus](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-pawnplus) | Tasks of PawnPlus waited for as async tasks, for a script that has both. |
-| [async-pg](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-pg) | Queries of the omp-postgresql component waited for with `await`, with every value sent apart from the query, so nothing is ever escaped. |
-| [inline-timers](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-timers) | Timers that call an inline. |
+| [argon2](https://github.com/imshooter/SSI/wiki/SSI-async-argon2) | Passwords hashed and checked with Argon2id through the async_crypto plugin, waited for with `await`. |
+| [bcrypt](https://github.com/imshooter/SSI/wiki/SSI-async-bcrypt) | Passwords hashed and checked with bcrypt, waited for with `await`. |
+| [dialog](https://github.com/imshooter/SSI/wiki/SSI-async-dialog) | Dialogs waited for with `await`, as PawnPlus's pp-dialogs. |
+| [mysql](https://github.com/imshooter/SSI/wiki/SSI-async-mysql) | Queries of the mysql component waited for with `await`. |
+| [object](https://github.com/imshooter/SSI/wiki/SSI-async-object) | Dynamic objects waited for with `await`: until one arrives, until a player finishes editing one, or until a player selects one. |
+| [pawnplus](https://github.com/imshooter/SSI/wiki/SSI-async-pawnplus) | Tasks of PawnPlus waited for as async tasks, for a script that has both. |
+| [pg](https://github.com/imshooter/SSI/wiki/SSI-async-pg) | Queries of the omp-postgresql component waited for with `await`, with every value sent apart from the query, so nothing is ever escaped. |
 
-### SSI_Player
-
-| Library | Description |
-| --- | --- |
-| [animation-preload](https://github.com/imshooter/SSI/wiki/SSI_Player-animation-preload) | Animation libraries loaded ahead. |
-| [fps](https://github.com/imshooter/SSI/wiki/SSI_Player-fps) | Frames per second of each player's game. |
-
-### SSI_Vehicle
+### SSI\inline
 
 | Library | Description |
 | --- | --- |
-| [colour](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-colour) | The 128 paint colours of the game, from `carcols.dat`, as RGBA for drawing a swatch of them. |
-| [components](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-components) | The tuning parts of the game: their type, name, price, shop and pair, and which vehicle models take each one. |
-| [forklift](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-forklift) | Crates a forklift lifts, carries and stacks. |
-| [freight](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-freight) | Freight that rides in the back of a vehicle, each piece in a slot of a grid set for that vehicle. |
-| [math](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-math) | The geometry of a vehicle in the world: its speed, whether it lies on its roof, and where a point of its body, its bonnet, boot or a wheel is as it leans and turns. |
-| [model](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-model) | Name, category and flags of every vehicle model, read by model id. |
-| [neon](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-neon) | Neon under a vehicle: two tubes of a colour along its sides, or one down the middle of a model narrower than `VEHICLE_NEON_NARROW`, such as a motorbike. |
-| [objective](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-objective) | Marks the vehicle a player was sent to: with the yellow arrow while it is near them, and with a blip on the radar, which follows it, while it is too far to be seen. |
-| [parts](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-parts) | The parts of a vehicle one at a time: some parameters, a door, window, tyre, lamp or panel is set while the others keep what the game has. |
-| [speed-camera](https://github.com/imshooter/SSI/wiki/SSI_Vehicle-speed-camera) | Speed cameras: a pole by the road and a sphere of streamer area around it. |
+| [timers](https://github.com/imshooter/SSI/wiki/SSI-inline-timers) | Timers that call an inline. |
 
-### SSI_Visual
+### SSI\player
 
 | Library | Description |
 | --- | --- |
-| [bar](https://github.com/imshooter/SSI/wiki/SSI_Visual-bar) | Bars of a player that fill from one side as a value goes from its minimum to its maximum, as the health and armour of the game do. |
-| [screen-aspect](https://github.com/imshooter/SSI/wiki/SSI_Visual-screen-aspect) | The shape and size of the screen of a player, for textdraws that keep their own shape on any screen. |
+| [animation-preload](https://github.com/imshooter/SSI/wiki/SSI-player-animation-preload) | Animation libraries loaded ahead. |
+| [fps](https://github.com/imshooter/SSI/wiki/SSI-player-fps) | Frames per second of each player's game. |
 
-### SSI_World
+### SSI\vehicle
 
 | Library | Description |
 | --- | --- |
-| [map-file](https://github.com/imshooter/SSI/wiki/SSI_World-map-file) | Loads a map file kept in scriptfiles, so a map is changed without touching the gamemode. |
-| [zone](https://github.com/imshooter/SSI/wiki/SSI_World-zone) | The named zones of the map of San Andreas, the ones the story mode writes at the corner of the screen. |
+| [colour](https://github.com/imshooter/SSI/wiki/SSI-vehicle-colour) | The 128 paint colours of the game, from `carcols.dat`, as RGBA for drawing a swatch of them. |
+| [components](https://github.com/imshooter/SSI/wiki/SSI-vehicle-components) | The tuning parts of the game: their type, name, price, shop and pair, and which vehicle models take each one. |
+| [forklift](https://github.com/imshooter/SSI/wiki/SSI-vehicle-forklift) | Crates a forklift lifts, carries and stacks. |
+| [freight](https://github.com/imshooter/SSI/wiki/SSI-vehicle-freight) | Freight that rides in the back of a vehicle, each piece in a slot of a grid set for that vehicle. |
+| [math](https://github.com/imshooter/SSI/wiki/SSI-vehicle-math) | The geometry of a vehicle in the world: its speed, whether it lies on its roof, and where a point of its body, its bonnet, boot or a wheel is as it leans and turns. |
+| [model](https://github.com/imshooter/SSI/wiki/SSI-vehicle-model) | Name, category and flags of every vehicle model, read by model id. |
+| [neon](https://github.com/imshooter/SSI/wiki/SSI-vehicle-neon) | Neon under a vehicle: two tubes of a colour along its sides, or one down the middle of a model narrower than `VEHICLE_NEON_NARROW`, such as a motorbike. |
+| [objective](https://github.com/imshooter/SSI/wiki/SSI-vehicle-objective) | Marks the vehicle a player was sent to: with the yellow arrow while it is near them, and with a blip on the radar, which follows it, while it is too far to be seen. |
+| [parts](https://github.com/imshooter/SSI/wiki/SSI-vehicle-parts) | The parts of a vehicle one at a time: some parameters, a door, window, tyre, lamp or panel is set while the others keep what the game has. |
+| [speed-camera](https://github.com/imshooter/SSI/wiki/SSI-vehicle-speed-camera) | Speed cameras: a pole by the road and a sphere of streamer area around it. |
+
+### SSI\visual
+
+| Library | Description |
+| --- | --- |
+| [bar](https://github.com/imshooter/SSI/wiki/SSI-visual-bar) | Bars of a player that fill from one side as a value goes from its minimum to its maximum, as the health and armour of the game do. |
+| [screen-aspect](https://github.com/imshooter/SSI/wiki/SSI-visual-screen-aspect) | The shape and size of the screen of a player, for textdraws that keep their own shape on any screen. |
+
+### SSI\world
+
+| Library | Description |
+| --- | --- |
+| [map-file](https://github.com/imshooter/SSI/wiki/SSI-world-map-file) | Loads a map file kept in scriptfiles, so a map is changed without touching the gamemode. |
+| [zone](https://github.com/imshooter/SSI/wiki/SSI-world-zone) | The named zones of the map of San Andreas, the ones the story mode writes at the corner of the screen. |
 
 ## Documentation
 
@@ -124,11 +129,11 @@ The test prints every failed check and a summary, then closes the server.
 
 ## License
 
-SSI is released under the [MIT License](LICENSE), apart from `SSI_Vehicle\model`. Its model data comes from y_vehicledata of YSI, so that file stays under the [Mozilla Public License 1.1](LICENSE-MPL), with the notice of YSI at its top.
+SSI is released under the [MIT License](LICENSE), apart from `SSI\vehicle\model`. Its model data comes from y_vehicledata of YSI, so that file stays under the [Mozilla Public License 1.1](LICENSE-MPL), with the notice of YSI at its top.
 
 ## Thanks to
 
 * [@Y-Less](https://github.com/Y-Less) for YSI, the model for the layout of this repository and for many of its interfaces, and for the vehicle data of y_vehicledata.
 * [@IS4Code](https://github.com/IS4Code) for PawnPlus, whose tasks and `await` are the model of `SSI\async`.
-* [@hreesang](https://github.com/hreesang) for samp-pp-dialogs, the model of `SSI_Extra\async-dialog`.
-* [@Southclaws](https://github.com/Southclaws) for samp-object-loader, the idea `SSI_World\map-file` follows.
+* [@hreesang](https://github.com/hreesang) for samp-pp-dialogs, the model of `SSI\async\dialog`.
+* [@Southclaws](https://github.com/Southclaws) for samp-object-loader, the idea `SSI\world\map-file` follows.

@@ -2,7 +2,7 @@
 #define SSI_TEST_EXIT
 
 #include <open.mp>
-#include <SSI_Extra\async-pg>
+#include <SSI\async\pg>
 #include <SSI\test>
 #include <SSI\hooks>
 
