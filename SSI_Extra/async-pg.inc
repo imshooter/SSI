@@ -26,7 +26,11 @@
  *     }
  *
  *     ShowAge(playerid, const name[]) {
- *         if (await<playerid> Postgres_QueryAsync(gDatabase, "SELECT current_date - registered AS days FROM accounts WHERE name = %s", name) != PG_ERROR_NONE) {
+ *         new const
+ *             error = await<playerid> Postgres_QueryAsync(gDatabase, "SELECT current_date - registered AS days FROM accounts WHERE name = %s", name)
+ *         ;
+ *
+ *         if (error != PG_ERROR_NONE) {
  *             return;
  *         }
  *

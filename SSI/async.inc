@@ -13,11 +13,19 @@
  * later, and functions that wait for them in the middle of their code:
  *
  *     BuyHouse(playerid, price) {
- *         if (!await Dialog_ShowMessageBoxAsync(playerid, "House", "Buy it for $%i?", "Buy", "Leave", price)) {
+ *         new const
+ *             response = await Dialog_ShowMessageBoxAsync(playerid, "House", "Buy it for $%i?", "Buy", "Leave", price)
+ *         ;
+ *
+ *         if (!response) {
  *             return;
  *         }
  *
- *         if (await<playerid> MySQL_ThreadedQueryAsync(gDatabase, "INSERT INTO ... %i", price) != 0) {
+ *         new const
+ *             error = await<playerid> MySQL_ThreadedQueryAsync(gDatabase, "INSERT INTO ... %i", price)
+ *         ;
+ *
+ *         if (error != 0) {
  *             return;
  *         }
  *
@@ -35,7 +43,11 @@
  *   task, and `return async` gives that async task its result:
  *
  *         async AsyncTask:LoadMoney(accountid) {
- *             if (await MySQL_ThreadedQueryAsync(gDatabase, "SELECT ... %i", accountid) != 0) {
+ *             new const
+ *                 error = await MySQL_ThreadedQueryAsync(gDatabase, "SELECT ... %i", accountid)
+ *             ;
+ *
+ *             if (error != 0) {
  *                 return async 0;
  *             }
  *
@@ -516,7 +528,11 @@ forward AsyncTask:AsyncTask_All(AsyncTask:...);
  *             tasks given has one: the place of that async task among them,
  *             from `0`.
  *
- *     switch (await AsyncTask_Any(AskToJoin(firstid), AskToJoin(secondid))) {
+ *     new const
+ *         first = await AsyncTask_Any(AskToJoin(firstid), AskToJoin(secondid))
+ *     ;
+ *
+ *     switch (first) {
  *         case 0: {
  *             // the first player answered before
  *         }

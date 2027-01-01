@@ -31,7 +31,7 @@
  * - The async task gets the whole answer as its array, read by `await_arr`, and
  *   the `await` gives its first cell, the response, as in PawnPlus. A dialog
  *   whose item and text do not matter is waited for with `await` alone,
- *   `if (await Dialog_ShowMessageBoxAsync(...))`.
+ *   `response = await Dialog_ShowMessageBoxAsync(...)`.
  * - A new dialog for the same player takes the place of the one waiting: the
  *   old async task is deleted and its function never goes on. So is the
  *   function of a player who leaves, or of a dialog closed with

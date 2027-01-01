@@ -17,7 +17,11 @@
  *             hash[BCRYPT_HASH_LENGTH]
  *         ;
  *
- *         if (!await_str(hash)<playerid> BCrypt_HashAsync(password)) {
+ *         new const
+ *             hashed = await_str(hash)<playerid> BCrypt_HashAsync(password)
+ *         ;
+ *
+ *         if (!hashed) {
  *             return;
  *         }
  *
@@ -25,7 +29,11 @@
  *     }
  *
  *     Login(playerid, const password[], const hash[]) {
- *         if (await<playerid> BCrypt_CheckAsync(password, hash)) {
+ *         new const
+ *             match = await<playerid> BCrypt_CheckAsync(password, hash)
+ *         ;
+ *
+ *         if (match) {
  *             SpawnPlayer(playerid);
  *         }
  *     }

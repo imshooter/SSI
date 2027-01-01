@@ -18,7 +18,11 @@
  *             hash[SSI_ARGON2_HASH_LENGTH]
  *         ;
  *
- *         if (!await_str(hash)<playerid> Argon2_HashAsync(password)) {
+ *         new const
+ *             hashed = await_str(hash)<playerid> Argon2_HashAsync(password)
+ *         ;
+ *
+ *         if (!hashed) {
  *             return;
  *         }
  *
@@ -26,7 +30,11 @@
  *     }
  *
  *     Login(playerid, const password[], const hash[]) {
- *         if (await<playerid> Argon2_CheckAsync(password, hash)) {
+ *         new const
+ *             match = await<playerid> Argon2_CheckAsync(password, hash)
+ *         ;
+ *
+ *         if (match) {
  *             SpawnPlayer(playerid);
  *         }
  *     }

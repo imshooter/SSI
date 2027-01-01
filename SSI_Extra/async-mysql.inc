@@ -14,7 +14,11 @@
  *     #include <SSI_Extra\async-mysql>
  *
  *     LoadMoney(playerid) {
- *         if (await MySQL_ThreadedQueryAsync(gDatabase, "SELECT money FROM players WHERE id = %i", gPlayerID[playerid]) != 0) {
+ *         new const
+ *             error = await MySQL_ThreadedQueryAsync(gDatabase, "SELECT money FROM players WHERE id = %i", gPlayerID[playerid])
+ *         ;
+ *
+ *         if (error != 0) {
  *             return;
  *         }
  *
@@ -51,7 +55,11 @@
  *             hash[MYSQL_HASH_LENGTH]
  *         ;
  *
- *         if (await_str(hash) MySQL_HashArgon2Async(password) == 0) {
+ *         new const
+ *             hashed = await_str(hash) MySQL_HashArgon2Async(password)
+ *         ;
+ *
+ *         if (!hashed) {
  *             return;
  *         }
  *
@@ -59,7 +67,11 @@
  *     }
  *
  *     Login(playerid, const password[], const hash[]) {
- *         if (await MySQL_VerifyPasswordAsync(password, hash) == 1) {
+ *         new const
+ *             match = await MySQL_VerifyPasswordAsync(password, hash)
+ *         ;
+ *
+ *         if (match) {
  *             SpawnPlayer(playerid);
  *         }
  *     }

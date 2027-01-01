@@ -16,7 +16,11 @@
  *     #include <SSI_Extra\async-object>
  *
  *     OpenGate(playerid, STREAMER_TAG_OBJECT:gate) {
- *         if (!await DynamicObject_MoveAsync(gate, 10.0, 0.0, 3.0, 2.0)) {
+ *         new const
+ *             arrived = await DynamicObject_MoveAsync(gate, 10.0, 0.0, 3.0, 2.0)
+ *         ;
+ *
+ *         if (!arrived) {
  *             return;
  *         }
  *
