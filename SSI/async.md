@@ -1,6 +1,6 @@
 # async
 
-Promises, the tasks of PawnPlus without a plugin: values that arrive later, and functions that wait for them in the middle of their code.
+Async tasks, the tasks of PawnPlus without a plugin: values that arrive later, and functions that wait for them in the middle of their code.
 
 ## SSI
 

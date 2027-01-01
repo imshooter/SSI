@@ -13,3 +13,4 @@ For general SSI information, see the following links:
 ## Documentation
 
 * [Quick Start](https://github.com/imshooter/SSI/wiki/SSI-version#quick-start) shows how the library is used.
+* [Requirements](https://github.com/imshooter/SSI/wiki/SSI-version#requirements) lists what it includes.

@@ -1,6 +1,6 @@
 # async-pawnplus
 
-Tasks of PawnPlus waited for as promises, for a script that has both.
+Tasks of PawnPlus waited for as async tasks, for a script that has both.
 
 ## SSI
 

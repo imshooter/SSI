@@ -5,7 +5,7 @@
 > [!NOTE]
 > Experimental version, already running in production. Made with Claude Opus 5.5.
 
-SSI is a set of Pawn libraries for open.mp, built the way YSI is: collections, iterators, hooks, inline functions, promises to `await`, commands, groups and more. Each library is one include that works on its own, and the libraries talk to each other through events, so one can answer another without depending on it.
+SSI is a set of Pawn libraries for open.mp, built the way YSI is, with a core that runs on SA-MP too: collections, iterators, hooks, inline functions, async tasks to `await`, commands, groups and more. Each library is one include that works on its own, and the libraries talk to each other through events, so one can answer another without depending on it.
 
 ## Installation
 
@@ -32,7 +32,7 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 | Library | Description |
 | --- | --- |
 | [amx](https://github.com/imshooter/SSI/wiki/SSI-amx) | Access to the memory of the script beyond its data, for the libraries that read or write code at run time: the code as the server relocated it, and the header with its table of publics. |
-| [async](https://github.com/imshooter/SSI/wiki/SSI-async) | Promises, the tasks of PawnPlus without a plugin: values that arrive later, and functions that wait for them in the middle of their code. |
+| [async](https://github.com/imshooter/SSI/wiki/SSI-async) | Async tasks, the tasks of PawnPlus without a plugin: values that arrive later, and functions that wait for them in the middle of their code. |
 | [bits](https://github.com/imshooter/SSI/wiki/SSI-bits) | Sets of bits, as y_bit keeps them: one bit for each id up to a size, 32 to a cell. |
 | [collection](https://github.com/imshooter/SSI/wiki/SSI-collection) | Collections: the structures of these libraries under one name, as y_iterate keeps every iterator under `Iterator:`. |
 | [command](https://github.com/imshooter/SSI/wiki/SSI-command) | Commands, as Pawn.CMD and y_commands keep them: a function for each command, found by its name when a player types it. |
@@ -44,7 +44,8 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 | [iterator](https://github.com/imshooter/SSI/wiki/SSI-iterator) | The ids the server hands out, in collections this script walks with `foreach`, as y_foreach keeps its iterators. |
 | [queue](https://github.com/imshooter/SSI/wiki/SSI-queue) | Queues hand out the rows of an array and take them back first in, first out. |
 | [schedule](https://github.com/imshooter/SSI/wiki/SSI-schedule) | Schedules hold a time for each id. |
-| [string](https://github.com/imshooter/SSI/wiki/SSI-string) | Strings changed in place and compared, beyond the natives of open.mp. |
+| [server](https://github.com/imshooter/SSI/wiki/SSI-server) | The includes of the server. |
+| [string](https://github.com/imshooter/SSI/wiki/SSI-string) | Strings changed in place and compared, beyond the natives of the server. |
 | [task](https://github.com/imshooter/SSI/wiki/SSI-task) | Functions that run on their own every so many milliseconds, as the tasks of y_timers. |
 | [test](https://github.com/imshooter/SSI/wiki/SSI-test) | Tests, as in y_testing: functions declared with `test` that the script runs one after another when it starts, with checks that print what failed and where. |
 | [unique](https://github.com/imshooter/SSI/wiki/SSI-unique) | Unique names: every `#include <SSI\unique>` moves on to a new suffix of two characters, and `SSI_UNIQUE<prefix...suffix>` writes the current one where the `...` is. |
@@ -60,7 +61,7 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 | [async-dialog](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-dialog) | Dialogs waited for with `await`, as PawnPlus's pp-dialogs. |
 | [async-mysql](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-mysql) | Queries of the mysql component waited for with `await`. |
 | [async-object](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-object) | Dynamic objects waited for with `await`: until one arrives, until a player finishes editing one, or until a player selects one. |
-| [async-pawnplus](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-pawnplus) | Tasks of PawnPlus waited for as promises, for a script that has both. |
+| [async-pawnplus](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-pawnplus) | Tasks of PawnPlus waited for as async tasks, for a script that has both. |
 | [async-pg](https://github.com/imshooter/SSI/wiki/SSI_Extra-async-pg) | Queries of the omp-postgresql component waited for with `await`, with every value sent apart from the query, so nothing is ever escaped. |
 | [inline-timers](https://github.com/imshooter/SSI/wiki/SSI_Extra-inline-timers) | Timers that call an inline. |
 

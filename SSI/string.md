@@ -1,6 +1,6 @@
 # string
 
-Strings changed in place and compared, beyond the natives of open.mp.
+Strings changed in place and compared, beyond the natives of the server.
 
 ## SSI
 
