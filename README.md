@@ -33,9 +33,11 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 | --- | --- |
 | [amx](https://github.com/imshooter/SSI/wiki/SSI-amx) | Access to the memory of the script beyond its data, for the libraries that read or write code at run time: the code as the server relocated it, and the header with its table of publics. |
 | [async](https://github.com/imshooter/SSI/wiki/SSI-async) | Async tasks, the tasks of PawnPlus without a plugin: values that arrive later, and functions that wait for them in the middle of their code. |
+| [bench](https://github.com/imshooter/SSI/wiki/SSI-bench) | Benchmarks, the companions of `SSI\test`: functions declared with `bench` that the script times when it starts. |
 | [bits](https://github.com/imshooter/SSI/wiki/SSI-bits) | Sets of bits, as y_bit keeps them: one bit for each id up to a size, 32 to a cell. |
 | [collection](https://github.com/imshooter/SSI/wiki/SSI-collection) | Collections: the structures of these libraries under one name, as y_iterate keeps every iterator under `Iterator:`. |
 | [command](https://github.com/imshooter/SSI/wiki/SSI-command) | Commands, as Pawn.CMD and y_commands keep them: a function for each command, found by its name when a player types it. |
+| [cooldown](https://github.com/imshooter/SSI/wiki/SSI-cooldown) | Cooldowns keep, for each id, how long it waits before it may do something again. |
 | [dictionary](https://github.com/imshooter/SSI/wiki/SSI-dictionary) | Dictionaries hold a value for each key. |
 | [extra](https://github.com/imshooter/SSI/wiki/SSI-extra) | Extra data: values kept on the ids of something else, with a row of cells for each id and a column for each name. |
 | [group](https://github.com/imshooter/SSI/wiki/SSI-group) | Groups of players, as y_groups keeps them: a name, its members and what they may do. |
@@ -43,6 +45,7 @@ A file that declares hooks includes `SSI\hooks` after every other include. See [
 | [inline](https://github.com/imshooter/SSI/wiki/SSI-inline) | Inline functions: a function written inside another, that reads and changes the arguments of the outer function and the locals it had where the inline is written, and can be called after the outer function returned, as by a timer. |
 | [iterator](https://github.com/imshooter/SSI/wiki/SSI-iterator) | The ids the server hands out, in collections this script walks with `foreach`, as y_foreach keeps its iterators. |
 | [queue](https://github.com/imshooter/SSI/wiki/SSI-queue) | Queues hand out the rows of an array and take them back first in, first out. |
+| [reset](https://github.com/imshooter/SSI/wiki/SSI-reset) | One place to put the data of a player back to its start. |
 | [schedule](https://github.com/imshooter/SSI/wiki/SSI-schedule) | Schedules hold a time for each id. |
 | [server](https://github.com/imshooter/SSI/wiki/SSI-server) | The includes of the server. |
 | [string](https://github.com/imshooter/SSI/wiki/SSI-string) | Strings changed in place and compared, beyond the natives of the server. |
