@@ -362,29 +362,58 @@ static stock SSI_StringHexDigitInternal(character) {
 
 stock String_Hash(const string[], bool:ignorecase = false) {
     new
-        hash = 5381
+        hash = 5381,
+        character
     ;
 
-    for (new i; string[i] != EOS; ++i) {
-        new const
-            character = string[i]
-        ;
+    if (ignorecase) {
+        for (new i; (character = string[i]) != EOS; ++i) {
+            hash = hash * 33 ^ (('A' <= character <= 'Z') ? character | 0x20 : character);
+        }
 
-        hash = hash * 33 ^ ((ignorecase && 'A' <= character <= 'Z') ? character | 0x20 : character);
+        return hash;
+    }
+
+    for (new i; (character = string[i]) != EOS; ++i) {
+        hash = hash * 33 ^ character;
     }
 
     return hash;
 }
 
 stock String_ToUpper(string[]) {
-    for (new i; string[i] != EOS; ++i) {
-        string[i] = toupper(string[i]);
+    for (new i, character; (character = string[i]) != EOS; ++i) {
+        if (character < 'a') {
+            continue;
+        }
+
+        if (character <= 'z') {
+            string[i] = character & ~0x20;
+
+            continue;
+        }
+
+        if (character > 127 && character < 256) {
+            string[i] = toupper(character);
+        }
     }
 }
 
 stock String_ToLower(string[]) {
-    for (new i; string[i] != EOS; ++i) {
-        string[i] = tolower(string[i]);
+    for (new i, character; (character = string[i]) != EOS; ++i) {
+        if (character < 'A') {
+            continue;
+        }
+
+        if (character <= 'Z') {
+            string[i] = character | 0x20;
+
+            continue;
+        }
+
+        if (character > 127 && character < 256) {
+            string[i] = tolower(character);
+        }
     }
 }
 
