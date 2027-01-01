@@ -337,6 +337,8 @@ static stock bool:SSI_StringIsTrimmedInternal(character, const chars[]) {
 
     return false;
 }
+ * `%00` stays as it is written, since that byte is the end of a string.
+ *
 
 static stock SSI_StringHexDigitInternal(character) {
     if ('0' <= character <= '9') {
@@ -690,7 +692,7 @@ stock String_UrlDecode(output[], const input[], size = sizeof (output)) {
                 low  = (high == -1) ? -1 : SSI_StringHexDigitInternal(input[i + 1])
             ;
 
-            if (low != -1) {
+            if (low != -1 && (high | low) != 0) {
                 character = high << 4 | low;
                 i += 2;
             }
