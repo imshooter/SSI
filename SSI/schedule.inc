@@ -46,6 +46,7 @@
 
 const SSI@scheduleSlots = SSI_SCHEDULE_SLOTS;
 const SSI@scheduleMask = SSI_SCHEDULE_SLOTS - 1;
+const SSI@scheduleNew = -2;
 
 static stock
     SSI@slot,
@@ -156,7 +157,8 @@ stock bool:SSI@Schedule_Set(next[], prev[], group[], count[], &free, time[], tic
     time[id] = at;
 
     new const
-        slot = ((at - tick[0] > 0) ? at : tick[0] + 1) & (SSI_SCHEDULE_SLOTS - 1)
+        bool:ahead = tick[1] == SSI@scheduleNew || at - tick[0] > 0,
+        slot       = (ahead ? at : tick[0] + 1) & (SSI_SCHEDULE_SLOTS - 1)
     ;
 
     SSI@CollectionGroup_Add(next, prev, group, count, size, SSI_SCHEDULE_SLOTS, slot, id);
@@ -189,6 +191,11 @@ stock bool:SSI@Schedule_Remove(next[], prev[], group[], count[], &free, tick[], 
 stock SSI@Schedule_Due(next[], prev[], group[], count[], const time[], tick[], size, now) {
     __emit(
         load.s.pri tick,
+        add.c 4,
+        load.i,
+        const.alt SSI@scheduleNew,
+        jeq schedule_start,
+        load.s.pri tick,
         load.i,
         load.s.alt now,
         sub,
@@ -201,6 +208,11 @@ stock SSI@Schedule_Due(next[], prev[], group[], count[], const time[], tick[], s
         sub,
         const.alt SSI@scheduleSlots,
         jsleq schedule_slot,
+        jump schedule_start
+    );
+
+schedule_start:
+    __emit(
         load.s.pri now,
         const.alt SSI@scheduleSlots,
         sub,
@@ -355,7 +367,7 @@ stock SSI@Schedule_Clear(next[], prev[], group[], count[], &free, tick[], size) 
         SSI@CollectionGroup_Clear(next, prev, group, count, free, size, SSI_SCHEDULE_SLOTS, slot);
     }
 
-    tick[1] = -1;
+    tick[1] = SSI@scheduleNew;
     tick[2] = 0;
 }
 
@@ -368,7 +380,7 @@ stock SSI@Schedule_Clear(next[], prev[], group[], count[], &free, tick[], size) 
 #define Schedule:%0<%1> \
     SSI_CollectionGroup_Declare(%0,SSI_SCHEDULE_SLOTS,%1), \
     %0@SSI_time[_:(%1)], \
-    %0@SSI_tick[4] = { 0, -1, 0, 0 }
+    %0@SSI_tick[4] = { 0, SSI@scheduleNew, 0, 0 }
 
 /**
  * @brief      Walk the ids due at `now`, taking each out.
