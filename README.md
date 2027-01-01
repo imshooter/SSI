@@ -3,7 +3,7 @@
 [![sampctl](https://img.shields.io/badge/sampctl-SSI-2f2f2f.svg?style=for-the-badge)](https://github.com/imshooter/SSI)
 
 > [!NOTE]
-> Experimental version, already running in production. Made with Claude Opus 5.5.
+> Experimental version, already running in production. Made with Claude Opus 5.5 and 5.6.
 
 SSI is a set of Pawn libraries for open.mp, built the way YSI is, with a core that runs on SA-MP too: collections, iterators, hooks, inline functions, async tasks to `await`, commands, groups and more. Each library is one include that works on its own, and the libraries talk to each other through events, so one can answer another without depending on it.
 
