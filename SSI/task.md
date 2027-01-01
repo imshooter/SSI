@@ -1,6 +1,6 @@
 # task
 
-Functions that run on their own every so many milliseconds, as the tasks of y_timers. A `task` runs from `OnGameModeInit` while the script lives. A `ptask` runs for each player from the moment they connect until they leave.
+Functions that run on their own every so many milliseconds, as the tasks of y_timers. A `task` runs from `OnGameModeInit`, or `OnFilterScriptInit` in a filterscript, while the script lives. A `ptask` runs for each player from the moment they connect until they leave.
 
 ## SSI
 

@@ -9,8 +9,9 @@
 
 /**
  * Functions that run on their own every so many milliseconds, as the tasks of
- * y_timers. A `task` runs from `OnGameModeInit` while the script lives. A
- * `ptask` runs for each player from the moment they connect until they leave.
+ * y_timers. A `task` runs from `OnGameModeInit`, or `OnFilterScriptInit` in a
+ * filterscript, while the script lives. A `ptask` runs for each player from the
+ * moment they connect until they leave.
  *
  *     #include <SSI\task>
  *     #include <SSI\hooks>
@@ -33,7 +34,7 @@
  *
  * - The name is a public of the script, so it can also be called as any
  *   function, and two tasks cannot share it.
- * - The interval is read once, right after `OnGameModeInit`, so it can be any
+ * - The interval is read once, right after the script starts, so it can be any
  *   expression.
  * - Tasks whose intervals are equal, or one a multiple of the other, start
  *   spread over the interval, as in y_timers: three tasks of a second run at
@@ -77,7 +78,7 @@ static stock
 
 /**
  * @brief      Declare a function that runs every `interval` milliseconds from
- *             `OnGameModeInit`.
+ *             the start of the script.
  *
  *     task SaveWorld[60000]() {
  *     }
@@ -179,6 +180,18 @@ static stock bool:SSI_TaskIsGlobalInternal(TimerTask:slot) {
 
 static stock bool:SSI_TaskIsPerPlayerInternal(TimerTask:slot) {
     return slot >= TimerTask:0 && slot < SSI@taskCount && SSI@task[slot][E_TASK_PER_PLAYER];
+}
+
+static stock SSI_TaskBeginInternal() {
+    if (SSI@taskCount != TimerTask:0) {
+        return;
+    }
+
+    SSITk(false);
+
+    if (SSI@taskCount != TimerTask:0) {
+        SetTimer("@SSI_TaskSpread", 0, false);
+    }
 }
 
 static stock SSI_TaskStartInternal(TimerTask:slot, delay) {
@@ -367,19 +380,19 @@ stock bool:SSI@PTask_Resume(TimerTask:slot) {
  * # Calls
  */
 
-hook OnGameModeInit@Task() {
-    if (SSI@taskCount != TimerTask:0) {
+#if defined FILTERSCRIPT
+    hook OnFilterScriptInit@Task() {
+        SSI_TaskBeginInternal();
+
         return 1;
     }
+#else
+    hook OnGameModeInit@Task() {
+        SSI_TaskBeginInternal();
 
-    SSITk(false);
-
-    if (SSI@taskCount != TimerTask:0) {
-        SetTimer("@SSI_TaskSpread", 0, false);
+        return 1;
     }
-
-    return 1;
-}
+#endif
 
 hook OnPlayerConnect@Task(playerid) {
     for (new TimerTask:slot; slot != SSI@taskCount; ++slot) {
