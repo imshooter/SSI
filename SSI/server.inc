@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_SERVER
 
-#define SSI_TAG_TYPES Bar, Command, Crate, Group, Inline, Promise, SpeedCamera, Timer, Zone, DynamicObject, DynamicPickup, DynamicCP, DynamicRaceCP, DynamicMapIcon, DynamicText3D, DynamicArea, DynamicActor
+#define SSI_TAG_TYPES AsyncTask, Bar, Command, Crate, Group, Inline, SpeedCamera, Timer, Zone, DynamicObject, DynamicPickup, DynamicCP, DynamicRaceCP, DynamicMapIcon, DynamicText3D, DynamicArea, DynamicActor
 
 #if !defined CUSTOM_TAG_TYPES
     #define CUSTOM_TAG_TYPES SSI_TAG_TYPES

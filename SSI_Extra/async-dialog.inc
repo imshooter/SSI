@@ -28,17 +28,18 @@
  *         SetPlayerName(playerid, answer[E_ASYNC_DIALOG_INPUTTEXT]);
  *     }
  *
- * - The promise gets the whole answer as its array, read by `await_arr`, and
+ * - The async task gets the whole answer as its array, read by `await_arr`, and
  *   the `await` gives its first cell, the response, as in PawnPlus. A dialog
  *   whose item and text do not matter is waited for with `await` alone,
  *   `if (await Dialog_ShowMessageBoxAsync(...))`.
  * - A new dialog for the same player takes the place of the one waiting: the
- *   old promise is deleted and its function never goes on. So is the function
- *   of a player who leaves, or of a dialog closed with `Dialog_Cancel`.
- * - A dialog whose answer does not matter is shown without `await`: its promise
- *   goes when it is answered.
- * - A dialog that cannot be shown gives a promise done with the response `0`
- *   and the list item `-1`, so an `await` goes on at once.
+ *   old async task is deleted and its function never goes on. So is the
+ *   function of a player who leaves, or of a dialog closed with
+ *   `Dialog_Cancel`.
+ * - A dialog whose answer does not matter is shown without `await`: its async
+ *   task goes when it is answered.
+ * - A dialog that cannot be shown gives an async task done with the response
+ *   `0` and the list item `-1`, so an `await` goes on at once.
  * - `Dialog_ShowPageAsync` splits a long list into pages, with a row for the
  *   next page and one for the page before. The function goes on when a row is
  *   picked, with its place in the whole list.
@@ -100,7 +101,7 @@ enum _:E_ASYNC_DIALOG {
 };
 
 #if SSI_ASYNC_ARRAY_CELLS < E_ASYNC_DIALOG
-    #error SSI_ASYNC_ARRAY_CELLS is below E_ASYNC_DIALOG, so an answer does not fit a promise.
+    #error SSI_ASYNC_ARRAY_CELLS is below E_ASYNC_DIALOG, so an answer does not fit an async task.
 #endif
 
 static enum E_DIALOG_PAGE_DATA {
@@ -123,8 +124,8 @@ static stock
 ;
 
 static stock
-    Promise:SSI@dialogPromise[MAX_PLAYERS] = { INVALID_PROMISE, ... },
-    DialogPage:SSI@dialogPage[MAX_PLAYERS] = { INVALID_DIALOG_PAGE, ... },
+    AsyncTask:SSI@dialogAsyncTask[MAX_PLAYERS] = { INVALID_ASYNC_TASK, ... },
+    DialogPage:SSI@dialogPage[MAX_PLAYERS]     = { INVALID_DIALOG_PAGE, ... },
     SSI@dialogPageData[SSI_DIALOG_PAGES][E_DIALOG_PAGE_DATA]
 ;
 
@@ -139,7 +140,7 @@ static stock
  */
 
 /**
- * @brief      Show a dialog and give the promise of its answer.
+ * @brief      Show a dialog and give the async task of its answer.
  *
  * @param      playerid  The player.
  * @param      style     The style of the dialog.
@@ -149,45 +150,46 @@ static stock
  * @param      button2   The right button, none when empty.
  * @param      ...       Values for `format`.
  *
- * @return     - the promise, made once, that gets the response and the answer,
- *               `0` at once when the player is not connected or the dialog was
- *               not shown
- *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
+ * @return     - the async task, made once, that gets the response and the
+ *               answer, `0` at once when the player is not connected or the
+ *               dialog was not shown
+ *             - `INVALID_ASYNC_TASK` when `MAX_ASYNC_TASKS` exist
  */
-forward Promise:Dialog_ShowAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
+forward AsyncTask:Dialog_ShowAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
 
 /**
  * @brief      `Dialog_ShowAsync` with `DIALOG_STYLE_MSGBOX`.
  */
-forward Promise:Dialog_ShowMessageBoxAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
+forward AsyncTask:Dialog_ShowMessageBoxAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
 
 /**
  * @brief      `Dialog_ShowAsync` with `DIALOG_STYLE_INPUT`.
  */
-forward Promise:Dialog_ShowInputAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
+forward AsyncTask:Dialog_ShowInputAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
 
 /**
  * @brief      `Dialog_ShowAsync` with `DIALOG_STYLE_LIST`.
  */
-forward Promise:Dialog_ShowListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
+forward AsyncTask:Dialog_ShowListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
 
 /**
  * @brief      `Dialog_ShowAsync` with `DIALOG_STYLE_PASSWORD`.
  */
-forward Promise:Dialog_ShowPasswordAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
+forward AsyncTask:Dialog_ShowPasswordAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
 
 /**
  * @brief      `Dialog_ShowAsync` with `DIALOG_STYLE_TABLIST`.
  */
-forward Promise:Dialog_ShowTabListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
+forward AsyncTask:Dialog_ShowTabListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
 
 /**
  * @brief      `Dialog_ShowAsync` with `DIALOG_STYLE_TABLIST_HEADERS`.
  */
-forward Promise:Dialog_ShowTabListHeadersAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
+forward AsyncTask:Dialog_ShowTabListHeadersAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
 
 /**
- * @brief      Show a list split into pages and give the promise of its answer.
+ * @brief      Show a list split into pages and give the async task of its
+ *             answer.
  *
  * `format` is formatted with the values after `rows`, one row a line. With
  * `DIALOG_STYLE_TABLIST_HEADERS` the first line is the header, shown on every
@@ -204,15 +206,15 @@ forward Promise:Dialog_ShowTabListHeadersAsync(playerid, const title[], const fo
  * @param      rows      Rows on each page.
  * @param      ...       Values for `format`.
  *
- * @return     - the promise, made once, that gets the response and the answer,
- *               `0` at once when:
+ * @return     - the async task, made once, that gets the response and the
+ *               answer, `0` at once when:
  *                 + the player is not connected
  *                 + `style` is not a list, or `rows` is below `1`
  *                 + `SSI_DIALOG_PAGES` players have one open
  *                 + the dialog was not shown
- *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
+ *             - `INVALID_ASYNC_TASK` when `MAX_ASYNC_TASKS` exist
  */
-forward Promise:Dialog_ShowPageAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", rows = SSI_DIALOG_PAGE_ROWS, SSI_TAGS:...);
+forward AsyncTask:Dialog_ShowPageAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", rows = SSI_DIALOG_PAGE_ROWS, SSI_TAGS:...);
 
 /**
  * @brief      Close the dialog of a player that waits for an answer. The
@@ -241,7 +243,7 @@ forward bool:Dialog_IsWaiting(playerid);
 
 native SSI@DialogFormat(output[], size = sizeof (output), const format[], SSI_TAGS:...) = format;
 
-static stock SSI_DialogAnswerInternal(Promise:promise, response, listitem, const inputtext[]) {
+static stock SSI_DialogAnswerInternal(AsyncTask:asyncTask, response, listitem, const inputtext[]) {
     new
         answer[E_ASYNC_DIALOG]
     ;
@@ -250,17 +252,17 @@ static stock SSI_DialogAnswerInternal(Promise:promise, response, listitem, const
     answer[E_ASYNC_DIALOG_LISTITEM] = listitem;
     strcat(answer[E_ASYNC_DIALOG_INPUTTEXT], inputtext, SSI_DIALOG_INPUT_LENGTH);
 
-    if (!Promise_SetResultArray(promise, answer)) {
-        Promise_SetResult(promise, 0);
+    if (!AsyncTask_SetResultArray(asyncTask, answer)) {
+        AsyncTask_SetResult(asyncTask, 0);
     }
 }
 
 static stock SSI_DialogForgetInternal(playerid) {
-    Promise_Delete(SSI@dialogPromise[playerid]);
+    AsyncTask_Delete(SSI@dialogAsyncTask[playerid]);
     Collection_Remove(DialogPage, SSI@dialogPage[playerid]);
 
-    SSI@dialogPromise[playerid] = INVALID_PROMISE;
-    SSI@dialogPage[playerid]    = INVALID_DIALOG_PAGE;
+    SSI@dialogAsyncTask[playerid] = INVALID_ASYNC_TASK;
+    SSI@dialogPage[playerid]      = INVALID_DIALOG_PAGE;
 }
 
 static stock bool:SSI_DialogShowInternal(playerid, DIALOG_STYLE:style, const title[], const body[], const button1[], const button2[]) {
@@ -393,19 +395,19 @@ static stock bool:SSI_DialogPageTurnInternal(playerid, DialogPage:page, listitem
  * # External
  */
 
-stock Promise:Dialog_ShowAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
+stock AsyncTask:Dialog_ShowAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
     new const
-        Promise:promise = Promise_New(true)
+        AsyncTask:asyncTask = AsyncTask_New(true)
     ;
 
-    if (promise == INVALID_PROMISE) {
-        return INVALID_PROMISE;
+    if (asyncTask == INVALID_ASYNC_TASK) {
+        return INVALID_ASYNC_TASK;
     }
 
     if (!IsPlayerConnected(playerid)) {
-        SSI_DialogAnswerInternal(promise, 0, -1, "");
+        SSI_DialogAnswerInternal(asyncTask, 0, -1, "");
 
-        return promise;
+        return asyncTask;
     }
 
     new
@@ -428,52 +430,52 @@ stock Promise:Dialog_ShowAsync(playerid, DIALOG_STYLE:style, const title[], cons
     }
 
     if (!shown) {
-        SSI_DialogAnswerInternal(promise, 0, -1, "");
+        SSI_DialogAnswerInternal(asyncTask, 0, -1, "");
 
-        return promise;
+        return asyncTask;
     }
 
     SSI_DialogForgetInternal(playerid);
-    SSI@dialogPromise[playerid] = promise;
+    SSI@dialogAsyncTask[playerid] = asyncTask;
 
-    return promise;
+    return asyncTask;
 }
 
-stock Promise:Dialog_ShowMessageBoxAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
+stock AsyncTask:Dialog_ShowMessageBoxAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
     return Dialog_ShowAsync(playerid, DIALOG_STYLE_MSGBOX, title, format, button1, button2, ___(5));
 }
 
-stock Promise:Dialog_ShowInputAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
+stock AsyncTask:Dialog_ShowInputAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
     return Dialog_ShowAsync(playerid, DIALOG_STYLE_INPUT, title, format, button1, button2, ___(5));
 }
 
-stock Promise:Dialog_ShowListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
+stock AsyncTask:Dialog_ShowListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
     return Dialog_ShowAsync(playerid, DIALOG_STYLE_LIST, title, format, button1, button2, ___(5));
 }
 
-stock Promise:Dialog_ShowPasswordAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
+stock AsyncTask:Dialog_ShowPasswordAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
     return Dialog_ShowAsync(playerid, DIALOG_STYLE_PASSWORD, title, format, button1, button2, ___(5));
 }
 
-stock Promise:Dialog_ShowTabListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
+stock AsyncTask:Dialog_ShowTabListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
     return Dialog_ShowAsync(playerid, DIALOG_STYLE_TABLIST, title, format, button1, button2, ___(5));
 }
 
-stock Promise:Dialog_ShowTabListHeadersAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
+stock AsyncTask:Dialog_ShowTabListHeadersAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
     return Dialog_ShowAsync(playerid, DIALOG_STYLE_TABLIST_HEADERS, title, format, button1, button2, ___(5));
 }
 
-stock Promise:Dialog_ShowPageAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", rows = SSI_DIALOG_PAGE_ROWS, SSI_TAGS:...) {
+stock AsyncTask:Dialog_ShowPageAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", rows = SSI_DIALOG_PAGE_ROWS, SSI_TAGS:...) {
     static
         body[SSI_DIALOG_PAGE_BODY]
     ;
 
     new const
-        Promise:promise = Promise_New(true)
+        AsyncTask:asyncTask = AsyncTask_New(true)
     ;
 
-    if (promise == INVALID_PROMISE) {
-        return INVALID_PROMISE;
+    if (asyncTask == INVALID_ASYNC_TASK) {
+        return INVALID_ASYNC_TASK;
     }
 
     new const
@@ -482,9 +484,9 @@ stock Promise:Dialog_ShowPageAsync(playerid, DIALOG_STYLE:style, const title[], 
     ;
 
     if (page == INVALID_DIALOG_PAGE) {
-        SSI_DialogAnswerInternal(promise, 0, -1, "");
+        SSI_DialogAnswerInternal(asyncTask, 0, -1, "");
 
-        return promise;
+        return asyncTask;
     }
 
     if (numargs() == 7) {
@@ -513,16 +515,16 @@ stock Promise:Dialog_ShowPageAsync(playerid, DIALOG_STYLE:style, const title[], 
 
     if (!SSI_DialogPageShowInternal(playerid, page)) {
         Collection_Remove(DialogPage, page);
-        SSI_DialogAnswerInternal(promise, 0, -1, "");
+        SSI_DialogAnswerInternal(asyncTask, 0, -1, "");
 
-        return promise;
+        return asyncTask;
     }
 
     SSI_DialogForgetInternal(playerid);
-    SSI@dialogPromise[playerid] = promise;
-    SSI@dialogPage[playerid]    = page;
+    SSI@dialogAsyncTask[playerid] = asyncTask;
+    SSI@dialogPage[playerid]      = page;
 
-    return promise;
+    return asyncTask;
 }
 
 stock bool:Dialog_Cancel(playerid) {
@@ -550,7 +552,7 @@ stock bool:Dialog_IsWaiting(playerid) {
         return false;
     }
 
-    return Promise_IsValid(SSI@dialogPromise[playerid]);
+    return AsyncTask_IsValid(SSI@dialogAsyncTask[playerid]);
 }
 
 /**
@@ -577,8 +579,8 @@ hook OnDialogResponse(playerid, dialogid, response, listitem, inputtext[]) {
     }
 
     new const
-        Promise:promise = SSI@dialogPromise[playerid],
-        DialogPage:page = SSI@dialogPage[playerid]
+        AsyncTask:asyncTask = SSI@dialogAsyncTask[playerid],
+        DialogPage:page     = SSI@dialogPage[playerid]
     ;
 
     new
@@ -595,8 +597,8 @@ hook OnDialogResponse(playerid, dialogid, response, listitem, inputtext[]) {
         SSI@dialogPage[playerid] = INVALID_DIALOG_PAGE;
     }
 
-    SSI@dialogPromise[playerid] = INVALID_PROMISE;
-    SSI_DialogAnswerInternal(promise, response, row, inputtext);
+    SSI@dialogAsyncTask[playerid] = INVALID_ASYNC_TASK;
+    SSI_DialogAnswerInternal(asyncTask, response, row, inputtext);
 
     return ~1;
 }

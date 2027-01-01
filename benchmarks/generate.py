@@ -884,7 +884,7 @@ Run() {
 
 def tasks():
     text = head('SSI', '#include <SSI\\async>')
-    text += ASYNC_RUN.substitute(tag='Promise', new='Promise_New', delete='Promise_Delete', wait='Promise_Await', answer='Promise_SetResult(task, 1);\n            Promise_Delete(task);')
+    text += ASYNC_RUN.substitute(tag='AsyncTask', new='AsyncTask_New', delete='AsyncTask_Delete', wait='AsyncTask_Await', answer='AsyncTask_SetResult(task, 1);\n            AsyncTask_Delete(task);')
     write('async_ssi', text + FIRST + MAIN + START)
 
     # PawnPlus deletes a task itself once its answer was taken.

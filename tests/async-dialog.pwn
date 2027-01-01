@@ -84,10 +84,10 @@ hook OnPlayerConnect(playerid) {
 
 test AnswerIsAwaited() {
     AskName(gBot);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     Answer(gBot, 1, 3, "Tommy");
     ASSERT_LOG({1, 3});
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
 }
 
 test CancelGivesZero() {
@@ -99,7 +99,7 @@ test CancelGivesZero() {
 test NewDialogTakesThePlace() {
     AskFirst(gBot);
     AskSecond(gBot);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     Answer(gBot, 1, 0, "");
     ASSERT_LOG({201});
 }
@@ -113,18 +113,18 @@ test StyleHelpersAndWaiting() {
     AskList(gBot);
     Answer(gBot, 1, 2, "c");
     ASSERT_LOG({12});
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
 }
 
 test CancelDropsTheFunction() {
     AskAmount(gBot);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     ASSERT(Dialog_Cancel(gBot));
     ASSERT_FALSE(Dialog_IsWaiting(gBot));
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
     ASSERT_FALSE(Dialog_Cancel(gBot));
     Answer(gBot, 1, 0, "5");
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
 }
 
 Check(DIALOG_STYLE:want, const wanted[]) {
@@ -146,7 +146,7 @@ Check(DIALOG_STYLE:want, const wanted[]) {
     ASSERT(Dialog_IsWaiting(gBot));
 }
 
-Promise:ShowStyle(DIALOG_STYLE:style, const name[]) {
+AsyncTask:ShowStyle(DIALOG_STYLE:style, const name[]) {
     new const
         number = 7,
         Float:value = 1.5
@@ -181,19 +181,19 @@ test EveryStyle() {
         ;
 
         new const
-            Promise:promise = ShowStyle(style, "ab")
+            AsyncTask:asyncTask = ShowStyle(style, "ab")
         ;
 
-        Promise_Keep(promise);
+        AsyncTask_Keep(asyncTask);
         Check(style, "ab 7 1.5");
         Answer(gBot, 1, _:style, "typed");
         ASSERT_FALSE(Dialog_IsWaiting(gBot));
 
-        Promise_GetResultArray(promise, answer);
+        AsyncTask_GetResultArray(asyncTask, answer);
         ASSERT_EQ(answer[E_ASYNC_DIALOG_RESPONSE], 1);
         ASSERT_EQ(answer[E_ASYNC_DIALOG_LISTITEM], _:style);
         ASSERT_SAME(answer[E_ASYNC_DIALOG_INPUTTEXT], "typed");
-        Promise_Delete(promise);
+        AsyncTask_Delete(asyncTask);
     }
 }
 
@@ -206,15 +206,15 @@ test BodyWithoutValues() {
 test NotConnectedGoesOnAtOnce() {
     AskName(MAX_PLAYERS - 1);
     ASSERT_LOG({0, -1});
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
 }
 
 test LeavingDropsTheFunction() {
     AskName(gBot);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     CallLocalFunction("OnPlayerDisconnect", "ii", gBot, 0);
-    ASSERT_EQ(Promise_Waiting(), 0);
-    ASSERT_EQ(Promise_Count(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Count(), 0);
 }
 
 main() {

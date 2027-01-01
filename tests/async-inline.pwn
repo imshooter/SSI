@@ -12,8 +12,8 @@
  */
 
 static
-    Promise:gPromise = INVALID_PROMISE,
-    Promise:gSecond = INVALID_PROMISE,
+    AsyncTask:gAsyncTask = INVALID_ASYNC_TASK,
+    AsyncTask:gSecond = INVALID_ASYNC_TASK,
     Inline:gClosure
 ;
 
@@ -40,10 +40,10 @@ Later(base) {
 
     inline OnCall(value, text[16]) {
         Test_Log(value);
-        Test_Log(Promise_Await(gPromise) + captured + value);
+        Test_Log(AsyncTask_Await(gAsyncTask) + captured + value);
         Test_Log(strlen(text));
         Test_Log(cells[2]);
-        Test_Log(Promise_Await(gSecond) + base);
+        Test_Log(AsyncTask_Await(gSecond) + base);
     }
 
     Keep(using inline OnCall);
@@ -52,7 +52,7 @@ Later(base) {
 Now(base) {
     inline OnCall(value, text[16]) {
         Test_Log(value);
-        Test_Log(Promise_Await(gPromise) + base + value);
+        Test_Log(AsyncTask_Await(gAsyncTask) + base + value);
         Test_Log(text[3]);
     }
 
@@ -61,33 +61,33 @@ Now(base) {
 }
 
 test InlineOutlivesItsFunction() {
-    gPromise = Promise_New();
-    gSecond = Promise_New();
+    gAsyncTask = AsyncTask_New();
+    gSecond = AsyncTask_New();
     Later(5);
     ASSERT_EQ(Inline_CallOnce(gClosure, 3, "sevens"), 0);
     ASSERT_LOG({3});
-    ASSERT_EQ(Promise_Waiting(), 1);
-    Promise_SetResult(gPromise, 1000);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
+    AsyncTask_SetResult(gAsyncTask, 1000);
     ASSERT_LOG({1013, 6, 33});
-    Promise_SetResult(gSecond, 50);
+    AsyncTask_SetResult(gSecond, 50);
     ASSERT_LOG({55});
-    ASSERT_EQ(Promise_Waiting(), 0);
-    Promise_Delete(gPromise);
-    Promise_Delete(gSecond);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
+    AsyncTask_Delete(gAsyncTask);
+    AsyncTask_Delete(gSecond);
 }
 
 test InlineInsideItsFunction() {
-    gPromise = Promise_New();
+    gAsyncTask = AsyncTask_New();
     Now(9);
     ASSERT_LOG({4, 100, 200});
-    Promise_SetResult(gPromise, 1000);
+    AsyncTask_SetResult(gAsyncTask, 1000);
     ASSERT_LOG({1013, 'r'});
-    Promise_Delete(gPromise);
+    AsyncTask_Delete(gAsyncTask);
 }
 
 test InlineCountAfterWaits() {
     ASSERT_EQ(Inline_Count(), 0);
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
 }
 
 main() {

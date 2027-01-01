@@ -169,10 +169,10 @@ test PlainDialogTakesThePlace() {
     AskRow(DIALOG_STYLE_LIST, "", 25, 10);
 
     new const
-        Promise:promise = Dialog_ShowListAsync(gBot, "Plain", "a\nb\nc", "Pick")
+        AsyncTask:asyncTask = Dialog_ShowListAsync(gBot, "Plain", "a\nb\nc", "Pick")
     ;
 
-    Promise_Keep(promise);
+    AsyncTask_Keep(asyncTask);
     Answer(1, 10);
     ASSERT_EQ(gAnswers, 6);
 
@@ -180,9 +180,9 @@ test PlainDialogTakesThePlace() {
         answer[E_ASYNC_DIALOG]
     ;
 
-    Promise_GetResultArray(promise, answer);
+    AsyncTask_GetResultArray(asyncTask, answer);
     ASSERT_EQ(answer[E_ASYNC_DIALOG_LISTITEM], 10);
-    Promise_Delete(promise);
+    AsyncTask_Delete(asyncTask);
 }
 
 test PagesAreGivenBack() {
@@ -200,7 +200,7 @@ test PagesAreGivenBack() {
     }
 
     ASSERT_EQ(gAnswers, 6);
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
 }
 
 test ValuesInTheRows() {

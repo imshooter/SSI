@@ -45,10 +45,10 @@ bool:IsRefused(const hash[], at = 0, character = 0) {
     }
 
     new const
-        Promise:promise = BCrypt_CheckAsync("secret", broken)
+        AsyncTask:asyncTask = BCrypt_CheckAsync("secret", broken)
     ;
 
-    return Promise_IsDone(promise) && Promise_Result(promise) == 0;
+    return AsyncTask_IsDone(asyncTask) && AsyncTask_Result(asyncTask) == 0;
 }
 
 test BrokenHashesAnswerAtOnce() {
@@ -68,8 +68,8 @@ test BrokenHashesAnswerAtOnce() {
 }
 
 test CostsOutOfRangeAnswerAtOnce() {
-    ASSERT(Promise_IsDone(BCrypt_HashAsync("secret", 3)));
-    ASSERT(Promise_IsDone(BCrypt_HashAsync("secret", 32)));
+    ASSERT(AsyncTask_IsDone(BCrypt_HashAsync("secret", 3)));
+    ASSERT(AsyncTask_IsDone(BCrypt_HashAsync("secret", 32)));
 }
 
 test EveryHashIsRead() {
@@ -93,7 +93,7 @@ test EveryHashIsRead() {
 }
 
 test NothingIsLeft() {
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
 }
 
 main() {

@@ -39,16 +39,16 @@
  *     }
  *
  * - A move gives `1` when the object reaches the place it was sent to. When it
- *   is stopped, moved somewhere else or destroyed before that, the promise is
- *   deleted and the function never goes on.
+ *   is stopped, moved somewhere else or destroyed before that, the async task
+ *   is deleted and the function never goes on.
  * - An edit gives its last answer, saved or cancelled. What happens in between
  *   comes in `OnPlayerEditDynamicObject`, as always.
  * - A selection gives the object, its model and where it was hit.
  * - A player edits or selects one thing at a time: a new edit or selection
- *   deletes the promise of the old one, and so does leaving.
- * - A move keeps its promise in the object's own streamer data, under a key of
- *   its own, so `E_STREAMER_EXTRA_ID` stays free.
- * - `Streamer_DestroyAllItems` does not delete the promises of the objects:
+ *   deletes the async task of the old one, and so does leaving.
+ * - A move keeps its async task in the object's own streamer data, under a key
+ *   of its own, so `E_STREAMER_EXTRA_ID` stays free.
+ * - `Streamer_DestroyAllItems` does not delete the async tasks of the objects:
  *   destroy them one by one, or wait with an owner, as `await<playerid>`.
  */
 
@@ -81,7 +81,7 @@ static enum {
 };
 
 static stock
-    Promise:SSI@objectPromise[MAX_PLAYERS] = { INVALID_PROMISE, ... },
+    AsyncTask:SSI@objectAsyncTask[MAX_PLAYERS] = { INVALID_ASYNC_TASK, ... },
     STREAMER_TAG_OBJECT:SSI@objectEdited[MAX_PLAYERS],
     SSI@objectEditing
 ;
@@ -91,7 +91,7 @@ static stock
  */
 
 /**
- * @brief      Move an object, and give the promise of its arrival.
+ * @brief      Move an object, and give the async task of its arrival.
  *
  * @param      objectid  The object.
  * @param      x         Where to, on the x axis.
@@ -102,38 +102,38 @@ static stock
  * @param      ry        The rotation on the y axis, `-1000.0` to keep it.
  * @param      rz        The rotation on the z axis, `-1000.0` to keep it.
  *
- * @return     - the promise, made once, that gets `1` when the object arrives,
- *               `0` at once when it does not exist, is attached or `speed` is
- *               `0.0`
- *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
+ * @return     - the async task, made once, that gets `1` when the object
+ *               arrives, `0` at once when it does not exist, is attached or
+ *               `speed` is `0.0`
+ *             - `INVALID_ASYNC_TASK` when `MAX_ASYNC_TASKS` exist
  */
-forward Promise:DynamicObject_MoveAsync(STREAMER_TAG_OBJECT:objectid, Float:x, Float:y, Float:z, Float:speed, Float:rx = -1000.0, Float:ry = -1000.0, Float:rz = -1000.0);
+forward AsyncTask:DynamicObject_MoveAsync(STREAMER_TAG_OBJECT:objectid, Float:x, Float:y, Float:z, Float:speed, Float:rx = -1000.0, Float:ry = -1000.0, Float:rz = -1000.0);
 
 /**
- * @brief      Let a player edit an object, and give the promise of the last
+ * @brief      Let a player edit an object, and give the async task of the last
  *             answer.
  *
  * @param      playerid  The player.
  * @param      objectid  The object.
  *
- * @return     - the promise, made once, that gets an `E_ASYNC_OBJECT_EDIT` as
- *               its array, `EDIT_RESPONSE_CANCEL` at once when the player is
+ * @return     - the async task, made once, that gets an `E_ASYNC_OBJECT_EDIT`
+ *               as its array, `EDIT_RESPONSE_CANCEL` at once when the player is
  *               not connected or the object does not exist
- *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
+ *             - `INVALID_ASYNC_TASK` when `MAX_ASYNC_TASKS` exist
  */
-forward Promise:DynamicObject_EditAsync(playerid, STREAMER_TAG_OBJECT:objectid);
+forward AsyncTask:DynamicObject_EditAsync(playerid, STREAMER_TAG_OBJECT:objectid);
 
 /**
- * @brief      Let a player select an object, and give the promise of it.
+ * @brief      Let a player select an object, and give the async task of it.
  *
  * @param      playerid  The player.
  *
- * @return     - the promise, made once, that gets an `E_ASYNC_OBJECT_SELECT` as
- *               its array, the object `0` at once when the player is not
+ * @return     - the async task, made once, that gets an `E_ASYNC_OBJECT_SELECT`
+ *               as its array, the object `0` at once when the player is not
  *               connected
- *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
+ *             - `INVALID_ASYNC_TASK` when `MAX_ASYNC_TASKS` exist
  */
-forward Promise:DynamicObject_SelectAsync(playerid);
+forward AsyncTask:DynamicObject_SelectAsync(playerid);
 
 /**
  * # Internal
@@ -141,23 +141,23 @@ forward Promise:DynamicObject_SelectAsync(playerid);
 
 native SSI@ObjectSelecting(playerid) = SelectObject;
 
-static stock Promise:SSI_ObjectMoveTakeInternal(STREAMER_TAG_OBJECT:objectid) {
+static stock AsyncTask:SSI_ObjectMoveTakeInternal(STREAMER_TAG_OBJECT:objectid) {
     if (!Streamer_HasIntData(STREAMER_TYPE_OBJECT, objectid, SSI_ASYNC_OBJECT_MOVE)) {
-        return INVALID_PROMISE;
+        return INVALID_ASYNC_TASK;
     }
 
     new const
-        Promise:promise = Promise:Streamer_GetIntData(STREAMER_TYPE_OBJECT, objectid, SSI_ASYNC_OBJECT_MOVE)
+        AsyncTask:asyncTask = AsyncTask:Streamer_GetIntData(STREAMER_TYPE_OBJECT, objectid, SSI_ASYNC_OBJECT_MOVE)
     ;
 
     Streamer_RemoveIntData(STREAMER_TYPE_OBJECT, objectid, SSI_ASYNC_OBJECT_MOVE);
 
-    return promise;
+    return asyncTask;
 }
 
-static stock Promise:SSI_ObjectPlayerTakeInternal(playerid) {
+static stock AsyncTask:SSI_ObjectPlayerTakeInternal(playerid) {
     new const
-        Promise:promise = SSI@objectPromise[playerid]
+        AsyncTask:asyncTask = SSI@objectAsyncTask[playerid]
     ;
 
     if (SSI@objectEdited[playerid] != SSI_ASYNC_OBJECT_NONE) {
@@ -165,92 +165,92 @@ static stock Promise:SSI_ObjectPlayerTakeInternal(playerid) {
         --SSI@objectEditing;
     }
 
-    SSI@objectPromise[playerid] = INVALID_PROMISE;
+    SSI@objectAsyncTask[playerid] = INVALID_ASYNC_TASK;
 
-    return promise;
+    return asyncTask;
 }
 
 /**
  * # External
  */
 
-stock Promise:DynamicObject_MoveAsync(STREAMER_TAG_OBJECT:objectid, Float:x, Float:y, Float:z, Float:speed, Float:rx = -1000.0, Float:ry = -1000.0, Float:rz = -1000.0) {
+stock AsyncTask:DynamicObject_MoveAsync(STREAMER_TAG_OBJECT:objectid, Float:x, Float:y, Float:z, Float:speed, Float:rx = -1000.0, Float:ry = -1000.0, Float:rz = -1000.0) {
     new const
-        Promise:promise = Promise_New(true)
+        AsyncTask:asyncTask = AsyncTask_New(true)
     ;
 
-    if (promise == INVALID_PROMISE) {
-        return INVALID_PROMISE;
+    if (asyncTask == INVALID_ASYNC_TASK) {
+        return INVALID_ASYNC_TASK;
     }
 
     MoveDynamicObject(objectid, x, y, z, speed, rx, ry, rz);
 
     if (speed == 0.0) {
-        Promise_SetResult(promise, 0);
+        AsyncTask_SetResult(asyncTask, 0);
 
-        return promise;
+        return asyncTask;
     }
 
     if (!IsDynamicObjectMoving(objectid)) {
-        Promise_SetResult(promise, 0);
+        AsyncTask_SetResult(asyncTask, 0);
 
-        return promise;
+        return asyncTask;
     }
 
-    Streamer_SetIntData(STREAMER_TYPE_OBJECT, objectid, SSI_ASYNC_OBJECT_MOVE, _:promise);
+    Streamer_SetIntData(STREAMER_TYPE_OBJECT, objectid, SSI_ASYNC_OBJECT_MOVE, _:asyncTask);
 
-    return promise;
+    return asyncTask;
 }
 
-stock Promise:DynamicObject_EditAsync(playerid, STREAMER_TAG_OBJECT:objectid) {
+stock AsyncTask:DynamicObject_EditAsync(playerid, STREAMER_TAG_OBJECT:objectid) {
     new const
-        Promise:promise = Promise_New(true)
+        AsyncTask:asyncTask = AsyncTask_New(true)
     ;
 
-    if (promise == INVALID_PROMISE) {
-        return INVALID_PROMISE;
+    if (asyncTask == INVALID_ASYNC_TASK) {
+        return INVALID_ASYNC_TASK;
     }
 
     if (!IsPlayerConnected(playerid)) {
-        Promise_SetResult(promise, _:EDIT_RESPONSE_CANCEL);
+        AsyncTask_SetResult(asyncTask, _:EDIT_RESPONSE_CANCEL);
 
-        return promise;
+        return asyncTask;
     }
 
     if (!EditDynamicObject(playerid, objectid)) {
-        Promise_SetResult(promise, _:EDIT_RESPONSE_CANCEL);
+        AsyncTask_SetResult(asyncTask, _:EDIT_RESPONSE_CANCEL);
 
-        return promise;
+        return asyncTask;
     }
 
-    Promise_Delete(SSI_ObjectPlayerTakeInternal(playerid));
+    AsyncTask_Delete(SSI_ObjectPlayerTakeInternal(playerid));
 
-    SSI@objectPromise[playerid] = promise;
-    SSI@objectEdited[playerid]  = objectid;
+    SSI@objectAsyncTask[playerid] = asyncTask;
+    SSI@objectEdited[playerid]    = objectid;
     ++SSI@objectEditing;
 
-    return promise;
+    return asyncTask;
 }
 
-stock Promise:DynamicObject_SelectAsync(playerid) {
+stock AsyncTask:DynamicObject_SelectAsync(playerid) {
     new const
-        Promise:promise = Promise_New(true)
+        AsyncTask:asyncTask = AsyncTask_New(true)
     ;
 
-    if (promise == INVALID_PROMISE) {
-        return INVALID_PROMISE;
+    if (asyncTask == INVALID_ASYNC_TASK) {
+        return INVALID_ASYNC_TASK;
     }
 
     if (!SSI@ObjectSelecting(playerid)) {
-        Promise_SetResult(promise, 0);
+        AsyncTask_SetResult(asyncTask, 0);
 
-        return promise;
+        return asyncTask;
     }
 
-    Promise_Delete(SSI_ObjectPlayerTakeInternal(playerid));
-    SSI@objectPromise[playerid] = promise;
+    AsyncTask_Delete(SSI_ObjectPlayerTakeInternal(playerid));
+    SSI@objectAsyncTask[playerid] = asyncTask;
 
-    return promise;
+    return asyncTask;
 }
 
 /**
@@ -258,7 +258,7 @@ stock Promise:DynamicObject_SelectAsync(playerid) {
  */
 
 hook OnDynamicObjectMoved(STREAMER_TAG_OBJECT:objectid) {
-    Promise_SetResult(SSI_ObjectMoveTakeInternal(objectid), 1);
+    AsyncTask_SetResult(SSI_ObjectMoveTakeInternal(objectid), 1);
 
     return 1;
 }
@@ -273,7 +273,7 @@ hook OnPlayerEditDynamicObject(playerid, STREAMER_TAG_OBJECT:objectid, response,
     }
 
     new const
-        Promise:promise = SSI_ObjectPlayerTakeInternal(playerid)
+        AsyncTask:asyncTask = SSI_ObjectPlayerTakeInternal(playerid)
     ;
 
     new
@@ -288,8 +288,8 @@ hook OnPlayerEditDynamicObject(playerid, STREAMER_TAG_OBJECT:objectid, response,
     answer[E_ASYNC_OBJECT_EDIT_RY]       = ry;
     answer[E_ASYNC_OBJECT_EDIT_RZ]       = rz;
 
-    if (!Promise_SetResultArray(promise, answer)) {
-        Promise_SetResult(promise, _:EDIT_RESPONSE_CANCEL);
+    if (!AsyncTask_SetResultArray(asyncTask, answer)) {
+        AsyncTask_SetResult(asyncTask, _:EDIT_RESPONSE_CANCEL);
     }
 
     return 1;
@@ -301,7 +301,7 @@ hook OnPlayerSelectDynamicObject(playerid, STREAMER_TAG_OBJECT:objectid, modelid
     }
 
     new const
-        Promise:promise = SSI_ObjectPlayerTakeInternal(playerid)
+        AsyncTask:asyncTask = SSI_ObjectPlayerTakeInternal(playerid)
     ;
 
     new
@@ -314,40 +314,40 @@ hook OnPlayerSelectDynamicObject(playerid, STREAMER_TAG_OBJECT:objectid, modelid
     answer[E_ASYNC_OBJECT_SELECT_Y]     = y;
     answer[E_ASYNC_OBJECT_SELECT_Z]     = z;
 
-    if (!Promise_SetResultArray(promise, answer)) {
-        Promise_SetResult(promise, 0);
+    if (!AsyncTask_SetResultArray(asyncTask, answer)) {
+        AsyncTask_SetResult(asyncTask, 0);
     }
 
     return 1;
 }
 
 hook OnPlayerDisconnect(playerid, reason) {
-    Promise_Delete(SSI_ObjectPlayerTakeInternal(playerid));
+    AsyncTask_Delete(SSI_ObjectPlayerTakeInternal(playerid));
 
     return 1;
 }
 
 hook native MoveDynamicObject(STREAMER_TAG_OBJECT:objectid, Float:x, Float:y, Float:z, Float:speed, Float:rx, Float:ry, Float:rz) {
     if (speed != 0.0) {
-        Promise_Delete(SSI_ObjectMoveTakeInternal(objectid));
+        AsyncTask_Delete(SSI_ObjectMoveTakeInternal(objectid));
     }
 
     return MoveDynamicObject(objectid, x, y, z, speed, rx, ry, rz);
 }
 
 hook native StopDynamicObject(STREAMER_TAG_OBJECT:objectid) {
-    Promise_Delete(SSI_ObjectMoveTakeInternal(objectid));
+    AsyncTask_Delete(SSI_ObjectMoveTakeInternal(objectid));
 
     return StopDynamicObject(objectid);
 }
 
 hook native DestroyDynamicObject(STREAMER_TAG_OBJECT:objectid) {
-    Promise_Delete(SSI_ObjectMoveTakeInternal(objectid));
+    AsyncTask_Delete(SSI_ObjectMoveTakeInternal(objectid));
 
     if (SSI@objectEditing != 0) {
         foreach (new i : Character) {
             if (SSI@objectEdited[i] == objectid) {
-                Promise_Delete(SSI_ObjectPlayerTakeInternal(i));
+                AsyncTask_Delete(SSI_ObjectPlayerTakeInternal(i));
             }
         }
     }

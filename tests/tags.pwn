@@ -34,9 +34,9 @@ test EveryTagIsTaken() {
     ASSERT_EQ(group, Group:8);
 }
 
-test PromiseKeepsTaggedValues() {
+test TaskKeepsTaggedValues() {
     new const
-        Promise:promise = Promise_New()
+        AsyncTask:asyncTask = AsyncTask_New()
     ;
 
     new
@@ -44,9 +44,9 @@ test PromiseKeepsTaggedValues() {
         House:kept[2]
     ;
 
-    ASSERT(Promise_SetResultArray(promise, houses));
-    ASSERT_EQ(Promise_GetResultArray(promise, kept), 2);
+    ASSERT(AsyncTask_SetResultArray(asyncTask, houses));
+    ASSERT_EQ(AsyncTask_GetResultArray(asyncTask, kept), 2);
     ASSERT_EQ(kept[0], House:3);
     ASSERT_EQ(kept[1], House:4);
-    Promise_Delete(promise);
+    AsyncTask_Delete(asyncTask);
 }

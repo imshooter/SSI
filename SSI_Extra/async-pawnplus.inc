@@ -8,7 +8,7 @@
 #include <SSI\async>
 
 /**
- * Tasks of PawnPlus waited for as promises, for a script that has both:
+ * Tasks of PawnPlus waited for as async tasks, for a script that has both:
  *
  *     #include <SSI_Extra\async-pawnplus>
  *
@@ -23,17 +23,18 @@
  *         SendClientMessage(playerid, -1, "Hello, %s!", name);
  *     }
  *
- * - A task becomes a promise where a promise is expected: in an `await`, an
- *   assignment or an argument. `Promise_All` and `Promise_Any` take promises in
- *   variables, `new Promise:promise = FetchName(characterid);`.
+ * - A task becomes an async task where an async task is expected: in an
+ *   `await`, an assignment or an argument. `AsyncTask_All` and `AsyncTask_Any`
+ *   take async tasks in variables,
+ *   `new AsyncTask:asyncTask = FetchName(characterid);`.
  * - The result is a cell, an array or a string, of at most
  *   `SSI_ASYNC_ARRAY_CELLS` cells.
- * - A task that fails deletes its promise, so the function waiting for it never
- *   goes on. Neither does one waiting for a task that was deleted.
+ * - A task that fails deletes its async task, so the function waiting for it
+ *   never goes on. Neither does one waiting for a task that was deleted.
  * - `await`, `async` and `return async` are those of SSI even with
  *   `PP_SYNTAX_AWAIT` and `PP_SYNTAX_ASYNC`, so an `async` function of the
- *   script gives a `Promise:`. The functions of PawnPlus, as `task_await`, and
- *   its other syntax stay as they are.
+ *   script gives an `AsyncTask:`. The functions of PawnPlus, as `task_await`,
+ *   and its other syntax stay as they are.
  * - Include this, or PawnPlus, before `SSI\async`.
  */
 
@@ -42,24 +43,24 @@
  */
 
 /**
- * @brief      Make a promise, made once, that gets the result of a task.
+ * @brief      Make an async task, made once, that gets the result of a task.
  *
  * @param      task  The task.
  *
- * @return     - the promise
- *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
+ * @return     - the async task
+ *             - `INVALID_ASYNC_TASK` when `MAX_ASYNC_TASKS` exist
  */
-forward Promise:operator=(Task:task);
+forward AsyncTask:operator=(Task:task);
 
 /**
  * # Internal
  */
 
-forward @SSI_AsyncPawnPlus(Promise:promise, Task:task);
+forward @SSI_AsyncPawnPlus(AsyncTask:asyncTask, Task:task);
 
-static stock SSI_AsyncPawnPlusInternal(Promise:promise, Task:task) {
+static stock SSI_AsyncPawnPlusInternal(AsyncTask:asyncTask, Task:task) {
     if (task_faulted(task)) {
-        Promise_Delete(promise);
+        AsyncTask_Delete(asyncTask);
 
         return;
     }
@@ -72,29 +73,29 @@ static stock SSI_AsyncPawnPlusInternal(Promise:promise, Task:task) {
         size = task_get_result_arr(task, cells)
     ;
 
-    if (!Promise_SetResultArray(promise, cells, size)) {
-        Promise_SetResult(promise, cells[0]);
+    if (!AsyncTask_SetResultArray(asyncTask, cells, size)) {
+        AsyncTask_SetResult(asyncTask, cells[0]);
     }
 }
 
-public @SSI_AsyncPawnPlus(Promise:promise, Task:task) {
-    SSI_AsyncPawnPlusInternal(promise, task);
+public @SSI_AsyncPawnPlus(AsyncTask:asyncTask, Task:task) {
+    SSI_AsyncPawnPlusInternal(asyncTask, task);
 }
 
 /**
  * # External
  */
 
-stock Promise:operator=(Task:task) {
+stock AsyncTask:operator=(Task:task) {
     new const
-        Promise:promise = Promise_New(true)
+        AsyncTask:asyncTask = AsyncTask_New(true)
     ;
 
     if (task_completed(task) || task_faulted(task)) {
-        SSI_AsyncPawnPlusInternal(promise, task);
+        SSI_AsyncPawnPlusInternal(asyncTask, task);
     } else {
-        task_continue_with(task, #@SSI_AsyncPawnPlus, "ii", _:promise, _:task);
+        task_continue_with(task, #@SSI_AsyncPawnPlus, "ii", _:asyncTask, _:task);
     }
 
-    return promise;
+    return asyncTask;
 }

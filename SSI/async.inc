@@ -9,8 +9,8 @@
 #include <SSI\hooks>
 
 /**
- * Promises, the tasks of PawnPlus without a plugin: values that arrive later,
- * and functions that wait for them in the middle of their code:
+ * Async tasks, the tasks of PawnPlus without a plugin: values that arrive
+ * later, and functions that wait for them in the middle of their code:
  *
  *     BuyHouse(playerid, price) {
  *         if (!await Dialog_ShowMessageBoxAsync(playerid, "House", "Buy it for $%i?", "Buy", "Leave", price)) {
@@ -24,16 +24,17 @@
  *         GivePlayerMoney(playerid, -price);
  *     }
  *
- * - `await` gives the result of a promise. While the promise has none, the
- *   function is saved with its arguments and locals and returns, so its caller
- *   and the server go on. When the result comes, it goes on from the `await`.
- * - The `async-*` libraries of `SSI_Extra` give promises for what answers once,
- *   as a dialog or a query. `Promise_New` makes one that your code finishes
- *   with `Promise_SetResult`. Time is for `SSI_Extra\inline-timers`.
- * - A function declared `async` is waited for too. It gives its caller a
- *   promise, and `return async` gives that promise its result:
+ * - `await` gives the result of an async task. While the async task has none,
+ *   the function is saved with its arguments and locals and returns, so its
+ *   caller and the server go on. When the result comes, it goes on from the
+ *   `await`.
+ * - The `async-*` libraries of `SSI_Extra` give async tasks for what answers
+ *   once, as a dialog or a query. `AsyncTask_New` makes one that your code
+ *   finishes with `AsyncTask_SetResult`. Time is for `SSI_Extra\inline-timers`.
+ * - A function declared `async` is waited for too. It gives its caller an async
+ *   task, and `return async` gives that async task its result:
  *
- *         async Promise:LoadMoney(accountid) {
+ *         async AsyncTask:LoadMoney(accountid) {
  *             if (await MySQL_ThreadedQueryAsync(gDatabase, "SELECT ... %i", accountid) != 0) {
  *                 return async 0;
  *             }
@@ -44,15 +45,15 @@
  *         GivePlayerMoney(playerid, await LoadMoney(gAccountID[playerid]));
  *
  * - Any other function returns `0` to its caller when it waits, or the value
- *   given to `Promise_Yield` before the `await`.
- * - `await<owner>` gives the promise an owner, as `EBC` gives one to an inline:
- *   when the player leaves or the vehicle is destroyed, the function never goes
- *   on. The owner is written without spaces, and `Promise_Own` gives one to a
- *   promise waited for later.
+ *   given to `AsyncTask_Yield` before the `await`.
+ * - `await<owner>` gives the async task an owner, as `EBC` gives one to an
+ *   inline: when the player leaves or the vehicle is destroyed, the function
+ *   never goes on. The owner is written without spaces, and `AsyncTask_Own`
+ *   gives one to an async task waited for later.
  * - `await_str(name)` and `await_arr(cells)` fill a local or a global with the
- *   string or the array of a promise, which gets it from
- *   `Promise_SetResultString`, `Promise_SetResultArray`, `return async_string`
- *   or `return async_array`:
+ *   string or the array of an async task, which gets it from
+ *   `AsyncTask_SetResultString`, `AsyncTask_SetResultArray`,
+ *   `return async_string` or `return async_array`:
  *
  *         new
  *             name[MAX_PLAYER_NAME + 1]
@@ -60,15 +61,15 @@
  *
  *         await_str(name) FetchCharacterName(characterid);
  *
- * - `Promise_All` waits for several promises at the same time, and
- *   `Promise_Any` for the first of them:
+ * - `AsyncTask_All` waits for several async tasks at the same time, and
+ *   `AsyncTask_Any` for the first of them:
  *
- *         await Promise_All(LoadHouses(), LoadVehicles(), LoadBusinesses());
+ *         await AsyncTask_All(LoadHouses(), LoadVehicles(), LoadBusinesses());
  *
- * - A promise made once, as those of `async` functions, is deleted when its
+ * - An async task made once, as those of `async` functions, is deleted when its
  *   result is taken, or at the end of the server tick when nobody takes it.
- *   `Promise_Keep` keeps one.
- * - `SSI_Extra\async-pawnplus` makes promises of the tasks of PawnPlus, in a
+ *   `AsyncTask_Keep` keeps one.
+ * - `SSI_Extra\async-pawnplus` makes async tasks of the tasks of PawnPlus, in a
  *   script that has both.
  *
  * What to watch for:
@@ -79,10 +80,10 @@
  *   the last argument of a call. With arguments after it, as in
  *   `Foo(await F(), text)`, or in a function with `...`, it stops the callback
  *   with an error: put it in a variable first.
- * - `await` takes a call, and `Promise_Await` a promise in a variable. A string
- *   with a quote or a bracket and no pair, as `"it's"`, does not compile in the
- *   call of an `await`: put it in a variable first, or the call in
- *   `Promise_Await`.
+ * - `await` takes a call, and `AsyncTask_Await` an async task in a variable. A
+ *   string with a quote or a bracket and no pair, as `"it's"`, does not compile
+ *   in the call of an `await`: put it in a variable first, or the call in
+ *   `AsyncTask_Await`.
  * - A function holds at most `SSI_ASYNC_CELLS` cells of arguments and locals
  *   while it waits.
  */
@@ -91,12 +92,12 @@
  * # Header
  */
 
-#if !defined MAX_PROMISES
-    #define MAX_PROMISES (PromiseSlot:1024)
+#if !defined MAX_ASYNC_TASKS
+    #define MAX_ASYNC_TASKS (AsyncTaskSlot:1024)
 #endif
 
-#if !defined MAX_PROMISE_WAITS
-    #define MAX_PROMISE_WAITS (256)
+#if !defined MAX_ASYNC_TASK_WAITS
+    #define MAX_ASYNC_TASK_WAITS (256)
 #endif
 
 #if !defined SSI_ASYNC_OWNER_GROUPS
@@ -123,112 +124,112 @@
     #define SSI_ASYNC_LINKS (256)
 #endif
 
-#define INVALID_PROMISE (Promise:-1)
-#define INVALID_PROMISE_SLOT (PromiseSlot:-1)
+#define INVALID_ASYNC_TASK (AsyncTask:-1)
+#define INVALID_ASYNC_TASK_SLOT (AsyncTaskSlot:-1)
 
-#define SSI_ASYNC_FRESH (Promise:-0x5A5C17A5)
+#define SSI_ASYNC_FRESH (AsyncTask:-0x5A5C17A5)
 
-static enum E_PROMISE_DATA {
-    E_PROMISE_TICKET,
-    E_PROMISE_RESULT,
-    bool:E_PROMISE_DONE,
-    bool:E_PROMISE_ONCE,
-    bool:E_PROMISE_LOOSE,
-    bool:E_PROMISE_OWNED,
-    E_PROMISE_FIRST,
-    E_PROMISE_LAST,
-    E_PROMISE_OWNER,
-    E_PROMISE_OWNER_TAG,
-    E_PROMISE_OWNER_PREV,
-    E_PROMISE_OWNER_NEXT,
-    E_PROMISE_ARRAY,
-    E_PROMISE_ARRAY_SIZE,
-    bool:E_PROMISE_STRING,
-    E_PROMISE_LINKS,
-    E_PROMISE_REMAINING,
-    E_PROMISE_HELD,
-    bool:E_PROMISE_ANY
+static enum E_ASYNC_TASK_DATA {
+    E_ASYNC_TASK_TICKET,
+    E_ASYNC_TASK_RESULT,
+    bool:E_ASYNC_TASK_DONE,
+    bool:E_ASYNC_TASK_ONCE,
+    bool:E_ASYNC_TASK_LOOSE,
+    bool:E_ASYNC_TASK_OWNED,
+    E_ASYNC_TASK_FIRST,
+    E_ASYNC_TASK_LAST,
+    E_ASYNC_TASK_OWNER,
+    E_ASYNC_TASK_OWNER_TAG,
+    E_ASYNC_TASK_OWNER_PREV,
+    E_ASYNC_TASK_OWNER_NEXT,
+    E_ASYNC_TASK_ARRAY,
+    E_ASYNC_TASK_ARRAY_SIZE,
+    bool:E_ASYNC_TASK_STRING,
+    E_ASYNC_TASK_LINKS,
+    E_ASYNC_TASK_REMAINING,
+    E_ASYNC_TASK_HELD,
+    bool:E_ASYNC_TASK_ANY
 };
 
-static enum E_PROMISE_WAIT_DATA {
-    E_PROMISE_WAIT_NEXT,
-    E_PROMISE_WAIT_RETURN,
-    E_PROMISE_WAIT_LOCALS,
-    E_PROMISE_WAIT_ARGS,
-    E_PROMISE_WAIT_BELOW,
-    E_PROMISE_WAIT_ADDRESS,
-    E_PROMISE_WAIT_OUTPUT,
-    E_PROMISE_WAIT_OUTPUT_SIZE,
-    bool:E_PROMISE_WAIT_IN_FRAME
+static enum E_ASYNC_TASK_WAIT_DATA {
+    E_ASYNC_TASK_WAIT_NEXT,
+    E_ASYNC_TASK_WAIT_RETURN,
+    E_ASYNC_TASK_WAIT_LOCALS,
+    E_ASYNC_TASK_WAIT_ARGS,
+    E_ASYNC_TASK_WAIT_BELOW,
+    E_ASYNC_TASK_WAIT_ADDRESS,
+    E_ASYNC_TASK_WAIT_OUTPUT,
+    E_ASYNC_TASK_WAIT_OUTPUT_SIZE,
+    bool:E_ASYNC_TASK_WAIT_IN_FRAME
 };
 
-static enum E_PROMISE_LINK_DATA {
-    E_PROMISE_LINK_NEXT,
-    Promise:E_PROMISE_LINK_TARGET,
-    E_PROMISE_LINK_INDEX,
-    bool:E_PROMISE_LINK_HOLD
+static enum E_ASYNC_TASK_LINK_DATA {
+    E_ASYNC_TASK_LINK_NEXT,
+    AsyncTask:E_ASYNC_TASK_LINK_TARGET,
+    E_ASYNC_TASK_LINK_INDEX,
+    bool:E_ASYNC_TASK_LINK_HOLD
 };
 
-static enum E_PROMISE_SITE_DATA {
-    E_PROMISE_SITE_RETURN,
-    E_PROMISE_SITE_ADDRESS
+static enum E_ASYNC_TASK_SITE_DATA {
+    E_ASYNC_TASK_SITE_RETURN,
+    E_ASYNC_TASK_SITE_ADDRESS
 };
 
 static stock
-    SSI@asyncPromise[MAX_PROMISES][E_PROMISE_DATA],
-    SSI@asyncWait[MAX_PROMISE_WAITS][E_PROMISE_WAIT_DATA],
-    SSI@asyncImage[MAX_PROMISE_WAITS][SSI_ASYNC_CELLS],
-    SSI@asyncSite[SSI_ASYNC_SITES][E_PROMISE_SITE_DATA],
+    SSI@asyncTask[MAX_ASYNC_TASKS][E_ASYNC_TASK_DATA],
+    SSI@asyncWait[MAX_ASYNC_TASK_WAITS][E_ASYNC_TASK_WAIT_DATA],
+    SSI@asyncImage[MAX_ASYNC_TASK_WAITS][SSI_ASYNC_CELLS],
+    SSI@asyncSite[SSI_ASYNC_SITES][E_ASYNC_TASK_SITE_DATA],
     SSI@asyncArray[SSI_ASYNC_ARRAYS][SSI_ASYNC_ARRAY_CELLS],
     SSI@asyncArrayFree[SSI_ASYNC_ARRAYS],
-    SSI@asyncLink[SSI_ASYNC_LINKS][E_PROMISE_LINK_DATA],
+    SSI@asyncLink[SSI_ASYNC_LINKS][E_ASYNC_TASK_LINK_DATA],
     SSI@asyncLinkFree[SSI_ASYNC_LINKS],
-    PromiseSlot:SSI@asyncFree[_:MAX_PROMISES],
-    SSI@asyncWaitFree[MAX_PROMISE_WAITS],
+    AsyncTaskSlot:SSI@asyncFree[_:MAX_ASYNC_TASKS],
+    SSI@asyncWaitFree[MAX_ASYNC_TASK_WAITS],
     SSI@asyncOwnerHead[SSI_ASYNC_OWNER_GROUPS],
     SSI@asyncFreeCount,
     SSI@asyncWaitFreeCount,
     SSI@asyncArrayFreeCount,
     SSI@asyncLinkFreeCount,
-    SSI@asyncPromiseHigh,
+    SSI@asyncTaskHigh,
     SSI@asyncWaitHigh,
     SSI@asyncArrayHigh,
     SSI@asyncLinkHigh
 ;
 
 static stock
-    Collection:PromiseLoose<MAX_PROMISES>
+    Collection:AsyncTaskLoose<MAX_ASYNC_TASKS>
 ;
 
-#define PromiseLoose:SSI@tag PromiseSlot:
+#define AsyncTaskLoose:SSI@tag AsyncTaskSlot:
 
 static enum {
-    SSI_ASYNC_PROMISES        = _:MAX_PROMISES,
-    SSI_ASYNC_WAITS           = MAX_PROMISE_WAITS,
-    SSI_ASYNC_TICKET_LIMIT    = cellmax - _:MAX_PROMISES,
+    SSI_ASYNC_TASKS           = _:MAX_ASYNC_TASKS,
+    SSI_ASYNC_WAITS           = MAX_ASYNC_TASK_WAITS,
+    SSI_ASYNC_TICKET_LIMIT    = cellmax - _:MAX_ASYNC_TASKS,
     SSI_ASYNC_SPAN_MAX        = SSI_ASYNC_CELLS * 4,
     SSI_ASYNC_SITE_MASK       = SSI_ASYNC_SITES - 1,
     SSI_ASYNC_FRESH_CELL      = _:SSI_ASYNC_FRESH,
-    SSI_ASYNC_RESULT_AT       = _:E_PROMISE_RESULT * 4,
-    SSI_ASYNC_DONE_AT         = _:E_PROMISE_DONE * 4,
-    SSI_ASYNC_ONCE_AT         = _:E_PROMISE_ONCE * 4,
-    SSI_ASYNC_OWNED_AT        = _:E_PROMISE_OWNED * 4,
-    SSI_ASYNC_FIRST_AT        = _:E_PROMISE_FIRST * 4,
-    SSI_ASYNC_LAST_AT         = _:E_PROMISE_LAST * 4,
-    SSI_ASYNC_ARRAY_AT        = _:E_PROMISE_ARRAY * 4,
-    SSI_ASYNC_LINKS_AT        = _:E_PROMISE_LINKS * 4,
-    SSI_ASYNC_RETURN_AT       = _:E_PROMISE_WAIT_RETURN * 4,
-    SSI_ASYNC_LOCALS_AT       = _:E_PROMISE_WAIT_LOCALS * 4,
-    SSI_ASYNC_ARGS_AT         = _:E_PROMISE_WAIT_ARGS * 4,
-    SSI_ASYNC_BELOW_AT        = _:E_PROMISE_WAIT_BELOW * 4,
-    SSI_ASYNC_ADDRESS_AT      = _:E_PROMISE_WAIT_ADDRESS * 4,
-    SSI_ASYNC_OUTPUT_SIZE_AT  = _:E_PROMISE_WAIT_OUTPUT_SIZE * 4,
-    SSI_ASYNC_SITE_ADDRESS_AT = _:E_PROMISE_SITE_ADDRESS * 4
+    SSI_ASYNC_RESULT_AT       = _:E_ASYNC_TASK_RESULT * 4,
+    SSI_ASYNC_DONE_AT         = _:E_ASYNC_TASK_DONE * 4,
+    SSI_ASYNC_ONCE_AT         = _:E_ASYNC_TASK_ONCE * 4,
+    SSI_ASYNC_OWNED_AT        = _:E_ASYNC_TASK_OWNED * 4,
+    SSI_ASYNC_FIRST_AT        = _:E_ASYNC_TASK_FIRST * 4,
+    SSI_ASYNC_LAST_AT         = _:E_ASYNC_TASK_LAST * 4,
+    SSI_ASYNC_ARRAY_AT        = _:E_ASYNC_TASK_ARRAY * 4,
+    SSI_ASYNC_LINKS_AT        = _:E_ASYNC_TASK_LINKS * 4,
+    SSI_ASYNC_RETURN_AT       = _:E_ASYNC_TASK_WAIT_RETURN * 4,
+    SSI_ASYNC_LOCALS_AT       = _:E_ASYNC_TASK_WAIT_LOCALS * 4,
+    SSI_ASYNC_ARGS_AT         = _:E_ASYNC_TASK_WAIT_ARGS * 4,
+    SSI_ASYNC_BELOW_AT        = _:E_ASYNC_TASK_WAIT_BELOW * 4,
+    SSI_ASYNC_ADDRESS_AT      = _:E_ASYNC_TASK_WAIT_ADDRESS * 4,
+    SSI_ASYNC_OUTPUT_SIZE_AT  = _:E_ASYNC_TASK_WAIT_OUTPUT_SIZE * 4,
+    SSI_ASYNC_SITE_ADDRESS_AT = _:E_ASYNC_TASK_SITE_ADDRESS * 4
 };
 
-#assert _:E_PROMISE_TICKET == 0
-#assert _:E_PROMISE_WAIT_NEXT == 0
-#assert _:E_PROMISE_SITE_RETURN == 0
+#assert _:E_ASYNC_TASK_TICKET == 0
+#assert _:E_ASYNC_TASK_WAIT_NEXT == 0
+#assert _:E_ASYNC_TASK_SITE_RETURN == 0
 
 static stock
     bool:SSI@asyncSweeping,
@@ -238,10 +239,10 @@ static stock
     SSI@asyncJumpReturn,
     SSI@asyncJumpLocals,
     SSI@asyncJumpResult,
-    Promise:SSI@asyncOutputPromise,
+    AsyncTask:SSI@asyncOutputTask,
     SSI@asyncOutput,
     SSI@asyncOutputSize,
-    PromiseSlot:SSI@asyncResumeSlot
+    AsyncTaskSlot:SSI@asyncResumeSlot
 ;
 
 /**
@@ -249,17 +250,17 @@ static stock
  */
 
 /**
- * @brief      Make a promise, not done yet.
+ * @brief      Make an async task, not done yet.
  *
- * A promise made once is deleted when a function takes its result: the
+ * An async task made once is deleted when a function takes its result: the
  * functions waiting for it when it gets the result, or the first `await` after.
  *
  * @param      once  Whether it is deleted once its result is taken.
  *
- * @return     - the promise
- *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
+ * @return     - the async task
+ *             - `INVALID_ASYNC_TASK` when `MAX_ASYNC_TASKS` exist
  */
-forward Promise:Promise_New(bool:once = false);
+forward AsyncTask:AsyncTask_New(bool:once = false);
 
 #if defined _PawnPlus_included
     #pragma warning push
@@ -267,22 +268,22 @@ forward Promise:Promise_New(bool:once = false);
 #endif
 
 /**
- * @brief      Declare a function that gives a promise: the promise of the call
- *             at its first `await`, or a promise done already when it returns
- *             first.
+ * @brief      Declare a function that gives an async task: the async task of
+ *             the call at its first `await`, or an async task done already when
+ *             it returns first.
  *
- *     async Promise:LoadMoney(playerid) {
+ *     async AsyncTask:LoadMoney(playerid) {
  *         return async 0;
  *     }
  *
- * The end of the function gives the promise the result `0`.
+ * The end of the function gives the async task the result `0`.
  */
-#define async%9\32;%0(%1) %0(%1) for (new Promise:SSI@self = SSI_ASYNC_FRESH; ; SSI@Async_End(SSI@self))
+#define async%9\32;%0(%1) %0(%1) for (new AsyncTask:SSI@self = SSI_ASYNC_FRESH; ; SSI@Async_End(SSI@self))
 
 /**
- * @brief      Give the promise of an async function its result, and return.
+ * @brief      Give the async task of an async function its result, and return.
  *             `async_string` gives it a string and `async_array` an array, as
- *             `Promise_SetResultString` and `Promise_SetResultArray` do.
+ *             `AsyncTask_SetResultString` and `AsyncTask_SetResultArray` do.
  *
  *     return async money;
  *     return async_string name;
@@ -293,89 +294,89 @@ forward Promise:Promise_New(bool:once = false);
 #define SSI@AsyncReturn_array_(%0,%1) SSI@Async_ReturnArray(%0,%1)
 
 /**
- * @brief      Give a promise its result, and go on with every function waiting
- *             for it, in the order they started waiting.
+ * @brief      Give an async task its result, and go on with every function
+ *             waiting for it, in the order they started waiting.
  *
- * @param      promise  The promise.
- * @param      result   Its result.
+ * @param      asyncTask  The async task.
+ * @param      result     Its result.
  *
- * @return     - `true` the promise is done
- *             - `false` it is not a promise, or it was done already
+ * @return     - `true` the async task is done
+ *             - `false` it is not an async task, or it was done already
  */
-forward bool:Promise_SetResult(Promise:promise, SSI_TAGS:result);
+forward bool:AsyncTask_SetResult(AsyncTask:asyncTask, SSI_TAGS:result);
 
 /**
- * @brief      Give a promise an array as its result, and go on with every
+ * @brief      Give an async task an array as its result, and go on with every
  *             function waiting for it. The result in a cell is its first cell,
  *             as in PawnPlus.
  *
- * @param      promise  The promise.
- * @param      result   The array, of at most `SSI_ASYNC_ARRAY_CELLS` cells.
- * @param      size     Cells of `result`.
+ * @param      asyncTask  The async task.
+ * @param      result     The array, of at most `SSI_ASYNC_ARRAY_CELLS` cells.
+ * @param      size       Cells of `result`.
  *
- * @return     - `true` the promise is done
- *             - `false` it is not a promise, it was done already, the array is
- *               too long or `SSI_ASYNC_ARRAYS` are kept
+ * @return     - `true` the async task is done
+ *             - `false` it is not an async task, it was done already, the array
+ *               is too long or `SSI_ASYNC_ARRAYS` are kept
  */
-forward bool:Promise_SetResultArray(Promise:promise, const SSI_TAGS:result[], size = sizeof (result));
+forward bool:AsyncTask_SetResultArray(AsyncTask:asyncTask, const SSI_TAGS:result[], size = sizeof (result));
 
 /**
- * @brief      Give a promise a string as its result, and go on with every
+ * @brief      Give an async task a string as its result, and go on with every
  *             function waiting for it. The result in a cell is its first
  *             character, as in PawnPlus.
  *
- * @param      promise  The promise.
- * @param      result   The string, packed or not, shorter than
- *                      `SSI_ASYNC_ARRAY_CELLS`.
+ * @param      asyncTask  The async task.
+ * @param      result     The string, packed or not, shorter than
+ *                        `SSI_ASYNC_ARRAY_CELLS`.
  *
- * @return     - `true` the promise is done
- *             - `false` it is not a promise, it was done already, the string is
- *               too long or `SSI_ASYNC_ARRAYS` are kept
+ * @return     - `true` the async task is done
+ *             - `false` it is not an async task, it was done already, the
+ *               string is too long or `SSI_ASYNC_ARRAYS` are kept
  */
-forward bool:Promise_SetResultString(Promise:promise, const result[]);
+forward bool:AsyncTask_SetResultString(AsyncTask:asyncTask, const result[]);
 
 /**
- * @brief      The string or the array a promise that is done has as its result.
- *             A string is cut to fit and ends in `EOS`.
+ * @brief      The string or the array an async task that is done has as its
+ *             result. A string is cut to fit and ends in `EOS`.
  *
- * @param      promise  The promise.
- * @param      output   Array for it.
- * @param      size     Size of `output`.
+ * @param      asyncTask  The async task.
+ * @param      output     Array for it.
+ * @param      size       Size of `output`.
  *
  * @return     - the length of the string or the cells of the array written
  *             - `0` it is not done, or has neither
  */
-forward Promise_GetResultArray(Promise:promise, SSI_TAGS:output[], size = sizeof (output));
+forward AsyncTask_GetResultArray(AsyncTask:asyncTask, SSI_TAGS:output[], size = sizeof (output));
 
 /**
- * @brief      `Promise_GetResultArray` for a string, as PawnPlus has both.
+ * @brief      `AsyncTask_GetResultArray` for a string, as PawnPlus has both.
  *
- * @param      promise  The promise.
- * @param      output   Array for it.
- * @param      size     Size of `output`.
+ * @param      asyncTask  The async task.
+ * @param      output     Array for it.
+ * @param      size       Size of `output`.
  *
  * @return     - the length of the string or the cells of the array written
  *             - `0` it is not done, or has neither
  */
-forward Promise_GetResultString(Promise:promise, output[], size = sizeof (output));
+forward AsyncTask_GetResultString(AsyncTask:asyncTask, output[], size = sizeof (output));
 
 /**
- * @brief      Wait for a promise in the function this is written in.
+ * @brief      Wait for an async task in the function this is written in.
  *
- * A promise that is done gives its result at once. Otherwise the function is
- * saved and returns, and goes on from here once the promise has its result.
- * Waiting for something that is not a promise, as `INVALID_PROMISE` when
- * `MAX_PROMISES` exist, stops the callback with an error, as the other refusals
- * do.
+ * An async task that is done gives its result at once. Otherwise the function
+ * is saved and returns, and goes on from here once the async task has its
+ * result. Waiting for something that is not an async task, as
+ * `INVALID_ASYNC_TASK` when `MAX_ASYNC_TASKS` exist, stops the callback with an
+ * error, as the other refusals do.
  *
- * @param      promise  The promise.
+ * @param      asyncTask  The async task.
  *
- * @return     - the result of the promise
+ * @return     - the result of the async task
  */
-forward Promise_Await(Promise:promise);
+forward AsyncTask_Await(AsyncTask:asyncTask);
 
 /**
- * @brief      Wait for the promise of a call in the function this is written
+ * @brief      Wait for the async task of a call in the function this is written
  *             in, with an owner between angle brackets or none.
  *
  *     new const
@@ -384,15 +385,16 @@ forward Promise_Await(Promise:promise);
  *
  *     await<playerid> SavePlayer(playerid);
  *
- * It is `Promise_Await` of the call, with `Promise_Own` when there is an owner.
+ * It is `AsyncTask_Await` of the call, with `AsyncTask_Own` when there is an
+ * owner.
  */
-#define await%9\32;%0(%1) Promise_Await(SSI@AwaitOwner%9_(%0(%1)))
+#define await%9\32;%0(%1) AsyncTask_Await(SSI@AwaitOwner%9_(%0(%1)))
 #define SSI@AwaitOwner_(%0) %0
-#define SSI@AwaitOwner<%0>_(%1) Promise_Own(%0,%1)
+#define SSI@AwaitOwner<%0>_(%1) AsyncTask_Own(%0,%1)
 
 /**
  * @brief      `await` that also fills an array with the string or the array the
- *             promise gets when the function goes on, as in PawnPlus.
+ *             async task gets when the function goes on, as in PawnPlus.
  *
  *     new
  *         name[MAX_PLAYER_NAME + 1]
@@ -402,61 +404,62 @@ forward Promise_Await(Promise:promise);
  *     await_arr(scores)<playerid> FetchScores(playerid);
  *
  * The array is a local of the function that waits or a global, and an owner
- * goes after it as for `await`. The promise knows whether it got a string, cut
- * to fit and ended in `EOS`, or cells, so `await_str` and `await_arr` do the
- * same. The `await` gives the result in a cell, the first cell of the array or
- * the first character of the string, as `task_await` does in PawnPlus.
+ * goes after it as for `await`. The async task knows whether it got a string,
+ * cut to fit and ended in `EOS`, or cells, so `await_str` and `await_arr` do
+ * the same. The `await` gives the result in a cell, the first cell of the array
+ * or the first character of the string, as `task_await` does in PawnPlus.
  */
-#define await_arr(%0)%9\32;%1(%2) Promise_AwaitArray(SSI@AwaitOwner%9_(%1(%2)),%0)
-#define await_str(%0)%9\32;%1(%2) Promise_AwaitString(SSI@AwaitOwner%9_(%1(%2)),%0)
+#define await_arr(%0)%9\32;%1(%2) AsyncTask_AwaitArray(SSI@AwaitOwner%9_(%1(%2)),%0)
+#define await_str(%0)%9\32;%1(%2) AsyncTask_AwaitString(SSI@AwaitOwner%9_(%1(%2)),%0)
 
 #if defined _PawnPlus_included
     #pragma warning pop
 #endif
 
 /**
- * @brief      `Promise_Await` that fills an array with the string or the array
- *             the promise gets.
+ * @brief      `AsyncTask_Await` that fills an array with the string or the
+ *             array the async task gets.
  *
- * @param      promise  The promise.
- * @param      output   A local of the function that waits, or a global.
+ * @param      asyncTask  The async task.
+ * @param      output     A local of the function that waits, or a global.
  *
- * @return     - the result of the promise
+ * @return     - the result of the async task
  */
-forward Promise_AwaitArray(Promise:promise, SSI_TAGS:output[]);
-#define Promise_AwaitArray(%0,%1) Promise_Await(SSI@Async_Output(%0,%1,sizeof(%1)))
+forward AsyncTask_AwaitArray(AsyncTask:asyncTask, SSI_TAGS:output[]);
+#define AsyncTask_AwaitArray(%0,%1) AsyncTask_Await(SSI@Async_Output(%0,%1,sizeof(%1)))
 
 /**
- * @brief      `Promise_AwaitArray` for a string, as PawnPlus has both.
+ * @brief      `AsyncTask_AwaitArray` for a string, as PawnPlus has both.
  *
- * @param      promise  The promise.
- * @param      output   A local of the function that waits, or a global.
+ * @param      asyncTask  The async task.
+ * @param      output     A local of the function that waits, or a global.
  *
- * @return     - the result of the promise
+ * @return     - the result of the async task
  */
-forward Promise_AwaitString(Promise:promise, output[]);
-#define Promise_AwaitString(%0,%1) Promise_Await(SSI@Async_Output(%0,%1,sizeof(%1)))
+forward AsyncTask_AwaitString(AsyncTask:asyncTask, output[]);
+#define AsyncTask_AwaitString(%0,%1) AsyncTask_Await(SSI@Async_Output(%0,%1,sizeof(%1)))
 
 /**
  * @brief      Set what the next `await` returns to the caller of its function
- *             when it waits. An async function gives its promise instead.
+ *             when it waits. An async function gives its async task instead.
  *
  * @param      value  The value, `0` when this is not called.
  */
-forward Promise_Yield(SSI_TAGS:value);
+forward AsyncTask_Yield(SSI_TAGS:value);
 
 /**
- * @brief      Keep a promise made once, so it stays until `Promise_Delete`.
+ * @brief      Keep an async task made once, so it stays until
+ *             `AsyncTask_Delete`.
  *
- * @param      promise  The promise.
+ * @param      asyncTask  The async task.
  *
  * @return     - `true` it is kept
- *             - `false` it is not a promise
+ *             - `false` it is not an async task
  */
-forward bool:Promise_Keep(Promise:promise);
+forward bool:AsyncTask_Keep(AsyncTask:asyncTask);
 
 /**
- * @brief      Give a promise an owner: the promise is deleted, and the
+ * @brief      Give an async task an owner: the async task is deleted, and the
  *             functions waiting for it never go on, when the owner goes.
  *
  * The tag of the owner tells what it is. Without one it is a player, gone when
@@ -465,53 +468,55 @@ forward bool:Promise_Keep(Promise:promise);
  * file and `STREAMER_ENABLE_TAGS`, its items are owners too: `DynamicObject:`,
  * `DynamicArea:` and the rest go with their `DestroyDynamic*`,
  * `DestroyAllDynamic*` and `Streamer_DestroyAllItems`. A library with a tag of
- * its own calls `Promise_FreeOwned` when it destroys one.
+ * its own calls `AsyncTask_FreeOwned` when it destroys one.
  *
- * @param      owner    The owner, as `EBC` takes it.
- * @param      promise  The promise.
+ * @param      owner      The owner, as `EBC` takes it.
+ * @param      asyncTask  The async task.
  *
- * @return     - the promise
+ * @return     - the async task
  */
-forward Promise:Promise_Own(owner, Promise:promise);
-#define Promise_Own(%0,%1) SSI@Async_Own(_:(%0),tagof(%0),%1)
+forward AsyncTask:AsyncTask_Own(owner, AsyncTask:asyncTask);
+#define AsyncTask_Own(%0,%1) SSI@Async_Own(_:(%0),tagof(%0),%1)
 #define SSI@Async_Own(_:(%0:%1),%2,%3) SSI@Async_Own(_:%0:(%1),tagof(%0:),%3)
 
 /**
- * @brief      Delete every promise of an owner, as when it is destroyed. A
+ * @brief      Delete every async task of an owner, as when it is destroyed. A
  *             library calls it for the owners of its own tag.
  *
- * @param      owner  The owner, as `Promise_Own` takes it.
+ * @param      owner  The owner, as `AsyncTask_Own` takes it.
  *
  * @return     - how many were deleted
  */
-forward Promise_FreeOwned(owner);
-#define Promise_FreeOwned(%0) SSI@Async_FreeOwned(_:(%0),tagof(%0))
+forward AsyncTask_FreeOwned(owner);
+#define AsyncTask_FreeOwned(%0) SSI@Async_FreeOwned(_:(%0),tagof(%0))
 #define SSI@Async_FreeOwned(_:(%0:%1),%2) SSI@Async_FreeOwned(_:%0:(%1),tagof(%0:))
 
 /**
- * @brief      A promise that gets its result when every promise given has one,
- *             so several run at the same time and a function goes on after all.
+ * @brief      An async task that gets its result when every async task given
+ *             has one, so several run at the same time and a function goes on
+ *             after all.
  *
- *     await Promise_All(LoadRanks(), LoadMembers(), LoadBanks());
+ *     await AsyncTask_All(LoadRanks(), LoadMembers(), LoadBanks());
  *
- * The `Promise_All` holds the promises made once that are done, so each result
- * is read with `Promise_Result` after the `await` until the function waits
- * again. A promise deleted before it gets a result deletes the `Promise_All`
- * too, so the functions waiting for it never go on, as for the promise. A value
- * that is not a promise fails as for `Promise_Await`.
+ * The `AsyncTask_All` holds the async tasks made once that are done, so each
+ * result is read with `AsyncTask_Result` after the `await` until the function
+ * waits again. An async task deleted before it gets a result deletes the
+ * `AsyncTask_All` too, so the functions waiting for it never go on, as for the
+ * async task. A value that is not an async task fails as for `AsyncTask_Await`.
  *
- * @param      ...  The promises.
+ * @param      ...  The async tasks.
  *
- * @return     - the promise, made once, that gets `0`
- *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
+ * @return     - the async task, made once, that gets `0`
+ *             - `INVALID_ASYNC_TASK` when `MAX_ASYNC_TASKS` exist
  */
-forward Promise:Promise_All(Promise:...);
+forward AsyncTask:AsyncTask_All(AsyncTask:...);
 
 /**
- * @brief      A promise that gets its result when the first of the promises
- *             given has one: the place of that promise among them, from `0`.
+ * @brief      An async task that gets its result when the first of the async
+ *             tasks given has one: the place of that async task among them,
+ *             from `0`.
  *
- *     switch (await Promise_Any(AskToJoin(firstid), AskToJoin(secondid))) {
+ *     switch (await AsyncTask_Any(AskToJoin(firstid), AskToJoin(secondid))) {
  *         case 0: {
  *             // the first player answered before
  *         }
@@ -520,60 +525,61 @@ forward Promise:Promise_All(Promise:...);
  *         }
  *     }
  *
- * Results stay readable as for `Promise_All`, and a promise done already ends
- * it at once. The `Promise_Any` is deleted when every promise given is.
+ * Results stay readable as for `AsyncTask_All`, and an async task done already
+ * ends it at once. The `AsyncTask_Any` is deleted when every async task given
+ * is.
  *
- * @param      ...  The promises.
+ * @param      ...  The async tasks.
  *
- * @return     - the promise, made once, that gets the place of the first
- *               promise done, `-1` when none was given
- *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
+ * @return     - the async task, made once, that gets the place of the first
+ *               async task done, `-1` when none was given
+ *             - `INVALID_ASYNC_TASK` when `MAX_ASYNC_TASKS` exist
  */
-forward Promise:Promise_Any(Promise:...);
+forward AsyncTask:AsyncTask_Any(AsyncTask:...);
 
 /**
- * @brief      Whether a promise exists.
+ * @brief      Whether an async task exists.
  *
- * @param      promise  The promise.
+ * @param      asyncTask  The async task.
  */
-forward bool:Promise_IsValid(Promise:promise);
+forward bool:AsyncTask_IsValid(AsyncTask:asyncTask);
 
 /**
- * @brief      Whether a promise has its result.
+ * @brief      Whether an async task has its result.
  *
- * @param      promise  The promise.
+ * @param      asyncTask  The async task.
  */
-forward bool:Promise_IsDone(Promise:promise);
+forward bool:AsyncTask_IsDone(AsyncTask:asyncTask);
 
 /**
- * @brief      The result of a promise that is done.
+ * @brief      The result of an async task that is done.
  *
- * @param      promise  The promise.
+ * @param      asyncTask  The async task.
  *
  * @return     - the result
- *             - `0` when it is not done, or not a promise
+ *             - `0` when it is not done, or not an async task
  */
-forward Promise_Result(Promise:promise);
+forward AsyncTask_Result(AsyncTask:asyncTask);
 
 /**
- * @brief      Delete a promise. The functions waiting for it never go on.
+ * @brief      Delete an async task. The functions waiting for it never go on.
  *
- * @param      promise  The promise.
+ * @param      asyncTask  The async task.
  *
  * @return     - `true` it was deleted
- *             - `false` it is not a promise
+ *             - `false` it is not an async task
  */
-forward bool:Promise_Delete(Promise:promise);
+forward bool:AsyncTask_Delete(AsyncTask:asyncTask);
 
 /**
- * @brief      How many promises exist.
+ * @brief      How many async tasks exist.
  */
-forward Promise_Count();
+forward AsyncTask_Count();
 
 /**
- * @brief      How many functions are waiting for a promise.
+ * @brief      How many functions are waiting for an async task.
  */
-forward Promise_Waiting();
+forward AsyncTask_Waiting();
 
 /**
  * # Internal
@@ -581,78 +587,78 @@ forward Promise_Waiting();
 
 forward @SSI_AsyncSweep();
 
-static stock PromiseSlot:SSI_AsyncSlotInternal(Promise:promise) {
-    if (_:promise < _:MAX_PROMISES) {
-        return INVALID_PROMISE_SLOT;
+static stock AsyncTaskSlot:SSI_AsyncSlotInternal(AsyncTask:asyncTask) {
+    if (_:asyncTask < _:MAX_ASYNC_TASKS) {
+        return INVALID_ASYNC_TASK_SLOT;
     }
 
     new const
-        PromiseSlot:slot = PromiseSlot:(_:promise % _:MAX_PROMISES)
+        AsyncTaskSlot:slot = AsyncTaskSlot:(_:asyncTask % _:MAX_ASYNC_TASKS)
     ;
 
-    if (SSI@asyncPromise[slot][E_PROMISE_TICKET] != _:promise) {
-        return INVALID_PROMISE_SLOT;
+    if (SSI@asyncTask[slot][E_ASYNC_TASK_TICKET] != _:asyncTask) {
+        return INVALID_ASYNC_TASK_SLOT;
     }
 
     return slot;
 }
 
-static stock SSI_AsyncUnownInternal(PromiseSlot:slot) {
+static stock SSI_AsyncUnownInternal(AsyncTaskSlot:slot) {
     new const
-        prev = SSI@asyncPromise[slot][E_PROMISE_OWNER_PREV],
-        next = SSI@asyncPromise[slot][E_PROMISE_OWNER_NEXT]
+        prev = SSI@asyncTask[slot][E_ASYNC_TASK_OWNER_PREV],
+        next = SSI@asyncTask[slot][E_ASYNC_TASK_OWNER_NEXT]
     ;
 
     if (prev == 0) {
-        SSI@asyncOwnerHead[(SSI@asyncPromise[slot][E_PROMISE_OWNER] ^ SSI@asyncPromise[slot][E_PROMISE_OWNER_TAG]) & (SSI_ASYNC_OWNER_GROUPS - 1)] = next;
+        SSI@asyncOwnerHead[(SSI@asyncTask[slot][E_ASYNC_TASK_OWNER] ^ SSI@asyncTask[slot][E_ASYNC_TASK_OWNER_TAG]) & (SSI_ASYNC_OWNER_GROUPS - 1)] = next;
     } else {
-        SSI@asyncPromise[PromiseSlot:(prev - 1)][E_PROMISE_OWNER_NEXT] = next;
+        SSI@asyncTask[AsyncTaskSlot:(prev - 1)][E_ASYNC_TASK_OWNER_NEXT] = next;
     }
 
     if (next != 0) {
-        SSI@asyncPromise[PromiseSlot:(next - 1)][E_PROMISE_OWNER_PREV] = prev;
+        SSI@asyncTask[AsyncTaskSlot:(next - 1)][E_ASYNC_TASK_OWNER_PREV] = prev;
     }
 
-    SSI@asyncPromise[slot][E_PROMISE_OWNED] = false;
+    SSI@asyncTask[slot][E_ASYNC_TASK_OWNED] = false;
 }
 
-static stock SSI_AsyncFreeInternal(PromiseSlot:slot) {
-    if (SSI@asyncPromise[slot][E_PROMISE_OWNED]) {
+static stock SSI_AsyncFreeInternal(AsyncTaskSlot:slot) {
+    if (SSI@asyncTask[slot][E_ASYNC_TASK_OWNED]) {
         SSI_AsyncUnownInternal(slot);
     }
 
-    if (SSI@asyncPromise[slot][E_PROMISE_LOOSE]) {
-        SSI@asyncPromise[slot][E_PROMISE_LOOSE] = false;
-        Collection_Remove(PromiseLoose, slot);
+    if (SSI@asyncTask[slot][E_ASYNC_TASK_LOOSE]) {
+        SSI@asyncTask[slot][E_ASYNC_TASK_LOOSE] = false;
+        Collection_Remove(AsyncTaskLoose, slot);
     }
 
-    if (SSI@asyncPromise[slot][E_PROMISE_FIRST] != 0) {
-        for (new next = SSI@asyncPromise[slot][E_PROMISE_FIRST]; next != 0; next = SSI@asyncWait[next - 1][E_PROMISE_WAIT_NEXT]) {
-            SSI@asyncWait[next - 1][E_PROMISE_WAIT_OUTPUT_SIZE] = 0;
+    if (SSI@asyncTask[slot][E_ASYNC_TASK_FIRST] != 0) {
+        for (new next = SSI@asyncTask[slot][E_ASYNC_TASK_FIRST]; next != 0; next = SSI@asyncWait[next - 1][E_ASYNC_TASK_WAIT_NEXT]) {
+            SSI@asyncWait[next - 1][E_ASYNC_TASK_WAIT_OUTPUT_SIZE] = 0;
             SSI@asyncWaitFree[SSI@asyncWaitFreeCount++] = next - 1;
         }
 
-        SSI@asyncPromise[slot][E_PROMISE_FIRST] = 0;
-        SSI@asyncPromise[slot][E_PROMISE_LAST]  = 0;
+        SSI@asyncTask[slot][E_ASYNC_TASK_FIRST] = 0;
+        SSI@asyncTask[slot][E_ASYNC_TASK_LAST]  = 0;
     }
 
-    if (SSI@asyncPromise[slot][E_PROMISE_ARRAY] != 0) {
-        SSI@asyncArrayFree[SSI@asyncArrayFreeCount++] = SSI@asyncPromise[slot][E_PROMISE_ARRAY] - 1;
-        SSI@asyncPromise[slot][E_PROMISE_ARRAY] = 0;
+    if (SSI@asyncTask[slot][E_ASYNC_TASK_ARRAY] != 0) {
+        SSI@asyncArrayFree[SSI@asyncArrayFreeCount++] = SSI@asyncTask[slot][E_ASYNC_TASK_ARRAY] - 1;
+        SSI@asyncTask[slot][E_ASYNC_TASK_ARRAY] = 0;
     }
 
-    SSI@asyncPromise[slot][E_PROMISE_TICKET] = -SSI@asyncPromise[slot][E_PROMISE_TICKET];
-    SSI@asyncPromise[slot][E_PROMISE_HELD]   = 0;
+    SSI@asyncTask[slot][E_ASYNC_TASK_TICKET] = -SSI@asyncTask[slot][E_ASYNC_TASK_TICKET];
+    SSI@asyncTask[slot][E_ASYNC_TASK_HELD]   = 0;
     SSI@asyncFree[SSI@asyncFreeCount++] = slot;
 
-    if (SSI@asyncPromise[slot][E_PROMISE_LINKS] != 0) {
+    if (SSI@asyncTask[slot][E_ASYNC_TASK_LINKS] != 0) {
         SSI_AsyncLinksInternal(slot, false);
     }
 }
 
-static stock SSI_AsyncLooseInternal(PromiseSlot:slot) {
-    SSI@asyncPromise[slot][E_PROMISE_LOOSE] = true;
-    Collection_Add(PromiseLoose, slot);
+static stock SSI_AsyncLooseInternal(AsyncTaskSlot:slot) {
+    SSI@asyncTask[slot][E_ASYNC_TASK_LOOSE] = true;
+    Collection_Add(AsyncTaskLoose, slot);
 
     if (!SSI@asyncSweeping) {
         SSI@asyncSweeping = true;
@@ -660,69 +666,69 @@ static stock SSI_AsyncLooseInternal(PromiseSlot:slot) {
     }
 }
 
-static stock SSI_AsyncHoldInternal(PromiseSlot:slot, PromiseSlot:joined, link) {
-    SSI@asyncLink[link][E_PROMISE_LINK_NEXT]   = SSI@asyncPromise[joined][E_PROMISE_LINKS];
-    SSI@asyncLink[link][E_PROMISE_LINK_TARGET] = Promise:SSI@asyncPromise[slot][E_PROMISE_TICKET];
-    SSI@asyncLink[link][E_PROMISE_LINK_HOLD]   = true;
-    SSI@asyncPromise[joined][E_PROMISE_LINKS]  = link + 1;
-    SSI@asyncPromise[slot][E_PROMISE_ONCE]     = false;
-    SSI@asyncPromise[slot][E_PROMISE_HELD]     += 1;
+static stock SSI_AsyncHoldInternal(AsyncTaskSlot:slot, AsyncTaskSlot:joined, link) {
+    SSI@asyncLink[link][E_ASYNC_TASK_LINK_NEXT]   = SSI@asyncTask[joined][E_ASYNC_TASK_LINKS];
+    SSI@asyncLink[link][E_ASYNC_TASK_LINK_TARGET] = AsyncTask:SSI@asyncTask[slot][E_ASYNC_TASK_TICKET];
+    SSI@asyncLink[link][E_ASYNC_TASK_LINK_HOLD]   = true;
+    SSI@asyncTask[joined][E_ASYNC_TASK_LINKS]     = link + 1;
+    SSI@asyncTask[slot][E_ASYNC_TASK_ONCE]        = false;
+    SSI@asyncTask[slot][E_ASYNC_TASK_HELD]        += 1;
 
-    if (SSI@asyncPromise[slot][E_PROMISE_LOOSE]) {
-        SSI@asyncPromise[slot][E_PROMISE_LOOSE] = false;
-        Collection_Remove(PromiseLoose, slot);
+    if (SSI@asyncTask[slot][E_ASYNC_TASK_LOOSE]) {
+        SSI@asyncTask[slot][E_ASYNC_TASK_LOOSE] = false;
+        Collection_Remove(AsyncTaskLoose, slot);
     }
 }
 
-static stock SSI_AsyncLinksInternal(PromiseSlot:slot, bool:done) {
+static stock SSI_AsyncLinksInternal(AsyncTaskSlot:slot, bool:done) {
     new const
-        ticket = SSI@asyncPromise[slot][E_PROMISE_TICKET]
+        ticket = SSI@asyncTask[slot][E_ASYNC_TASK_TICKET]
     ;
 
     new
-        next = SSI@asyncPromise[slot][E_PROMISE_LINKS]
+        next = SSI@asyncTask[slot][E_ASYNC_TASK_LINKS]
     ;
 
-    SSI@asyncPromise[slot][E_PROMISE_LINKS] = 0;
+    SSI@asyncTask[slot][E_ASYNC_TASK_LINKS] = 0;
 
     while (next != 0) {
         new const
             link = next - 1,
-            Promise:target = SSI@asyncLink[link][E_PROMISE_LINK_TARGET],
-            index = SSI@asyncLink[link][E_PROMISE_LINK_INDEX],
-            PromiseSlot:other = SSI_AsyncSlotInternal(target)
+            AsyncTask:target = SSI@asyncLink[link][E_ASYNC_TASK_LINK_TARGET],
+            index = SSI@asyncLink[link][E_ASYNC_TASK_LINK_INDEX],
+            AsyncTaskSlot:other = SSI_AsyncSlotInternal(target)
         ;
 
-        next = SSI@asyncLink[link][E_PROMISE_LINK_NEXT];
+        next = SSI@asyncLink[link][E_ASYNC_TASK_LINK_NEXT];
 
-        if (other == INVALID_PROMISE_SLOT) {
+        if (other == INVALID_ASYNC_TASK_SLOT) {
             SSI@asyncLinkFree[SSI@asyncLinkFreeCount++] = link;
 
             continue;
         }
 
-        if (SSI@asyncLink[link][E_PROMISE_LINK_HOLD]) {
+        if (SSI@asyncLink[link][E_ASYNC_TASK_LINK_HOLD]) {
             SSI@asyncLinkFree[SSI@asyncLinkFreeCount++] = link;
 
-            if (SSI@asyncPromise[other][E_PROMISE_HELD] != 0 && --SSI@asyncPromise[other][E_PROMISE_HELD] == 0) {
+            if (SSI@asyncTask[other][E_ASYNC_TASK_HELD] != 0 && --SSI@asyncTask[other][E_ASYNC_TASK_HELD] == 0) {
                 SSI_AsyncLooseInternal(other);
             }
 
             continue;
         }
 
-        if (SSI@asyncPromise[other][E_PROMISE_DONE]) {
+        if (SSI@asyncTask[other][E_ASYNC_TASK_DONE]) {
             SSI@asyncLinkFree[SSI@asyncLinkFreeCount++] = link;
 
             continue;
         }
 
-        if (SSI@asyncPromise[other][E_PROMISE_ANY]) {
+        if (SSI@asyncTask[other][E_ASYNC_TASK_ANY]) {
             SSI@asyncLinkFree[SSI@asyncLinkFreeCount++] = link;
 
             if (done) {
-                Promise_SetResult(target, index);
-            } else if (--SSI@asyncPromise[other][E_PROMISE_REMAINING] == 0) {
+                AsyncTask_SetResult(target, index);
+            } else if (--SSI@asyncTask[other][E_ASYNC_TASK_REMAINING] == 0) {
                 SSI_AsyncFreeInternal(other);
             }
 
@@ -732,10 +738,10 @@ static stock SSI_AsyncLinksInternal(PromiseSlot:slot, bool:done) {
         if (!done) {
             SSI@asyncLinkFree[SSI@asyncLinkFreeCount++] = link;
             SSI_AsyncFreeInternal(other);
-        } else if (--SSI@asyncPromise[other][E_PROMISE_REMAINING] == 0) {
+        } else if (--SSI@asyncTask[other][E_ASYNC_TASK_REMAINING] == 0) {
             SSI@asyncLinkFree[SSI@asyncLinkFreeCount++] = link;
-            Promise_SetResult(target, 0);
-        } else if (SSI@asyncPromise[slot][E_PROMISE_TICKET] == ticket && (SSI@asyncPromise[slot][E_PROMISE_ONCE] || SSI@asyncPromise[slot][E_PROMISE_HELD] != 0)) {
+            AsyncTask_SetResult(target, 0);
+        } else if (SSI@asyncTask[slot][E_ASYNC_TASK_TICKET] == ticket && (SSI@asyncTask[slot][E_ASYNC_TASK_ONCE] || SSI@asyncTask[slot][E_ASYNC_TASK_HELD] != 0)) {
             SSI_AsyncHoldInternal(slot, other, link);
         } else {
             SSI@asyncLinkFree[SSI@asyncLinkFreeCount++] = link;
@@ -743,7 +749,7 @@ static stock SSI_AsyncLinksInternal(PromiseSlot:slot, bool:done) {
     }
 }
 
-static stock Promise:SSI_AsyncJoinInternal(bool:any, frame) {
+static stock AsyncTask:SSI_AsyncJoinInternal(bool:any, frame) {
     new const
         count = SSI@Amx_Read(frame + 8) / 4
     ;
@@ -755,61 +761,61 @@ static stock Promise:SSI_AsyncJoinInternal(bool:any, frame) {
 
     for (new i; i != count; ++i) {
         new const
-            Promise:promise = Promise:SSI@Amx_Read(SSI@Amx_Read(frame + 12 + i * 4)),
-            PromiseSlot:input = SSI_AsyncSlotInternal(promise)
+            AsyncTask:asyncTask = AsyncTask:SSI@Amx_Read(SSI@Amx_Read(frame + 12 + i * 4)),
+            AsyncTaskSlot:input = SSI_AsyncSlotInternal(asyncTask)
         ;
 
-        if (input == INVALID_PROMISE_SLOT) {
-            return Promise:SSI_AsyncFailInternal("Promise_All or Promise_Any of something that is not a promise", _:promise);
+        if (input == INVALID_ASYNC_TASK_SLOT) {
+            return AsyncTask:SSI_AsyncFailInternal("AsyncTask_All or AsyncTask_Any of something that is not an async task", _:asyncTask);
         }
 
-        if (!SSI@asyncPromise[input][E_PROMISE_DONE]) {
+        if (!SSI@asyncTask[input][E_ASYNC_TASK_DONE]) {
             ++pending;
         } else if (any) {
             new const
-                Promise:joined = Promise_New(true)
+                AsyncTask:joined = AsyncTask_New(true)
             ;
 
-            Promise_SetResult(joined, i);
+            AsyncTask_SetResult(joined, i);
 
             return joined;
-        } else if (SSI@asyncPromise[input][E_PROMISE_ONCE] || SSI@asyncPromise[input][E_PROMISE_HELD] != 0) {
+        } else if (SSI@asyncTask[input][E_ASYNC_TASK_ONCE] || SSI@asyncTask[input][E_ASYNC_TASK_HELD] != 0) {
             ++held;
         }
     }
 
     if (pending + held > SSI@asyncLinkFreeCount + SSI_ASYNC_LINKS - SSI@asyncLinkHigh) {
-        return Promise:SSI_AsyncFailInternal("SSI_ASYNC_LINKS promises are joined already", SSI_ASYNC_LINKS);
+        return AsyncTask:SSI_AsyncFailInternal("SSI_ASYNC_LINKS async tasks are joined already", SSI_ASYNC_LINKS);
     }
 
     new const
-        Promise:joined = Promise_New(true)
+        AsyncTask:joined = AsyncTask_New(true)
     ;
 
-    if (joined == INVALID_PROMISE) {
-        return INVALID_PROMISE;
+    if (joined == INVALID_ASYNC_TASK) {
+        return INVALID_ASYNC_TASK;
     }
 
     if (pending == 0) {
-        Promise_SetResult(joined, any ? -1 : 0);
+        AsyncTask_SetResult(joined, any ? -1 : 0);
 
         return joined;
     }
 
     new const
-        PromiseSlot:slot = PromiseSlot:(_:joined % _:MAX_PROMISES)
+        AsyncTaskSlot:slot = AsyncTaskSlot:(_:joined % _:MAX_ASYNC_TASKS)
     ;
 
-    SSI@asyncPromise[slot][E_PROMISE_ANY]       = any;
-    SSI@asyncPromise[slot][E_PROMISE_REMAINING] = pending;
+    SSI@asyncTask[slot][E_ASYNC_TASK_ANY]       = any;
+    SSI@asyncTask[slot][E_ASYNC_TASK_REMAINING] = pending;
 
     for (new i; i != count; ++i) {
         new const
-            PromiseSlot:input = PromiseSlot:(SSI@Amx_Read(SSI@Amx_Read(frame + 12 + i * 4)) % _:MAX_PROMISES),
-            bool:done = SSI@asyncPromise[input][E_PROMISE_DONE]
+            AsyncTaskSlot:input = AsyncTaskSlot:(SSI@Amx_Read(SSI@Amx_Read(frame + 12 + i * 4)) % _:MAX_ASYNC_TASKS),
+            bool:done = SSI@asyncTask[input][E_ASYNC_TASK_DONE]
         ;
 
-        if (done && !SSI@asyncPromise[input][E_PROMISE_ONCE] && SSI@asyncPromise[input][E_PROMISE_HELD] == 0) {
+        if (done && !SSI@asyncTask[input][E_ASYNC_TASK_ONCE] && SSI@asyncTask[input][E_ASYNC_TASK_HELD] == 0) {
             continue;
         }
 
@@ -823,19 +829,19 @@ static stock Promise:SSI_AsyncJoinInternal(bool:any, frame) {
             continue;
         }
 
-        SSI@asyncLink[link][E_PROMISE_LINK_NEXT]   = SSI@asyncPromise[input][E_PROMISE_LINKS];
-        SSI@asyncLink[link][E_PROMISE_LINK_TARGET] = joined;
-        SSI@asyncLink[link][E_PROMISE_LINK_INDEX]  = i;
-        SSI@asyncLink[link][E_PROMISE_LINK_HOLD]   = false;
-        SSI@asyncPromise[input][E_PROMISE_LINKS]   = link + 1;
+        SSI@asyncLink[link][E_ASYNC_TASK_LINK_NEXT]   = SSI@asyncTask[input][E_ASYNC_TASK_LINKS];
+        SSI@asyncLink[link][E_ASYNC_TASK_LINK_TARGET] = joined;
+        SSI@asyncLink[link][E_ASYNC_TASK_LINK_INDEX]  = i;
+        SSI@asyncLink[link][E_ASYNC_TASK_LINK_HOLD]   = false;
+        SSI@asyncTask[input][E_ASYNC_TASK_LINKS]      = link + 1;
     }
 
     return joined;
 }
 
-static stock SSI_AsyncFillInternal(PromiseSlot:slot, address, size) {
+static stock SSI_AsyncFillInternal(AsyncTaskSlot:slot, address, size) {
     new const
-        block = SSI@asyncPromise[slot][E_PROMISE_ARRAY] - 1
+        block = SSI@asyncTask[slot][E_ASYNC_TASK_ARRAY] - 1
     ;
 
     if (size <= 0) {
@@ -847,10 +853,10 @@ static stock SSI_AsyncFillInternal(PromiseSlot:slot, address, size) {
     }
 
     new const
-        held = SSI@asyncPromise[slot][E_PROMISE_ARRAY_SIZE]
+        held = SSI@asyncTask[slot][E_ASYNC_TASK_ARRAY_SIZE]
     ;
 
-    if (SSI@asyncPromise[slot][E_PROMISE_STRING]) {
+    if (SSI@asyncTask[slot][E_ASYNC_TASK_STRING]) {
         new const
             length = min(size - 1, max(held - 1, 0))
         ;
@@ -887,7 +893,7 @@ static stock SSI_AsyncWhereInternal(below, span) {
     return 0;
 }
 
-static stock SSI_AsyncKeepArrayInternal(PromiseSlot:slot) {
+static stock SSI_AsyncKeepArrayInternal(AsyncTaskSlot:slot) {
     new
         block
     ;
@@ -900,7 +906,7 @@ static stock SSI_AsyncKeepArrayInternal(PromiseSlot:slot) {
         return -1;
     }
 
-    SSI@asyncPromise[slot][E_PROMISE_ARRAY] = block + 1;
+    SSI@asyncTask[slot][E_ASYNC_TASK_ARRAY] = block + 1;
 
     return block;
 }
@@ -910,7 +916,7 @@ static stock SSI_AsyncFailInternal(const reason[], value) {
         none[1]
     ;
 
-    SSI@asyncOutputPromise = Promise:0;
+    SSI@asyncOutputTask = AsyncTask:0;
     printf("[async] %s (%i)", reason, value);
 
     return none[value | 1];
@@ -1132,10 +1138,10 @@ resume_copy:
     return;
 
 resume_move:
-    if (SSI@asyncWait[wait][E_PROMISE_WAIT_ADDRESS] != -1) {
+    if (SSI@asyncWait[wait][E_ASYNC_TASK_WAIT_ADDRESS] != -1) {
         new const
-            stored = SSI@asyncWait[wait][E_PROMISE_WAIT_ADDRESS],
-            below  = SSI@asyncWait[wait][E_PROMISE_WAIT_BELOW]
+            stored = SSI@asyncWait[wait][E_ASYNC_TASK_WAIT_ADDRESS],
+            below  = SSI@asyncWait[wait][E_ASYNC_TASK_WAIT_BELOW]
         ;
 
         if (below <= SSI@asyncImage[wait][stored] < below + span) {
@@ -1143,13 +1149,13 @@ resume_move:
         }
     }
 
-    if (SSI@asyncWait[wait][E_PROMISE_WAIT_OUTPUT_SIZE] != 0) {
+    if (SSI@asyncWait[wait][E_ASYNC_TASK_WAIT_OUTPUT_SIZE] != 0) {
         new const
-            output = SSI@asyncWait[wait][E_PROMISE_WAIT_OUTPUT]
+            output = SSI@asyncWait[wait][E_ASYNC_TASK_WAIT_OUTPUT]
         ;
 
-        SSI_AsyncFillInternal(SSI@asyncResumeSlot, SSI@asyncWait[wait][E_PROMISE_WAIT_IN_FRAME] ? image + output : output, SSI@asyncWait[wait][E_PROMISE_WAIT_OUTPUT_SIZE]);
-        SSI@asyncWait[wait][E_PROMISE_WAIT_OUTPUT_SIZE] = 0;
+        SSI_AsyncFillInternal(SSI@asyncResumeSlot, SSI@asyncWait[wait][E_ASYNC_TASK_WAIT_IN_FRAME] ? image + output : output, SSI@asyncWait[wait][E_ASYNC_TASK_WAIT_OUTPUT_SIZE]);
+        SSI@asyncWait[wait][E_ASYNC_TASK_WAIT_OUTPUT_SIZE] = 0;
     }
 
     __emit(jump resume_copy);
@@ -1164,16 +1170,16 @@ resume_move:
 
             for (new at = SSI@asyncOwnerHead[group]; at != 0; at = next) {
                 new const
-                    PromiseSlot:slot = PromiseSlot:(at - 1),
-                    owner = SSI@asyncPromise[slot][E_PROMISE_OWNER],
-                    tag = SSI@asyncPromise[slot][E_PROMISE_OWNER_TAG]
+                    AsyncTaskSlot:slot = AsyncTaskSlot:(at - 1),
+                    owner = SSI@asyncTask[slot][E_ASYNC_TASK_OWNER],
+                    tag = SSI@asyncTask[slot][E_ASYNC_TASK_OWNER_TAG]
                 ;
 
                 new
                     bool:gone
                 ;
 
-                next = SSI@asyncPromise[slot][E_PROMISE_OWNER_NEXT];
+                next = SSI@asyncTask[slot][E_ASYNC_TASK_OWNER_NEXT];
 
                 switch (type) {
                     case STREAMER_TYPE_OBJECT: {
@@ -1203,7 +1209,7 @@ resume_move:
                     default: {}
                 }
 
-                if (gone && SSI@asyncPromise[slot][E_PROMISE_OWNED]) {
+                if (gone && SSI@asyncTask[slot][E_ASYNC_TASK_OWNED]) {
                     SSI_AsyncFreeInternal(slot);
                 }
             }
@@ -1215,37 +1221,37 @@ resume_move:
  * # External
  */
 
-stock Promise:Promise_New(bool:once = false) {
+stock AsyncTask:AsyncTask_New(bool:once = false) {
     new
-        PromiseSlot:slot,
+        AsyncTaskSlot:slot,
         row,
         ticket
     ;
 
     __emit(
         load.pri SSI@asyncFreeCount,
-        jzer promise_new_high,
+        jzer async_task_new_high,
         dec.pri,
         stor.pri SSI@asyncFreeCount,
         const.alt SSI@asyncFree,
         lidx,
         stor.s.pri slot,
-        jump promise_new_slot
+        jump async_task_new_slot
     );
 
-promise_new_high:
+async_task_new_high:
     __emit(
-        load.pri SSI@asyncPromiseHigh,
-        const.alt SSI_ASYNC_PROMISES,
-        jeq promise_new_full,
-        inc SSI@asyncPromiseHigh,
+        load.pri SSI@asyncTaskHigh,
+        const.alt SSI_ASYNC_TASKS,
+        jeq async_task_new_full,
+        inc SSI@asyncTaskHigh,
         stor.s.pri slot
     );
 
-promise_new_slot:
+async_task_new_slot:
     __emit(
         load.s.pri slot,
-        const.alt SSI@asyncPromise,
+        const.alt SSI@asyncTask,
         idxaddr,
         move.alt,
         load.i,
@@ -1253,22 +1259,22 @@ promise_new_slot:
         stor.s.pri row,
         load.i,
         neg,
-        jzer promise_new_first,
+        jzer async_task_new_first,
         const.alt SSI_ASYNC_TICKET_LIMIT,
-        jsgrtr promise_new_first,
-        add.c SSI_ASYNC_PROMISES,
+        jsgrtr async_task_new_first,
+        add.c SSI_ASYNC_TASKS,
         stor.s.pri ticket,
-        jump promise_new_ticket
+        jump async_task_new_ticket
     );
 
-promise_new_first:
+async_task_new_first:
     __emit(
         load.s.pri slot,
-        add.c SSI_ASYNC_PROMISES,
+        add.c SSI_ASYNC_TASKS,
         stor.s.pri ticket
     );
 
-promise_new_ticket:
+async_task_new_ticket:
     __emit(
         load.s.pri ticket,
         load.s.alt row,
@@ -1285,37 +1291,37 @@ promise_new_ticket:
         stor.i
     );
 
-    return Promise:ticket;
+    return AsyncTask:ticket;
 
-promise_new_full:
-    return INVALID_PROMISE;
+async_task_new_full:
+    return INVALID_ASYNC_TASK;
 }
 
-stock bool:Promise_SetResult(Promise:promise, SSI_TAGS:result) {
+stock bool:AsyncTask_SetResult(AsyncTask:asyncTask, SSI_TAGS:result) {
     new
-        PromiseSlot:slot,
+        AsyncTaskSlot:slot,
         row,
         wait,
         resumed
     ;
 
     __emit(
-        load.s.pri promise,
-        const.alt SSI_ASYNC_PROMISES,
+        load.s.pri asyncTask,
+        const.alt SSI_ASYNC_TASKS,
         jsless set_result_none,
-        load.s.alt promise,
-        const.pri SSI_ASYNC_PROMISES,
+        load.s.alt asyncTask,
+        const.pri SSI_ASYNC_TASKS,
         sdiv.alt,
         move.pri,
         stor.s.pri slot,
-        const.alt SSI@asyncPromise,
+        const.alt SSI@asyncTask,
         idxaddr,
         move.alt,
         load.i,
         add,
         stor.s.pri row,
         load.i,
-        load.s.alt promise,
+        load.s.alt asyncTask,
         jneq set_result_none,
         load.s.pri row,
         add.c SSI_ASYNC_DONE_AT,
@@ -1366,7 +1372,7 @@ set_result_next:
         inc.s resumed,
         load.s.pri row,
         load.i,
-        load.s.alt promise,
+        load.s.alt asyncTask,
         jeq set_result_next
     );
 
@@ -1423,7 +1429,7 @@ set_result_full:
 set_result_links:
     SSI_AsyncLinksInternal(slot, true);
 
-    if (SSI@asyncPromise[slot][E_PROMISE_TICKET] != _:promise) {
+    if (SSI@asyncTask[slot][E_ASYNC_TASK_TICKET] != _:asyncTask) {
         return true;
     }
 
@@ -1433,9 +1439,9 @@ set_result_none:
     return false;
 }
 
-stock Promise_Await(Promise:promise) {
+stock AsyncTask_Await(AsyncTask:asyncTask) {
     new
-        PromiseSlot:slot,
+        AsyncTaskSlot:slot,
         row,
         ret,
         outer,
@@ -1450,22 +1456,22 @@ stock Promise_Await(Promise:promise) {
     ;
 
     __emit(
-        load.s.pri promise,
-        const.alt SSI_ASYNC_PROMISES,
+        load.s.pri asyncTask,
+        const.alt SSI_ASYNC_TASKS,
         jsless await_invalid,
-        load.s.alt promise,
-        const.pri SSI_ASYNC_PROMISES,
+        load.s.alt asyncTask,
+        const.pri SSI_ASYNC_TASKS,
         sdiv.alt,
         move.pri,
         stor.s.pri slot,
-        const.alt SSI@asyncPromise,
+        const.alt SSI@asyncTask,
         idxaddr,
         move.alt,
         load.i,
         add,
         stor.s.pri row,
         load.i,
-        load.s.alt promise,
+        load.s.alt asyncTask,
         jneq await_invalid,
         load.s.pri row,
         add.c SSI_ASYNC_DONE_AT,
@@ -1473,7 +1479,7 @@ stock Promise_Await(Promise:promise) {
         jzer await_wait,
         zero.pri,
         stor.pri SSI@asyncYield,
-        load.pri SSI@asyncOutputPromise,
+        load.pri SSI@asyncOutputTask,
         jnz await_output
     );
 
@@ -1621,7 +1627,7 @@ await_slot:
 
 await_link:
     __emit(
-        load.pri SSI@asyncOutputPromise,
+        load.pri SSI@asyncOutputTask,
         jnz await_pending
     );
 
@@ -1686,7 +1692,7 @@ await_last:
         jneq await_return,
         push.c 1,
         push.c 4,
-        call Promise_New,
+        call AsyncTask_New,
         stor.s.pri yielded,
         load.s.pri wait,
         const.alt SSI@asyncImage,
@@ -1712,10 +1718,10 @@ await_return:
     );
 
 await_invalid:
-    return SSI_AsyncFailInternal("await on something that is not a promise", _:promise);
+    return SSI_AsyncFailInternal("await on something that is not an async task", _:asyncTask);
 
 await_output:
-    if (SSI@asyncOutputPromise == promise) {
+    if (SSI@asyncOutputTask == asyncTask) {
         outer = __emit(load.s.pri 0);
         below = __emit(lctrl 5) + 16;
         args  = SSI@Amx_Read(outer + 8);
@@ -1725,7 +1731,7 @@ await_output:
         }
 
         if (SSI_AsyncWhereInternal(below, outer - below + args + 12) == -1) {
-            SSI@asyncOutputPromise = Promise:0;
+            SSI@asyncOutputTask = AsyncTask:0;
 
             return SSI_AsyncFailInternal("the array of await_arr or await_str is not of the function that waits", SSI@asyncOutput);
         }
@@ -1733,28 +1739,28 @@ await_output:
         SSI_AsyncFillInternal(slot, SSI@asyncOutput, SSI@asyncOutputSize);
     }
 
-    SSI@asyncOutputPromise = Promise:0;
+    SSI@asyncOutputTask = AsyncTask:0;
     __emit(jump await_taken);
 
 await_pending:
-    if (SSI@asyncOutputPromise == promise) {
+    if (SSI@asyncOutputTask == asyncTask) {
         new const
             where = SSI_AsyncWhereInternal(below, span)
         ;
 
         if (where == -1) {
-            SSI@asyncOutputPromise = Promise:0;
+            SSI@asyncOutputTask = AsyncTask:0;
             SSI@asyncWaitFree[SSI@asyncWaitFreeCount++] = wait;
 
             return SSI_AsyncFailInternal("the array of await_arr or await_str is not of the function that waits", SSI@asyncOutput);
         }
 
-        SSI@asyncWait[wait][E_PROMISE_WAIT_OUTPUT]      = (where == 1) ? SSI@asyncOutput - below : SSI@asyncOutput;
-        SSI@asyncWait[wait][E_PROMISE_WAIT_IN_FRAME]    = (where == 1);
-        SSI@asyncWait[wait][E_PROMISE_WAIT_OUTPUT_SIZE] = SSI@asyncOutputSize;
+        SSI@asyncWait[wait][E_ASYNC_TASK_WAIT_OUTPUT]      = (where == 1) ? SSI@asyncOutput - below : SSI@asyncOutput;
+        SSI@asyncWait[wait][E_ASYNC_TASK_WAIT_IN_FRAME]    = (where == 1);
+        SSI@asyncWait[wait][E_ASYNC_TASK_WAIT_OUTPUT_SIZE] = SSI@asyncOutputSize;
     }
 
-    SSI@asyncOutputPromise = Promise:0;
+    SSI@asyncOutputTask = AsyncTask:0;
     __emit(jump await_linking);
 
 await_init:
@@ -1765,10 +1771,10 @@ await_init:
         return SSI_AsyncFailInternal("the code that resumes a function is not as SSI\\async expects", 0);
     }
 
-    SSI@asyncPatchSave = SSI@Amx_Operand(__addressof(Promise_Await), SSI_OP_MOVS);
+    SSI@asyncPatchSave = SSI@Amx_Operand(__addressof(AsyncTask_Await), SSI_OP_MOVS);
 
     if (SSI@asyncPatchSave == 0) {
-        return SSI_AsyncFailInternal("the code of Promise_Await is not as SSI\\async expects", 0);
+        return SSI_AsyncFailInternal("the code of AsyncTask_Await is not as SSI\\async expects", 0);
     }
 
     __emit(jump await_ready);
@@ -1785,25 +1791,25 @@ await_site:
         return SSI_AsyncFailInternal("await is an argument with others after it", ret);
     }
 
-    SSI@asyncSite[(ret >>> 2) & (SSI_ASYNC_SITES - 1)][E_PROMISE_SITE_RETURN]  = ret;
-    SSI@asyncSite[(ret >>> 2) & (SSI_ASYNC_SITES - 1)][E_PROMISE_SITE_ADDRESS] = SSI_AsyncStoreInternal(ret);
+    SSI@asyncSite[(ret >>> 2) & (SSI_ASYNC_SITES - 1)][E_ASYNC_TASK_SITE_RETURN]  = ret;
+    SSI@asyncSite[(ret >>> 2) & (SSI_ASYNC_SITES - 1)][E_ASYNC_TASK_SITE_ADDRESS] = SSI_AsyncStoreInternal(ret);
 
     __emit(jump await_known);
 
 await_full:
-    return SSI_AsyncFailInternal("MAX_PROMISE_WAITS functions are waiting already", MAX_PROMISE_WAITS);
+    return SSI_AsyncFailInternal("MAX_ASYNC_TASK_WAITS functions are waiting already", MAX_ASYNC_TASK_WAITS);
 }
 
-stock bool:Promise_SetResultArray(Promise:promise, const SSI_TAGS:result[], size = sizeof (result)) {
+stock bool:AsyncTask_SetResultArray(AsyncTask:asyncTask, const SSI_TAGS:result[], size = sizeof (result)) {
     new const
-        PromiseSlot:slot = SSI_AsyncSlotInternal(promise)
+        AsyncTaskSlot:slot = SSI_AsyncSlotInternal(asyncTask)
     ;
 
-    if (slot == INVALID_PROMISE_SLOT) {
+    if (slot == INVALID_ASYNC_TASK_SLOT) {
         return false;
     }
 
-    if (SSI@asyncPromise[slot][E_PROMISE_DONE]) {
+    if (SSI@asyncTask[slot][E_ASYNC_TASK_DONE]) {
         return false;
     }
 
@@ -1821,23 +1827,23 @@ stock bool:Promise_SetResultArray(Promise:promise, const SSI_TAGS:result[], size
 
     SSI@asyncArray[block][0] = 0;
     memcpy(SSI@asyncArray[block], result, 0, size * 4, SSI_ASYNC_ARRAY_CELLS);
-    SSI@asyncPromise[slot][E_PROMISE_ARRAY_SIZE] = size;
-    SSI@asyncPromise[slot][E_PROMISE_STRING]     = false;
+    SSI@asyncTask[slot][E_ASYNC_TASK_ARRAY_SIZE] = size;
+    SSI@asyncTask[slot][E_ASYNC_TASK_STRING]     = false;
 
-    return Promise_SetResult(promise, SSI@asyncArray[block][0]);
+    return AsyncTask_SetResult(asyncTask, SSI@asyncArray[block][0]);
 }
 
-stock bool:Promise_SetResultString(Promise:promise, const result[]) {
+stock bool:AsyncTask_SetResultString(AsyncTask:asyncTask, const result[]) {
     new const
-        PromiseSlot:slot = SSI_AsyncSlotInternal(promise),
+        AsyncTaskSlot:slot = SSI_AsyncSlotInternal(asyncTask),
         length = strlen(result)
     ;
 
-    if (slot == INVALID_PROMISE_SLOT) {
+    if (slot == INVALID_ASYNC_TASK_SLOT) {
         return false;
     }
 
-    if (SSI@asyncPromise[slot][E_PROMISE_DONE]) {
+    if (SSI@asyncTask[slot][E_ASYNC_TASK_DONE]) {
         return false;
     }
 
@@ -1855,26 +1861,26 @@ stock bool:Promise_SetResultString(Promise:promise, const result[]) {
 
     SSI@asyncArray[block][0] = EOS;
     strcat(SSI@asyncArray[block], result, SSI_ASYNC_ARRAY_CELLS);
-    SSI@asyncPromise[slot][E_PROMISE_ARRAY_SIZE] = length + 1;
-    SSI@asyncPromise[slot][E_PROMISE_STRING]     = true;
+    SSI@asyncTask[slot][E_ASYNC_TASK_ARRAY_SIZE] = length + 1;
+    SSI@asyncTask[slot][E_ASYNC_TASK_STRING]     = true;
 
-    return Promise_SetResult(promise, SSI@asyncArray[block][0]);
+    return AsyncTask_SetResult(asyncTask, SSI@asyncArray[block][0]);
 }
 
-stock Promise_GetResultArray(Promise:promise, SSI_TAGS:output[], size = sizeof (output)) {
+stock AsyncTask_GetResultArray(AsyncTask:asyncTask, SSI_TAGS:output[], size = sizeof (output)) {
     new const
-        PromiseSlot:slot = SSI_AsyncSlotInternal(promise)
+        AsyncTaskSlot:slot = SSI_AsyncSlotInternal(asyncTask)
     ;
 
-    if (slot == INVALID_PROMISE_SLOT) {
+    if (slot == INVALID_ASYNC_TASK_SLOT) {
         return 0;
     }
 
-    if (!SSI@asyncPromise[slot][E_PROMISE_DONE]) {
+    if (!SSI@asyncTask[slot][E_ASYNC_TASK_DONE]) {
         return 0;
     }
 
-    if (SSI@asyncPromise[slot][E_PROMISE_ARRAY] == 0) {
+    if (SSI@asyncTask[slot][E_ASYNC_TASK_ARRAY] == 0) {
         return 0;
     }
 
@@ -1885,66 +1891,66 @@ stock Promise_GetResultArray(Promise:promise, SSI_TAGS:output[], size = sizeof (
     return SSI_AsyncFillInternal(slot, address, size);
 }
 
-stock Promise_GetResultString(Promise:promise, output[], size = sizeof (output)) {
-    return Promise_GetResultArray(promise, output, size);
+stock AsyncTask_GetResultString(AsyncTask:asyncTask, output[], size = sizeof (output)) {
+    return AsyncTask_GetResultArray(asyncTask, output, size);
 }
 
-stock Promise_Yield(SSI_TAGS:value) {
+stock AsyncTask_Yield(SSI_TAGS:value) {
     SSI@asyncYield = value;
 }
 
-stock Promise:SSI@Async_Output(Promise:promise, SSI_TAGS:output[], size) {
-    if (SSI_AsyncSlotInternal(promise) != INVALID_PROMISE_SLOT) {
-        SSI@asyncOutputPromise = promise;
-        SSI@asyncOutput        = __emit(load.s.pri output);
-        SSI@asyncOutputSize    = size;
+stock AsyncTask:SSI@Async_Output(AsyncTask:asyncTask, SSI_TAGS:output[], size) {
+    if (SSI_AsyncSlotInternal(asyncTask) != INVALID_ASYNC_TASK_SLOT) {
+        SSI@asyncOutputTask = asyncTask;
+        SSI@asyncOutput     = __emit(load.s.pri output);
+        SSI@asyncOutputSize = size;
     }
 
-    return promise;
+    return asyncTask;
 }
 
-stock Promise:SSI@Async_Return(Promise:self, value) {
+stock AsyncTask:SSI@Async_Return(AsyncTask:self, value) {
     new const
-        Promise:promise = (self == SSI_ASYNC_FRESH) ? Promise_New(true) : self
+        AsyncTask:asyncTask = (self == SSI_ASYNC_FRESH) ? AsyncTask_New(true) : self
     ;
 
-    Promise_SetResult(promise, value);
+    AsyncTask_SetResult(asyncTask, value);
 
-    return promise;
+    return asyncTask;
 }
 
-stock Promise:SSI@Async_ReturnString(Promise:self, const value[]) {
+stock AsyncTask:SSI@Async_ReturnString(AsyncTask:self, const value[]) {
     new const
-        Promise:promise = (self == SSI_ASYNC_FRESH) ? Promise_New(true) : self
+        AsyncTask:asyncTask = (self == SSI_ASYNC_FRESH) ? AsyncTask_New(true) : self
     ;
 
-    if (!Promise_SetResultString(promise, value)) {
-        Promise_SetResult(promise, 0);
+    if (!AsyncTask_SetResultString(asyncTask, value)) {
+        AsyncTask_SetResult(asyncTask, 0);
     }
 
-    return promise;
+    return asyncTask;
 }
 
-stock Promise:SSI@Async_ReturnArray(Promise:self, const SSI_TAGS:value[], size = sizeof (value)) {
+stock AsyncTask:SSI@Async_ReturnArray(AsyncTask:self, const SSI_TAGS:value[], size = sizeof (value)) {
     new const
-        Promise:promise = (self == SSI_ASYNC_FRESH) ? Promise_New(true) : self
+        AsyncTask:asyncTask = (self == SSI_ASYNC_FRESH) ? AsyncTask_New(true) : self
     ;
 
-    if (!Promise_SetResultArray(promise, value, size)) {
-        Promise_SetResult(promise, 0);
+    if (!AsyncTask_SetResultArray(asyncTask, value, size)) {
+        AsyncTask_SetResult(asyncTask, 0);
     }
 
-    return promise;
+    return asyncTask;
 }
 
-stock SSI@Async_End(Promise:self) {
+stock SSI@Async_End(AsyncTask:self) {
     new const
-        Promise:promise = SSI@Async_Return(self, 0),
-        outer           = __emit(load.s.pri 0)
+        AsyncTask:asyncTask = SSI@Async_Return(self, 0),
+        outer               = __emit(load.s.pri 0)
     ;
 
     __emit(
-        load.s.alt promise,
+        load.s.alt asyncTask,
         load.s.pri outer,
         sctrl 4,
         move.pri,
@@ -1954,36 +1960,36 @@ stock SSI@Async_End(Promise:self) {
     return 0;
 }
 
-stock bool:Promise_Keep(Promise:promise) {
+stock bool:AsyncTask_Keep(AsyncTask:asyncTask) {
     new const
-        PromiseSlot:slot = SSI_AsyncSlotInternal(promise)
+        AsyncTaskSlot:slot = SSI_AsyncSlotInternal(asyncTask)
     ;
 
-    if (slot == INVALID_PROMISE_SLOT) {
+    if (slot == INVALID_ASYNC_TASK_SLOT) {
         return false;
     }
 
-    SSI@asyncPromise[slot][E_PROMISE_ONCE] = false;
-    SSI@asyncPromise[slot][E_PROMISE_HELD] = 0;
+    SSI@asyncTask[slot][E_ASYNC_TASK_ONCE] = false;
+    SSI@asyncTask[slot][E_ASYNC_TASK_HELD] = 0;
 
-    if (SSI@asyncPromise[slot][E_PROMISE_LOOSE]) {
-        SSI@asyncPromise[slot][E_PROMISE_LOOSE] = false;
-        Collection_Remove(PromiseLoose, slot);
+    if (SSI@asyncTask[slot][E_ASYNC_TASK_LOOSE]) {
+        SSI@asyncTask[slot][E_ASYNC_TASK_LOOSE] = false;
+        Collection_Remove(AsyncTaskLoose, slot);
     }
 
     return true;
 }
 
-stock Promise:SSI@Async_Own(owner, tag, Promise:promise) {
+stock AsyncTask:SSI@Async_Own(owner, tag, AsyncTask:asyncTask) {
     new const
-        PromiseSlot:slot = SSI_AsyncSlotInternal(promise)
+        AsyncTaskSlot:slot = SSI_AsyncSlotInternal(asyncTask)
     ;
 
-    if (slot == INVALID_PROMISE_SLOT) {
-        return promise;
+    if (slot == INVALID_ASYNC_TASK_SLOT) {
+        return asyncTask;
     }
 
-    if (SSI@asyncPromise[slot][E_PROMISE_OWNED]) {
+    if (SSI@asyncTask[slot][E_ASYNC_TASK_OWNED]) {
         SSI_AsyncUnownInternal(slot);
     }
 
@@ -1992,19 +1998,19 @@ stock Promise:SSI@Async_Own(owner, tag, Promise:promise) {
         head  = SSI@asyncOwnerHead[group]
     ;
 
-    SSI@asyncPromise[slot][E_PROMISE_OWNED]      = true;
-    SSI@asyncPromise[slot][E_PROMISE_OWNER]      = owner;
-    SSI@asyncPromise[slot][E_PROMISE_OWNER_TAG]  = tag;
-    SSI@asyncPromise[slot][E_PROMISE_OWNER_PREV] = 0;
-    SSI@asyncPromise[slot][E_PROMISE_OWNER_NEXT] = head;
+    SSI@asyncTask[slot][E_ASYNC_TASK_OWNED]      = true;
+    SSI@asyncTask[slot][E_ASYNC_TASK_OWNER]      = owner;
+    SSI@asyncTask[slot][E_ASYNC_TASK_OWNER_TAG]  = tag;
+    SSI@asyncTask[slot][E_ASYNC_TASK_OWNER_PREV] = 0;
+    SSI@asyncTask[slot][E_ASYNC_TASK_OWNER_NEXT] = head;
 
     if (head != 0) {
-        SSI@asyncPromise[PromiseSlot:(head - 1)][E_PROMISE_OWNER_PREV] = _:slot + 1;
+        SSI@asyncTask[AsyncTaskSlot:(head - 1)][E_ASYNC_TASK_OWNER_PREV] = _:slot + 1;
     }
 
     SSI@asyncOwnerHead[group] = _:slot + 1;
 
-    return promise;
+    return asyncTask;
 }
 
 stock SSI@Async_FreeOwned(owner, tag) {
@@ -2019,22 +2025,22 @@ stock SSI@Async_FreeOwned(owner, tag) {
 
     for (new at = SSI@asyncOwnerHead[group]; at != 0; at = next) {
         new const
-            PromiseSlot:slot = PromiseSlot:(at - 1)
+            AsyncTaskSlot:slot = AsyncTaskSlot:(at - 1)
         ;
 
-        next = SSI@asyncPromise[slot][E_PROMISE_OWNER_NEXT];
+        next = SSI@asyncTask[slot][E_ASYNC_TASK_OWNER_NEXT];
 
-        if (SSI@asyncPromise[slot][E_PROMISE_OWNER] != owner) {
+        if (SSI@asyncTask[slot][E_ASYNC_TASK_OWNER] != owner) {
             continue;
         }
 
-        if (SSI@asyncPromise[slot][E_PROMISE_OWNER_TAG] != tag) {
+        if (SSI@asyncTask[slot][E_ASYNC_TASK_OWNER_TAG] != tag) {
             continue;
         }
 
         ++freed;
 
-        if (SSI@asyncPromise[slot][E_PROMISE_OWNED]) {
+        if (SSI@asyncTask[slot][E_ASYNC_TASK_OWNED]) {
             SSI_AsyncFreeInternal(slot);
         }
     }
@@ -2042,52 +2048,52 @@ stock SSI@Async_FreeOwned(owner, tag) {
     return freed;
 }
 
-stock Promise:Promise_All(Promise:...) {
+stock AsyncTask:AsyncTask_All(AsyncTask:...) {
     return SSI_AsyncJoinInternal(false, __emit(lctrl 5));
 }
 
-stock Promise:Promise_Any(Promise:...) {
+stock AsyncTask:AsyncTask_Any(AsyncTask:...) {
     return SSI_AsyncJoinInternal(true, __emit(lctrl 5));
 }
 
-stock bool:Promise_IsValid(Promise:promise) {
-    return SSI_AsyncSlotInternal(promise) != INVALID_PROMISE_SLOT;
+stock bool:AsyncTask_IsValid(AsyncTask:asyncTask) {
+    return SSI_AsyncSlotInternal(asyncTask) != INVALID_ASYNC_TASK_SLOT;
 }
 
-stock bool:Promise_IsDone(Promise:promise) {
+stock bool:AsyncTask_IsDone(AsyncTask:asyncTask) {
     new const
-        PromiseSlot:slot = SSI_AsyncSlotInternal(promise)
+        AsyncTaskSlot:slot = SSI_AsyncSlotInternal(asyncTask)
     ;
 
-    if (slot == INVALID_PROMISE_SLOT) {
+    if (slot == INVALID_ASYNC_TASK_SLOT) {
         return false;
     }
 
-    return SSI@asyncPromise[slot][E_PROMISE_DONE];
+    return SSI@asyncTask[slot][E_ASYNC_TASK_DONE];
 }
 
-stock Promise_Result(Promise:promise) {
+stock AsyncTask_Result(AsyncTask:asyncTask) {
     new const
-        PromiseSlot:slot = SSI_AsyncSlotInternal(promise)
+        AsyncTaskSlot:slot = SSI_AsyncSlotInternal(asyncTask)
     ;
 
-    if (slot == INVALID_PROMISE_SLOT) {
+    if (slot == INVALID_ASYNC_TASK_SLOT) {
         return 0;
     }
 
-    if (!SSI@asyncPromise[slot][E_PROMISE_DONE]) {
+    if (!SSI@asyncTask[slot][E_ASYNC_TASK_DONE]) {
         return 0;
     }
 
-    return SSI@asyncPromise[slot][E_PROMISE_RESULT];
+    return SSI@asyncTask[slot][E_ASYNC_TASK_RESULT];
 }
 
-stock bool:Promise_Delete(Promise:promise) {
+stock bool:AsyncTask_Delete(AsyncTask:asyncTask) {
     new const
-        PromiseSlot:slot = SSI_AsyncSlotInternal(promise)
+        AsyncTaskSlot:slot = SSI_AsyncSlotInternal(asyncTask)
     ;
 
-    if (slot == INVALID_PROMISE_SLOT) {
+    if (slot == INVALID_ASYNC_TASK_SLOT) {
         return false;
     }
 
@@ -2096,11 +2102,11 @@ stock bool:Promise_Delete(Promise:promise) {
     return true;
 }
 
-stock Promise_Count() {
-    return SSI@asyncPromiseHigh - SSI@asyncFreeCount;
+stock AsyncTask_Count() {
+    return SSI@asyncTaskHigh - SSI@asyncFreeCount;
 }
 
-stock Promise_Waiting() {
+stock AsyncTask_Waiting() {
     return SSI@asyncWaitHigh - SSI@asyncWaitFreeCount;
 }
 
@@ -2111,12 +2117,12 @@ stock Promise_Waiting() {
 public @SSI_AsyncSweep() {
     SSI@asyncSweeping = false;
 
-    while (Collection_Count(PromiseLoose) != 0) {
+    while (Collection_Count(AsyncTaskLoose) != 0) {
         new
-            PromiseSlot:slot = INVALID_PROMISE_SLOT
+            AsyncTaskSlot:slot = INVALID_ASYNC_TASK_SLOT
         ;
 
-        foreach (new PromiseSlot:loose : PromiseLoose) {
+        foreach (new AsyncTaskSlot:loose : AsyncTaskLoose) {
             slot = loose;
             break;
         }
@@ -2128,80 +2134,80 @@ public @SSI_AsyncSweep() {
 }
 
 hook OnPlayerConnect@Async(playerid) {
-    Promise_FreeOwned(playerid);
+    AsyncTask_FreeOwned(playerid);
 
     return 1;
 }
 
 hook OnPlayerDisconnect@Async(playerid, reason) {
-    Promise_FreeOwned(playerid);
+    AsyncTask_FreeOwned(playerid);
 
     return 1;
 }
 
 hook native bool:DestroyVehicle@Async(vehicleid) {
-    Promise_FreeOwned(Vehicle:vehicleid);
+    AsyncTask_FreeOwned(Vehicle:vehicleid);
 
     return bool:DestroyVehicle(vehicleid);
 }
 
 hook native bool:DestroyObject@Async(objectid) {
-    Promise_FreeOwned(Object:objectid);
+    AsyncTask_FreeOwned(Object:objectid);
 
     return bool:DestroyObject(objectid);
 }
 
 hook native bool:DestroyPickup@Async(pickup) {
-    Promise_FreeOwned(Pickup:pickup);
+    AsyncTask_FreeOwned(Pickup:pickup);
 
     return bool:DestroyPickup(pickup);
 }
 
 #if defined _streamer_included && defined STREAMER_ENABLE_TAGS
     hook native DestroyDynamicObject@Async(STREAMER_TAG_OBJECT:objectid) {
-        Promise_FreeOwned(objectid);
+        AsyncTask_FreeOwned(objectid);
 
         return DestroyDynamicObject(objectid);
     }
 
     hook native DestroyDynamicPickup@Async(STREAMER_TAG_PICKUP:pickupid) {
-        Promise_FreeOwned(pickupid);
+        AsyncTask_FreeOwned(pickupid);
 
         return DestroyDynamicPickup(pickupid);
     }
 
     hook native DestroyDynamicCP@Async(STREAMER_TAG_CP:checkpointid) {
-        Promise_FreeOwned(checkpointid);
+        AsyncTask_FreeOwned(checkpointid);
 
         return DestroyDynamicCP(checkpointid);
     }
 
     hook native DestroyDynamicRaceCP@Async(STREAMER_TAG_RACE_CP:checkpointid) {
-        Promise_FreeOwned(checkpointid);
+        AsyncTask_FreeOwned(checkpointid);
 
         return DestroyDynamicRaceCP(checkpointid);
     }
 
     hook native DestroyDynamicMapIcon@Async(STREAMER_TAG_MAP_ICON:iconid) {
-        Promise_FreeOwned(iconid);
+        AsyncTask_FreeOwned(iconid);
 
         return DestroyDynamicMapIcon(iconid);
     }
 
     hook native DestroyDynamic3DTextLabel@Async(STREAMER_TAG_3D_TEXT_LABEL:id) {
-        Promise_FreeOwned(id);
+        AsyncTask_FreeOwned(id);
 
         return DestroyDynamic3DTextLabel(id);
     }
 
     hook native DestroyDynamicArea@Async(STREAMER_TAG_AREA:areaid) {
-        Promise_FreeOwned(areaid);
+        AsyncTask_FreeOwned(areaid);
 
         return DestroyDynamicArea(areaid);
     }
 
     hook native DestroyDynamicActor@Async(STREAMER_TAG_ACTOR:actorid) {
-        Promise_FreeOwned(actorid);
+        AsyncTask_FreeOwned(actorid);
 
         return DestroyDynamicActor(actorid);
     }

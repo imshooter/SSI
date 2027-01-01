@@ -8,22 +8,22 @@ new
     gHits
 ;
 
-forward @Wait(Promise:task);
-forward @WaitWide(Promise:task);
+forward @Wait(AsyncTask:task);
+forward @WaitWide(AsyncTask:task);
 
-public @Wait(Promise:task) {
+public @Wait(AsyncTask:task) {
     new
         value = 3
     ;
 
-    value += Promise_Await(task);
+    value += AsyncTask_Await(task);
     gBenchSink += value;
     ++gHits;
 
     return 1;
 }
 
-public @WaitWide(Promise:task) {
+public @WaitWide(AsyncTask:task) {
     new
         a0 = 1, a1, a2, a3, a4, a5, a6, a7, a8, a9,
         b0, b1, b2, b3, b4, b5, b6, b7, b8, b9,
@@ -31,7 +31,7 @@ public @WaitWide(Promise:task) {
         d0
     ;
 
-    d0 = Promise_Await(task);
+    d0 = AsyncTask_Await(task);
     gBenchSink += a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9;
     gBenchSink += b0 + b1 + b2 + b3 + b4 + b5 + b6 + b7 + b8 + b9;
     gBenchSink += c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9;
@@ -49,7 +49,7 @@ Run() {
 
     do {
         for (new i; i != BENCH_BATCH; ++i) {
-            Promise_Delete(Promise_New());
+            AsyncTask_Delete(AsyncTask_New());
         }
     } while (Bench_Next(BENCH_BATCH));
 
@@ -61,12 +61,12 @@ Run() {
     do {
         for (new i; i != BENCH_BATCH; ++i) {
             new const
-                Promise:task = Promise_New()
+                AsyncTask:task = AsyncTask_New()
             ;
 
             CallLocalFunction("@Wait", "i", _:task);
-            Promise_SetResult(task, 1);
-            Promise_Delete(task);
+            AsyncTask_SetResult(task, 1);
+            AsyncTask_Delete(task);
         }
     } while (Bench_Next(BENCH_BATCH));
 
@@ -79,12 +79,12 @@ Run() {
     do {
         for (new i; i != BENCH_BATCH; ++i) {
             new const
-                Promise:task = Promise_New()
+                AsyncTask:task = AsyncTask_New()
             ;
 
             CallLocalFunction("@WaitWide", "i", _:task);
-            Promise_SetResult(task, 1);
-            Promise_Delete(task);
+            AsyncTask_SetResult(task, 1);
+            AsyncTask_Delete(task);
         }
     } while (Bench_Next(BENCH_BATCH));
 

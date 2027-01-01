@@ -6,33 +6,33 @@
 #include <SSI\test>
 #include <SSI\hooks>
 
-forward @After(Promise:promise);
-public @After(Promise:promise) {
-    Promise_SetResult(promise, 0);
+forward @After(AsyncTask:asyncTask);
+public @After(AsyncTask:asyncTask) {
+    AsyncTask_SetResult(asyncTask, 0);
 }
 
-Promise:After(interval) {
+AsyncTask:After(interval) {
     new const
-        Promise:promise = Promise_New(true)
+        AsyncTask:asyncTask = AsyncTask_New(true)
     ;
 
-    SetTimerEx("@After", interval, false, "i", _:promise);
+    SetTimerEx("@After", interval, false, "i", _:asyncTask);
 
-    return promise;
+    return asyncTask;
 }
 
 static
     gBot = INVALID_PLAYER_ID,
-    Promise:gPromise = INVALID_PROMISE,
+    AsyncTask:gAsyncTask = INVALID_ASYNC_TASK,
     gVehicle = INVALID_VEHICLE_ID
 ;
 
 ForPlayer(playerid) {
-    Test_Log(await Promise_Own(playerid, gPromise));
+    Test_Log(await AsyncTask_Own(playerid, gAsyncTask));
 }
 
 ForVehicle(vehicleid) {
-    Test_Log(await Promise_Own(Vehicle:vehicleid, gPromise));
+    Test_Log(await AsyncTask_Own(Vehicle:vehicleid, gAsyncTask));
 }
 
 ForOwnerSyntax(owner) {
@@ -54,76 +54,76 @@ hook OnPlayerConnect(playerid) {
 }
 
 test LeavingDropsTheFunction() {
-    gPromise = Promise_New(true);
+    gAsyncTask = AsyncTask_New(true);
     ForPlayer(gBot);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     CallLocalFunction("OnPlayerDisconnect", "ii", gBot, 0);
-    ASSERT_EQ(Promise_Waiting(), 0);
-    ASSERT_FALSE(Promise_IsValid(gPromise));
-    ASSERT_FALSE(Promise_SetResult(gPromise, 1));
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
+    ASSERT_FALSE(AsyncTask_IsValid(gAsyncTask));
+    ASSERT_FALSE(AsyncTask_SetResult(gAsyncTask, 1));
 }
 
 test DestroyedVehicleDropsIt() {
-    gVehicle = CreateVehicle(411, 0.0, 0.0, 3.0, 0.0, 1, 1, -1);
-    gPromise = Promise_New(true);
+    gVehicle   = CreateVehicle(411, 0.0, 0.0, 3.0, 0.0, 1, 1, -1);
+    gAsyncTask = AsyncTask_New(true);
     ForVehicle(gVehicle);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     DestroyVehicle(gVehicle);
-    ASSERT_EQ(Promise_Waiting(), 0);
-    ASSERT_FALSE(Promise_IsValid(gPromise));
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
+    ASSERT_FALSE(AsyncTask_IsValid(gAsyncTask));
 }
 
 test OwnedGoesOnWhileOwnerStays() {
-    gPromise = Promise_New(true);
+    gAsyncTask = AsyncTask_New(true);
     ForPlayer(gBot);
-    Promise_SetResult(gPromise, 7);
+    AsyncTask_SetResult(gAsyncTask, 7);
     ASSERT_LOG({7});
-    ASSERT_EQ(Promise_Count(), 0);
+    ASSERT_EQ(AsyncTask_Count(), 0);
 }
 
 test FreeOwnedCounts() {
-    gPromise = Promise_New();
-    Promise_Own(gBot, gPromise);
-    ASSERT_EQ(Promise_FreeOwned(gBot), 1);
-    ASSERT_FALSE(Promise_IsValid(gPromise));
+    gAsyncTask = AsyncTask_New();
+    AsyncTask_Own(gBot, gAsyncTask);
+    ASSERT_EQ(AsyncTask_FreeOwned(gBot), 1);
+    ASSERT_FALSE(AsyncTask_IsValid(gAsyncTask));
 }
 
 test OwnerListsKeepTheirOrder() {
     new
-        Promise:promises[4]
+        AsyncTask:asyncTasks[4]
     ;
 
     for (new i; i != 4; ++i) {
-        promises[i] = Promise_New();
+        asyncTasks[i] = AsyncTask_New();
     }
 
-    Promise_Own(Vehicle:900, promises[0]);
-    Promise_Own(Vehicle:900, promises[1]);
-    Promise_Own(Vehicle:900 + 64, promises[2]);
-    Promise_Own(Vehicle:900, promises[3]);
-    ASSERT(Promise_Delete(promises[1]));
-    ASSERT_EQ(Promise_FreeOwned(Vehicle:900), 2);
-    ASSERT_FALSE(Promise_IsValid(promises[0]));
-    ASSERT_FALSE(Promise_IsValid(promises[3]));
-    ASSERT(Promise_IsValid(promises[2]));
-    Promise_Own(Vehicle:901, promises[2]);
-    ASSERT_EQ(Promise_FreeOwned(Vehicle:900 + 64), 0);
-    ASSERT_EQ(Promise_FreeOwned(Vehicle:901), 1);
-    ASSERT_EQ(Promise_Count(), 0);
+    AsyncTask_Own(Vehicle:900, asyncTasks[0]);
+    AsyncTask_Own(Vehicle:900, asyncTasks[1]);
+    AsyncTask_Own(Vehicle:900 + 64, asyncTasks[2]);
+    AsyncTask_Own(Vehicle:900, asyncTasks[3]);
+    ASSERT(AsyncTask_Delete(asyncTasks[1]));
+    ASSERT_EQ(AsyncTask_FreeOwned(Vehicle:900), 2);
+    ASSERT_FALSE(AsyncTask_IsValid(asyncTasks[0]));
+    ASSERT_FALSE(AsyncTask_IsValid(asyncTasks[3]));
+    ASSERT(AsyncTask_IsValid(asyncTasks[2]));
+    AsyncTask_Own(Vehicle:901, asyncTasks[2]);
+    ASSERT_EQ(AsyncTask_FreeOwned(Vehicle:900 + 64), 0);
+    ASSERT_EQ(AsyncTask_FreeOwned(Vehicle:901), 1);
+    ASSERT_EQ(AsyncTask_Count(), 0);
 }
 
 test OwnerSyntaxGoesOn() {
     Test_Async(2000);
     ForOwnerSyntax(5);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     SetTimer("@OwnerSyntaxCheck", 100, false);
 }
 
 forward @OwnerSyntaxCheck();
 public @OwnerSyntaxCheck() {
     ASSERT_LOG({0});
-    ASSERT_EQ(Promise_Waiting(), 0);
-    ASSERT_EQ(Promise_Count(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Count(), 0);
     Test_Done();
 }
 

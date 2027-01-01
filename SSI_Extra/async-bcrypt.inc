@@ -31,12 +31,12 @@
  *     }
  *
  * - The work runs on another thread, and the function goes on in the main one.
- * - A hash is the string of its promise, read by `await_str`, and the `await`
- *   gives its first character. `0` is a hash that could not be made.
+ * - A hash is the string of its async task, read by `await_str`, and the
+ *   `await` gives its first character. `0` is a hash that could not be made.
  * - A check gives `1` when the text matches and `0` when it does not or could
  *   not be checked, so a failure never lets a password in.
- * - The plugin never answers a hash or a cost it cannot read. Both are looked at
- *   here first and get `0` at once, so the function always goes on.
+ * - The plugin never answers a hash or a cost it cannot read. Both are looked
+ *   at here first and get `0` at once, so the function always goes on.
  */
 
 /**
@@ -44,7 +44,7 @@
  */
 
 #if SSI_ASYNC_ARRAY_CELLS < BCRYPT_HASH_LENGTH
-    #error SSI_ASYNC_ARRAY_CELLS is below BCRYPT_HASH_LENGTH, so a hash does not fit a promise.
+    #error SSI_ASYNC_ARRAY_CELLS is below BCRYPT_HASH_LENGTH, so a hash does not fit an async task.
 #endif
 
 static stock const SSI@bcryptDigit[] = "./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -54,35 +54,36 @@ static stock const SSI@bcryptDigit[] = "./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl
  */
 
 /**
- * @brief      Hash a text, and give the promise of the hash.
+ * @brief      Hash a text, and give the async task of the hash.
  *
  * @param      input  The text.
  * @param      cost   The work factor, from `4` to `31`.
  *
- * @return     - the promise, made once, that gets the hash as its string, `0`
- *               without, as with a cost out of range
- *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
+ * @return     - the async task, made once, that gets the hash as its string,
+ *               `0` without, as with a cost out of range
+ *             - `INVALID_ASYNC_TASK` when `MAX_ASYNC_TASKS` exist
  */
-forward Promise:BCrypt_HashAsync(const input[], cost = BCRYPT_COST);
+forward AsyncTask:BCrypt_HashAsync(const input[], cost = BCRYPT_COST);
 
 /**
- * @brief      Check a text against a hash, and give the promise of the answer.
+ * @brief      Check a text against a hash, and give the async task of the
+ *             answer.
  *
  * @param      input  The text.
  * @param      hash   The hash.
  *
- * @return     - the promise, made once, that gets `1` when they match and `0`
- *               when they do not or `hash` is not a hash of bcrypt
- *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
+ * @return     - the async task, made once, that gets `1` when they match and
+ *               `0` when they do not or `hash` is not a hash of bcrypt
+ *             - `INVALID_ASYNC_TASK` when `MAX_ASYNC_TASKS` exist
  */
-forward Promise:BCrypt_CheckAsync(const input[], const hash[]);
+forward AsyncTask:BCrypt_CheckAsync(const input[], const hash[]);
 
 /**
  * # Internal
  */
 
-forward @SSI_AsyncBCryptHashed(playerid, Promise:promise);
-forward @SSI_AsyncBCryptChecked(playerid, bool:match, Promise:promise);
+forward @SSI_AsyncBCryptHashed(playerid, AsyncTask:asyncTask);
+forward @SSI_AsyncBCryptChecked(playerid, bool:match, AsyncTask:asyncTask);
 
 static stock bool:SSI_BCryptIsHashInternal(const hash[]) {
     new
@@ -143,55 +144,55 @@ static stock bool:SSI_BCryptIsHashInternal(const hash[]) {
  * # External
  */
 
-stock Promise:BCrypt_HashAsync(const input[], cost = BCRYPT_COST) {
+stock AsyncTask:BCrypt_HashAsync(const input[], cost = BCRYPT_COST) {
     new const
-        Promise:promise = Promise_New(true)
+        AsyncTask:asyncTask = AsyncTask_New(true)
     ;
 
-    if (promise == INVALID_PROMISE) {
-        return INVALID_PROMISE;
+    if (asyncTask == INVALID_ASYNC_TASK) {
+        return INVALID_ASYNC_TASK;
     }
 
     if (!(4 <= cost <= 31)) {
-        Promise_SetResult(promise, 0);
+        AsyncTask_SetResult(asyncTask, 0);
 
-        return promise;
+        return asyncTask;
     }
 
-    if (!bcrypt_hash(0, "@SSI_AsyncBCryptHashed", input, cost, "i", _:promise)) {
-        Promise_SetResult(promise, 0);
+    if (!bcrypt_hash(0, "@SSI_AsyncBCryptHashed", input, cost, "i", _:asyncTask)) {
+        AsyncTask_SetResult(asyncTask, 0);
     }
 
-    return promise;
+    return asyncTask;
 }
 
-stock Promise:BCrypt_CheckAsync(const input[], const hash[]) {
+stock AsyncTask:BCrypt_CheckAsync(const input[], const hash[]) {
     new const
-        Promise:promise = Promise_New(true)
+        AsyncTask:asyncTask = AsyncTask_New(true)
     ;
 
-    if (promise == INVALID_PROMISE) {
-        return INVALID_PROMISE;
+    if (asyncTask == INVALID_ASYNC_TASK) {
+        return INVALID_ASYNC_TASK;
     }
 
     if (!SSI_BCryptIsHashInternal(hash)) {
-        Promise_SetResult(promise, 0);
+        AsyncTask_SetResult(asyncTask, 0);
 
-        return promise;
+        return asyncTask;
     }
 
-    if (!bcrypt_verify(0, "@SSI_AsyncBCryptChecked", input, hash, "i", _:promise)) {
-        Promise_SetResult(promise, 0);
+    if (!bcrypt_verify(0, "@SSI_AsyncBCryptChecked", input, hash, "i", _:asyncTask)) {
+        AsyncTask_SetResult(asyncTask, 0);
     }
 
-    return promise;
+    return asyncTask;
 }
 
 /**
  * # Calls
  */
 
-public @SSI_AsyncBCryptHashed(playerid, Promise:promise) {
+public @SSI_AsyncBCryptHashed(playerid, AsyncTask:asyncTask) {
     #pragma unused playerid
 
     new
@@ -200,17 +201,17 @@ public @SSI_AsyncBCryptHashed(playerid, Promise:promise) {
 
     bcrypt_get_hash(hash);
 
-    if (!Promise_SetResultString(promise, hash)) {
-        Promise_SetResult(promise, 0);
+    if (!AsyncTask_SetResultString(asyncTask, hash)) {
+        AsyncTask_SetResult(asyncTask, 0);
     }
 
     return 1;
 }
 
-public @SSI_AsyncBCryptChecked(playerid, bool:match, Promise:promise) {
+public @SSI_AsyncBCryptChecked(playerid, bool:match, AsyncTask:asyncTask) {
     #pragma unused playerid
 
-    Promise_SetResult(promise, _:match);
+    AsyncTask_SetResult(asyncTask, _:match);
 
     return 1;
 }

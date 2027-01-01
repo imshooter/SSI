@@ -26,7 +26,7 @@ Task:Pending() {
     return (gTask = task_new());
 }
 
-async Promise:Twice(value) {
+async AsyncTask:Twice(value) {
     return async 2 * await Later(value);
 }
 
@@ -109,7 +109,7 @@ test DoneAlreadyGoesOnAtOnce() {
     task_keep(task);
     task_set_result(task, 9);
 
-    ASSERT_EQ(Promise_Await(task), 9);
+    ASSERT_EQ(AsyncTask_Await(task), 9);
     task_delete(task);
 }
 
@@ -126,14 +126,14 @@ test AsyncFunctionWaitsForATask() {
 
 test SeveralTasks() {
     new const
-        Promise:first = Later(5),
-        Promise:second = Later(6)
+        AsyncTask:first = Later(5),
+        AsyncTask:second = Later(6)
     ;
 
     Test_Async(2000);
-    await Promise_All(first, second);
-    ASSERT_EQ(Promise_Result(first), 5);
-    ASSERT_EQ(Promise_Result(second), 6);
+    await AsyncTask_All(first, second);
+    ASSERT_EQ(AsyncTask_Result(first), 5);
+    ASSERT_EQ(AsyncTask_Result(second), 6);
     Test_Done();
 }
 
@@ -163,11 +163,11 @@ WaitForPending(playerid) {
 
 test FailedTaskGoesNowhere() {
     gReached  = 0;
-    gBaseline = Promise_Count();
+    gBaseline = AsyncTask_Count();
     WaitForPending(0);
-    ASSERT_EQ(Promise_Count(), gBaseline + 1);
+    ASSERT_EQ(AsyncTask_Count(), gBaseline + 1);
     task_set_error(gTask, amx_err_native);
-    ASSERT_EQ(Promise_Count(), gBaseline);
+    ASSERT_EQ(AsyncTask_Count(), gBaseline);
     ASSERT_EQ(gReached, 0);
 }
 
@@ -177,14 +177,14 @@ test OwnerGoesFirst() {
     ;
 
     gReached  = 0;
-    gBaseline = Promise_Count();
+    gBaseline = AsyncTask_Count();
     WaitForPending(playerid);
-    Promise_FreeOwned(playerid);
-    ASSERT_EQ(Promise_Count(), gBaseline);
+    AsyncTask_FreeOwned(playerid);
+    ASSERT_EQ(AsyncTask_Count(), gBaseline);
     task_set_result(gTask, 1);
     ASSERT_EQ(gReached, 0);
 }
 
 test NothingLeaks() {
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
 }

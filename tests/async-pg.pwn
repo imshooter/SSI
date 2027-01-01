@@ -199,8 +199,8 @@ test KeepsAccents() {
     Test_Async(3000);
 
     new const
-        Promise:promise = Postgres_QueryAsync(gDatabase, "SELECT %s AS name, length(%s) AS length, octet_length(%s) AS bytes, %j->>'n' AS inner", name, name, name, json),
-        error = Promise_Await(promise)
+        AsyncTask:asyncTask = Postgres_QueryAsync(gDatabase, "SELECT %s AS name, length(%s) AS length, octet_length(%s) AS bytes, %j->>'n' AS inner", name, name, name, json),
+        error = AsyncTask_Await(asyncTask)
     ;
 
     ASSERT_EQ(error, PG_ERROR_NONE);
@@ -276,12 +276,12 @@ test WritesPercent() {
 }
 
 test RefusesBadQueries() {
-    ASSERT_EQ(Promise_Result(Postgres_QueryAsync(gDatabase, "SELECT %d", 1)), -1);
-    ASSERT_EQ(Promise_Result(Postgres_QueryAsync(gDatabase, "SELECT %e", "x")), -1);
-    ASSERT_EQ(Promise_Result(Postgres_QueryAsync(gDatabase, "SELECT '%s'", "x")), -1);
-    ASSERT_EQ(Promise_Result(Postgres_QueryAsync(gDatabase, "SELECT %i, %i", 1)), -1);
-    ASSERT_EQ(Promise_Result(Postgres_QueryAsync(gDatabase, "SELECT %i", 1, 2)), -1);
-    ASSERT_EQ(Promise_Result(Postgres_QueryAsync(99, "SELECT 1")), -1);
+    ASSERT_EQ(AsyncTask_Result(Postgres_QueryAsync(gDatabase, "SELECT %d", 1)), -1);
+    ASSERT_EQ(AsyncTask_Result(Postgres_QueryAsync(gDatabase, "SELECT %e", "x")), -1);
+    ASSERT_EQ(AsyncTask_Result(Postgres_QueryAsync(gDatabase, "SELECT '%s'", "x")), -1);
+    ASSERT_EQ(AsyncTask_Result(Postgres_QueryAsync(gDatabase, "SELECT %i, %i", 1)), -1);
+    ASSERT_EQ(AsyncTask_Result(Postgres_QueryAsync(gDatabase, "SELECT %i", 1, 2)), -1);
+    ASSERT_EQ(AsyncTask_Result(Postgres_QueryAsync(99, "SELECT 1")), -1);
     ASSERT_FALSE(Postgres_Query(gDatabase, "SELECT %d", 1));
 }
 
@@ -370,7 +370,7 @@ test FailedConnectionAnswers() {
 }
 
 test NothingIsLeft() {
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
 }
 
 hook OnTestsFinished(tests, checks, fails) {

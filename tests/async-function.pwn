@@ -5,64 +5,64 @@
 #include <SSI\async>
 #include <SSI\test>
 
-forward @After(Promise:promise);
-public @After(Promise:promise) {
-    Promise_SetResult(promise, 0);
+forward @After(AsyncTask:asyncTask);
+public @After(AsyncTask:asyncTask) {
+    AsyncTask_SetResult(asyncTask, 0);
 }
 
-Promise:After(interval) {
+AsyncTask:After(interval) {
     new const
-        Promise:promise = Promise_New(true)
+        AsyncTask:asyncTask = AsyncTask_New(true)
     ;
 
-    SetTimerEx("@After", interval, false, "i", _:promise);
+    SetTimerEx("@After", interval, false, "i", _:asyncTask);
 
-    return promise;
+    return asyncTask;
 }
 
 static
-    Promise:gPromise = INVALID_PROMISE,
-    Promise:gSecond = INVALID_PROMISE,
-    Promise:gKept = INVALID_PROMISE,
+    AsyncTask:gAsyncTask = INVALID_ASYNC_TASK,
+    AsyncTask:gSecond = INVALID_ASYNC_TASK,
+    AsyncTask:gKept = INVALID_ASYNC_TASK,
     gBaseline
 ;
 
-async Promise:Inner(value) {
+async AsyncTask:Inner(value) {
     new const
-        got = await After(0) + Promise_Await(gPromise)
+        got = await After(0) + AsyncTask_Await(gAsyncTask)
     ;
 
     return async got + value;
 }
 
-async Promise:Middle(value) {
+async AsyncTask:Middle(value) {
     return async await Inner(value) * 10;
 }
 
-async Promise:Outer(value) {
+async AsyncTask:Outer(value) {
     return async await Middle(value) + 1;
 }
 
-async Promise:Quick(value) {
+async AsyncTask:Quick(value) {
     return async value * 2;
 }
 
-async Promise:NoReturn() {
-    Promise_Await(gPromise);
+async AsyncTask:NoReturn() {
+    AsyncTask_Await(gAsyncTask);
     Test_Log(1);
 }
 
-async Promise:Empty() {
+async AsyncTask:Empty() {
 }
 
-async Promise:TwoWaits(first, second) {
+async AsyncTask:TwoWaits(first, second) {
     new
         cells[4] = { 1, 2, 3, 4 }
     ;
 
     new const
-        a = Promise_Await(gPromise),
-        b = Promise_Await(gSecond)
+        a = AsyncTask_Await(gAsyncTask),
+        b = AsyncTask_Await(gSecond)
     ;
 
     ASSERT_EQ(first, 7);
@@ -84,23 +84,23 @@ WaitTwo() {
     Test_Log(await TwoWaits(7, 9));
 }
 
-test PromiseAtTheFirstWait() {
-    gPromise = Promise_New();
+test TaskAtTheFirstWait() {
+    gAsyncTask = AsyncTask_New();
 
     new const
-        Promise:call = TwoWaits(7, 9)
+        AsyncTask:call = TwoWaits(7, 9)
     ;
 
-    ASSERT(Promise_IsValid(call));
-    ASSERT_FALSE(Promise_IsDone(call));
-    Promise_Delete(call);
-    Promise_Delete(gPromise);
+    ASSERT(AsyncTask_IsValid(call));
+    ASSERT_FALSE(AsyncTask_IsDone(call));
+    AsyncTask_Delete(call);
+    AsyncTask_Delete(gAsyncTask);
 }
 
 test ChainOfAsyncFunctions() {
-    gPromise = Promise_New();
+    gAsyncTask = AsyncTask_New();
     Waiter();
-    ASSERT_EQ(Promise_Waiting(), 4);
+    ASSERT_EQ(AsyncTask_Waiting(), 4);
 }
 
 test ChainGoesOn() {
@@ -110,9 +110,9 @@ test ChainGoesOn() {
 
 forward @ChainGoesOn();
 public @ChainGoesOn() {
-    Promise_SetResult(gPromise, 3);
+    AsyncTask_SetResult(gAsyncTask, 3);
     ASSERT_LOG({51});
-    Promise_Delete(gPromise);
+    AsyncTask_Delete(gAsyncTask);
     Test_Done();
 
     return 1;
@@ -125,49 +125,49 @@ test DoneWithoutWaiting() {
 }
 
 test EndGivesZero() {
-    gPromise = Promise_New();
+    gAsyncTask = AsyncTask_New();
     WaitNoReturn();
-    Promise_SetResult(gPromise, 1);
+    AsyncTask_SetResult(gAsyncTask, 1);
     ASSERT_LOG({1, 0});
-    Promise_Delete(gPromise);
+    AsyncTask_Delete(gAsyncTask);
 }
 
 test TwoWaitsKeepTheFrame() {
-    gPromise = Promise_New();
-    gSecond = Promise_New();
+    gAsyncTask = AsyncTask_New();
+    gSecond = AsyncTask_New();
     WaitTwo();
-    Promise_SetResult(gPromise, 100);
-    Promise_SetResult(gSecond, 1000);
+    AsyncTask_SetResult(gAsyncTask, 100);
+    AsyncTask_SetResult(gSecond, 1000);
     ASSERT_LOG({1116});
-    Promise_Delete(gPromise);
-    Promise_Delete(gSecond);
+    AsyncTask_Delete(gAsyncTask);
+    AsyncTask_Delete(gSecond);
 }
 
 test CallsNobodyWaitsForAreSwept() {
     Test_Async(2000);
-    gBaseline = Promise_Count();
+    gBaseline = AsyncTask_Count();
     Quick(1);
     Quick(2);
     gKept = Quick(3);
-    Promise_Keep(gKept);
-    ASSERT_EQ(Promise_Count(), gBaseline + 3);
+    AsyncTask_Keep(gKept);
+    ASSERT_EQ(AsyncTask_Count(), gBaseline + 3);
     SetTimer("@AfterSweep", 50, false);
 }
 
 forward @AfterSweep();
 public @AfterSweep() {
-    ASSERT_EQ(Promise_Count(), gBaseline + 1);
-    ASSERT(Promise_IsValid(gKept));
-    ASSERT_EQ(Promise_Result(gKept), 6);
-    Promise_Delete(gKept);
+    ASSERT_EQ(AsyncTask_Count(), gBaseline + 1);
+    ASSERT(AsyncTask_IsValid(gKept));
+    ASSERT_EQ(AsyncTask_Result(gKept), 6);
+    AsyncTask_Delete(gKept);
     Test_Done();
 
     return 1;
 }
 
 test NothingLeaks() {
-    ASSERT_EQ(Promise_Waiting(), 0);
-    ASSERT_EQ(Promise_Count(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Count(), 0);
 }
 
 main() {

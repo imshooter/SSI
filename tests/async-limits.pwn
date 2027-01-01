@@ -1,71 +1,72 @@
 #define SSI_TESTS
 #define SSI_TEST_EXIT
-#define MAX_PROMISES (PromiseSlot:4)
-#define MAX_PROMISE_WAITS (2)
+#define MAX_ASYNC_TASKS (AsyncTaskSlot:4)
+#define MAX_ASYNC_TASK_WAITS (2)
 
 #include <open.mp>
 #include <SSI\async>
 #include <SSI\test>
 
 /**
- * The limits of SSI\async with small pools: a fifth promise is refused, slots
- * come back after a delete and a resume, and tickets of reused slots differ.
+ * The limits of SSI\async with small pools: a fifth async task is refused,
+ * slots come back after a delete and a resume, and tickets of reused slots
+ * differ.
  */
 
 static
-    Promise:gPromise = INVALID_PROMISE
+    AsyncTask:gAsyncTask = INVALID_ASYNC_TASK
 ;
 
 Waits() {
-    Test_Log(Promise_Await(gPromise));
+    Test_Log(AsyncTask_Await(gAsyncTask));
 }
 
-test FifthPromiseIsRefused() {
+test FifthTaskIsRefused() {
     new
-        Promise:promises[4]
+        AsyncTask:asyncTasks[4]
     ;
 
     for (new i; i != 4; ++i) {
-        promises[i] = Promise_New();
-        ASSERT_NE(promises[i], INVALID_PROMISE);
+        asyncTasks[i] = AsyncTask_New();
+        ASSERT_NE(asyncTasks[i], INVALID_ASYNC_TASK);
     }
 
-    ASSERT_EQ(Promise_New(), INVALID_PROMISE);
-    ASSERT_EQ(Promise_Count(), 4);
-    ASSERT(Promise_Delete(promises[2]));
+    ASSERT_EQ(AsyncTask_New(), INVALID_ASYNC_TASK);
+    ASSERT_EQ(AsyncTask_Count(), 4);
+    ASSERT(AsyncTask_Delete(asyncTasks[2]));
 
     new const
-        Promise:again = Promise_New()
+        AsyncTask:again = AsyncTask_New()
     ;
 
-    ASSERT_NE(again, INVALID_PROMISE);
-    ASSERT_NE(again, promises[2]);
-    ASSERT_FALSE(Promise_IsValid(promises[2]));
+    ASSERT_NE(again, INVALID_ASYNC_TASK);
+    ASSERT_NE(again, asyncTasks[2]);
+    ASSERT_FALSE(AsyncTask_IsValid(asyncTasks[2]));
 
     for (new i; i != 4; ++i) {
-        Promise_Delete(promises[i]);
+        AsyncTask_Delete(asyncTasks[i]);
     }
 
-    Promise_Delete(again);
-    ASSERT_EQ(Promise_Count(), 0);
+    AsyncTask_Delete(again);
+    ASSERT_EQ(AsyncTask_Count(), 0);
 }
 
 test WaitSlotsComeBack() {
-    gPromise = Promise_New();
+    gAsyncTask = AsyncTask_New();
 
     for (new round; round != 3; ++round) {
         Waits();
         Waits();
-        ASSERT_EQ(Promise_Waiting(), 2);
-        Promise_SetResult(gPromise, round);
-        ASSERT_EQ(Promise_Waiting(), 0);
-        Promise_Delete(gPromise);
-        gPromise = Promise_New();
+        ASSERT_EQ(AsyncTask_Waiting(), 2);
+        AsyncTask_SetResult(gAsyncTask, round);
+        ASSERT_EQ(AsyncTask_Waiting(), 0);
+        AsyncTask_Delete(gAsyncTask);
+        gAsyncTask = AsyncTask_New();
     }
 
     ASSERT_LOG({0, 0, 1, 1, 2, 2});
-    Promise_Delete(gPromise);
-    ASSERT_EQ(Promise_Count(), 0);
+    AsyncTask_Delete(gAsyncTask);
+    ASSERT_EQ(AsyncTask_Count(), 0);
 }
 
 main() {

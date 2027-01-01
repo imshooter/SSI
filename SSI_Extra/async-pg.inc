@@ -50,12 +50,12 @@
  * - The queries of a connection run one after another, in the order they were
  *   sent. One sent before the connection is up, or while the component holds
  *   all the jobs it takes, waits here and goes when there is room.
- * - The promise gets the error of the query, `PG_ERROR_NONE` when it ran and
+ * - The async task gets the error of the query, `PG_ERROR_NONE` when it ran and
  *   `-1` when it could not be sent. The function goes on on the main thread,
  *   inside the answer of the query, so the getters read its result until the
  *   next `await` or the end of the function.
  * - `Postgres_Query` sends a query that needs no answer, so a write spends no
- *   promise. A failed query of either kind calls `OnPostgresQueryFailed`.
+ *   async task. A failed query of either kind calls `OnPostgresQueryFailed`.
  * - The script can run jobs of its own through the component next to these.
  *   They share its room, and closing one lets the waiting queries go.
  * - Text goes in and comes out in the code page of the clients, Windows-1252,
@@ -92,7 +92,7 @@ static enum E_POSTGRES_REQUEST_DATA {
     E_POSTGRES_REQUEST_CONNECTION,
     E_POSTGRES_REQUEST_STATEMENT,
     E_POSTGRES_REQUEST_JOB,
-    Promise:E_POSTGRES_REQUEST_PROMISE,
+    AsyncTask:E_POSTGRES_REQUEST_ASYNC_TASK,
     PostgresRequest:E_POSTGRES_REQUEST_NEXT
 };
 
@@ -135,7 +135,7 @@ static stock const SSI@postgresCodePage[32] = {
 forward Postgres_Connect(const profile[], pool = 1);
 
 /**
- * @brief      Close a connection. The promises of the queries still waiting
+ * @brief      Close a connection. The async tasks of the queries still waiting
  *             here get `PG_ERROR_CONNECTION`, and the ones sent are cancelled.
  *
  * @param      connection  The connection.
@@ -146,13 +146,13 @@ forward Postgres_Connect(const profile[], pool = 1);
 forward bool:Postgres_Close(connection);
 
 /**
- * @brief      Send a query, and give the promise of its answer.
+ * @brief      Send a query, and give the async task of its answer.
  *
  * @param      connection  The connection.
  * @param      format      The query, with a specifier for each argument after
  *                         it.
  *
- * @return     - the promise, made once, that gets the error, `PG_ERROR_NONE`
+ * @return     - the async task, made once, that gets the error, `PG_ERROR_NONE`
  *               when the query ran and `-1` at once when:
  *                 + a specifier is unknown or quoted
  *                 + the arguments do not match the specifiers
@@ -160,9 +160,9 @@ forward bool:Postgres_Close(connection);
  *                 + a text does not fit `SSI_POSTGRES_TEXT_LENGTH`
  *                 + the component refused it, or `connection` is closed
  *                 + `SSI_POSTGRES_REQUESTS` queries are waiting
- *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
+ *             - `INVALID_ASYNC_TASK` when `MAX_ASYNC_TASKS` exist
  */
-forward Promise:Postgres_QueryAsync(connection, const format[], SSI_TAGS:...);
+forward AsyncTask:Postgres_QueryAsync(connection, const format[], SSI_TAGS:...);
 
 /**
  * @brief      Send a query that needs no answer.
@@ -172,7 +172,8 @@ forward Promise:Postgres_QueryAsync(connection, const format[], SSI_TAGS:...);
  *                         it.
  *
  * @return     - `true` the query is sent, or waits for room
- *             - `false` when a promise of `Postgres_QueryAsync` would get `-1`
+ *             - `false` when an async task of `Postgres_QueryAsync` would get
+ *               `-1`
  */
 forward bool:Postgres_Query(connection, const format[], SSI_TAGS:...);
 
@@ -289,7 +290,7 @@ forward bool:Postgres_GetErrorState(output[], size = sizeof (output));
 event OnPostgresConnected(connection);
 
 /**
- * @brief      A connection gave up after its attempts. The promises of the
+ * @brief      A connection gave up after its attempts. The async tasks of the
  *             queries waiting for it got `PG_ERROR_CONNECTION`. A new
  *             connection tries again.
  *
@@ -299,7 +300,7 @@ event OnPostgresConnected(connection);
 event OnPostgresConnectionFailed(connection, const message[]);
 
 /**
- * @brief      A query failed, with a promise or without.
+ * @brief      A query failed, with an async task or without.
  *
  * @param      connection  The connection.
  * @param      error       The kind of error, one of `PG_ERROR_*`.
@@ -678,7 +679,7 @@ static stock SSI_PostgresAbandonInternal(connection) {
 
     while (request != INVALID_POSTGRES_REQUEST) {
         new const
-            Promise:promise = SSI@postgresRequest[request][E_POSTGRES_REQUEST_PROMISE]
+            AsyncTask:asyncTask = SSI@postgresRequest[request][E_POSTGRES_REQUEST_ASYNC_TASK]
         ;
 
         if (SSI@postgresRequest[request][E_POSTGRES_REQUEST_CONNECTION] != connection) {
@@ -691,14 +692,14 @@ static stock SSI_PostgresAbandonInternal(connection) {
         SSI_PostgresUnlinkInternal(previous, request);
         pg_statement_close(SSI@postgresRequest[request][E_POSTGRES_REQUEST_STATEMENT]);
         Collection_Remove(PostgresRequest, request);
-        Promise_SetResult(promise, PG_ERROR_CONNECTION);
+        AsyncTask_SetResult(asyncTask, PG_ERROR_CONNECTION);
 
         previous = INVALID_POSTGRES_REQUEST;
         request = SSI@postgresHead;
     }
 }
 
-static stock bool:SSI_PostgresSendInternal(connection, Promise:promise, const query[], first) {
+static stock bool:SSI_PostgresSendInternal(connection, AsyncTask:asyncTask, const query[], first) {
     new
         frame
     ;
@@ -729,7 +730,7 @@ static stock bool:SSI_PostgresSendInternal(connection, Promise:promise, const qu
     SSI@postgresRequest[request][E_POSTGRES_REQUEST_CONNECTION] = connection;
     SSI@postgresRequest[request][E_POSTGRES_REQUEST_STATEMENT] = statement;
     SSI@postgresRequest[request][E_POSTGRES_REQUEST_JOB] = 0;
-    SSI@postgresRequest[request][E_POSTGRES_REQUEST_PROMISE] = promise;
+    SSI@postgresRequest[request][E_POSTGRES_REQUEST_ASYNC_TASK] = asyncTask;
 
     if (SSI_PostgresWaitingInternal(connection)) {
         SSI_PostgresFlushInternal();
@@ -795,24 +796,24 @@ stock bool:Postgres_Close(connection) {
     return true;
 }
 
-stock Promise:Postgres_QueryAsync(connection, const format[], SSI_TAGS:...) {
+stock AsyncTask:Postgres_QueryAsync(connection, const format[], SSI_TAGS:...) {
     new const
-        Promise:promise = Promise_New(true)
+        AsyncTask:asyncTask = AsyncTask_New(true)
     ;
 
-    if (promise == INVALID_PROMISE) {
-        return INVALID_PROMISE;
+    if (asyncTask == INVALID_ASYNC_TASK) {
+        return INVALID_ASYNC_TASK;
     }
 
-    if (!SSI_PostgresSendInternal(connection, promise, format, 2)) {
-        Promise_SetResult(promise, -1);
+    if (!SSI_PostgresSendInternal(connection, asyncTask, format, 2)) {
+        AsyncTask_SetResult(asyncTask, -1);
     }
 
-    return promise;
+    return asyncTask;
 }
 
 stock bool:Postgres_Query(connection, const format[], SSI_TAGS:...) {
-    return SSI_PostgresSendInternal(connection, INVALID_PROMISE, format, 2);
+    return SSI_PostgresSendInternal(connection, INVALID_ASYNC_TASK, format, 2);
 }
 
 stock Postgres_Rows() {
@@ -910,7 +911,7 @@ hook OnPgComplete(job, context) {
 
     new const
         connection = SSI@postgresRequest[request][E_POSTGRES_REQUEST_CONNECTION],
-        Promise:promise = SSI@postgresRequest[request][E_POSTGRES_REQUEST_PROMISE],
+        AsyncTask:asyncTask = SSI@postgresRequest[request][E_POSTGRES_REQUEST_ASYNC_TASK],
         error = SSI_PostgresErrorInternal(job)
     ;
 
@@ -921,7 +922,7 @@ hook OnPgComplete(job, context) {
     }
 
     SSI@postgresJob = job;
-    Promise_SetResult(promise, error);
+    AsyncTask_SetResult(asyncTask, error);
     SSI@postgresJob = 0;
 
     pg_job_close(job);

@@ -64,11 +64,11 @@ test BrokenHashNeverMatches() {
 
 test RefusedCostsAnswerAtOnce() {
     new const
-        Promise:promise = Argon2_HashAsync("secret", 100)
+        AsyncTask:asyncTask = Argon2_HashAsync("secret", 100)
     ;
 
-    ASSERT(Promise_IsDone(promise));
-    ASSERT_EQ(Promise_Result(promise), 0);
+    ASSERT(AsyncTask_IsDone(asyncTask));
+    ASSERT_EQ(AsyncTask_Result(asyncTask), 0);
 }
 
 test EveryCheckOfABurstAnswers() {
@@ -78,11 +78,11 @@ test EveryCheckOfABurstAnswers() {
         Check(gHash);
     }
 
-    ASSERT_EQ(Promise_Waiting(), BURST);
+    ASSERT_EQ(AsyncTask_Waiting(), BURST);
 }
 
 test NothingIsLeft() {
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
 }
 
 main() {

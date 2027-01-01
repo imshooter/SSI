@@ -99,11 +99,11 @@ test MoveRefused() {
     ASSERT_EQ(gAnswer, 0);
 
     Go(gate, 5.0, 1.0);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     MoveDynamicObject(gate, 9.0, 0.0, 3.0, 0.0);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     DestroyDynamicObject(gate);
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
 }
 
 test MoveForgotten() {
@@ -112,21 +112,21 @@ test MoveForgotten() {
     ;
 
     Go(gate, 5.0, 1.0);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     StopDynamicObject(gate);
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
     ASSERT_EQ(gAnswer, -1);
 
     Go(gate, 5.0, 1.0);
     MoveDynamicObject(gate, 9.0, 0.0, 3.0, 1.0);
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
     ASSERT_EQ(gAnswer, -1);
 
     Go(gate, 5.0, 1.0);
     Go(gate, 6.0, 1.0);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     DestroyDynamicObject(gate);
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
     ASSERT_EQ(gAnswer, -1);
 }
 
@@ -137,7 +137,7 @@ test Edits() {
     ;
 
     Edit(gBot, gate);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     Answer(gBot, gate, EDIT_RESPONSE_UPDATE, 1.0);
     Answer(gBot, other, EDIT_RESPONSE_FINAL, 1.0);
     ASSERT_EQ(gAnswer, -1);
@@ -150,7 +150,7 @@ test Edits() {
     Edit(gBot, gate);
     Answer(gBot, gate, EDIT_RESPONSE_CANCEL, 1.0);
     ASSERT_EQ(gAnswer, _:EDIT_RESPONSE_CANCEL);
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
 
     DestroyDynamicObject(gate);
     DestroyDynamicObject(other);
@@ -161,7 +161,7 @@ test EditRefused() {
     ASSERT_EQ(gAnswer, _:EDIT_RESPONSE_CANCEL);
     Edit(MAX_PLAYERS - 1, STREAMER_TAG_OBJECT:99999);
     ASSERT_EQ(gAnswer, _:EDIT_RESPONSE_CANCEL);
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
 }
 
 test EditForgotten() {
@@ -172,11 +172,11 @@ test EditForgotten() {
 
     Edit(gBot, gate);
     Edit(gBot, other);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     DestroyDynamicObject(gate);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     DestroyDynamicObject(other);
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
     ASSERT_EQ(gAnswer, -1);
 }
 
@@ -194,7 +194,7 @@ test Selects() {
 
     Select(MAX_PLAYERS - 1);
     ASSERT_EQ(gAnswer, 0);
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
 
     DestroyDynamicObject(gate);
 }
@@ -206,12 +206,12 @@ test OneThingAtATime() {
 
     Edit(gBot, gate);
     Select(gBot);
-    ASSERT_EQ(Promise_Waiting(), 1);
+    ASSERT_EQ(AsyncTask_Waiting(), 1);
     Answer(gBot, gate, EDIT_RESPONSE_FINAL, 1.0);
     ASSERT_EQ(gAnswer, -1);
 
     CallLocalFunction("OnPlayerDisconnect", "ii", gBot, 0);
-    ASSERT_EQ(Promise_Waiting(), 0);
+    ASSERT_EQ(AsyncTask_Waiting(), 0);
     ASSERT_EQ(gAnswer, -1);
 
     DestroyDynamicObject(gate);
