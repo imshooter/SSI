@@ -63,7 +63,7 @@ test LeavingDropsTheFunction() {
     ASSERT_FALSE(Promise_SetResult(gPromise, 1));
 }
 
-test DestroyedVehicleDropsTheFunction() {
+test DestroyedVehicleDropsIt() {
     gVehicle = CreateVehicle(411, 0.0, 0.0, 3.0, 0.0, 1, 1, -1);
     gPromise = Promise_New(true);
     ForVehicle(gVehicle);
@@ -73,7 +73,7 @@ test DestroyedVehicleDropsTheFunction() {
     ASSERT_FALSE(Promise_IsValid(gPromise));
 }
 
-test OwnedPromiseGoesOnWhenItsOwnerStays() {
+test OwnedGoesOnWhileOwnerStays() {
     gPromise = Promise_New(true);
     ForPlayer(gBot);
     Promise_SetResult(gPromise, 7);

@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_EXTRA_ASYNC_PG
 
-#include <open.mp>
+#include <SSI\server>
 #include <omp-postgresql>
 #include <SSI\async>
 #include <SSI\collection>
@@ -162,7 +162,7 @@ forward bool:Postgres_Close(connection);
  *                 + `SSI_POSTGRES_REQUESTS` queries are waiting
  *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
  */
-forward Promise:Postgres_QueryAsync(connection, const format[], OPEN_MP_TAGS:...);
+forward Promise:Postgres_QueryAsync(connection, const format[], SSI_TAGS:...);
 
 /**
  * @brief      Send a query that needs no answer.
@@ -174,7 +174,7 @@ forward Promise:Postgres_QueryAsync(connection, const format[], OPEN_MP_TAGS:...
  * @return     - `true` the query is sent, or waits for room
  *             - `false` when a promise of `Postgres_QueryAsync` would get `-1`
  */
-forward bool:Postgres_Query(connection, const format[], OPEN_MP_TAGS:...);
+forward bool:Postgres_Query(connection, const format[], SSI_TAGS:...);
 
 /**
  * @brief      The rows of the active result, that of the query whose `await`
@@ -471,7 +471,7 @@ static stock SSI_PostgresPrepareInternal(connection, const query[], frame, first
         return 0;
     }
 
-    strcopy(SSI@postgresQuery, query);
+    SSI@Copy(SSI@postgresQuery, query);
 
     new const
         arguments = SSI@Amx_Read(frame + 8) / 4 - first
@@ -795,7 +795,7 @@ stock bool:Postgres_Close(connection) {
     return true;
 }
 
-stock Promise:Postgres_QueryAsync(connection, const format[], OPEN_MP_TAGS:...) {
+stock Promise:Postgres_QueryAsync(connection, const format[], SSI_TAGS:...) {
     new const
         Promise:promise = Promise_New(true)
     ;
@@ -811,7 +811,7 @@ stock Promise:Postgres_QueryAsync(connection, const format[], OPEN_MP_TAGS:...) 
     return promise;
 }
 
-stock bool:Postgres_Query(connection, const format[], OPEN_MP_TAGS:...) {
+stock bool:Postgres_Query(connection, const format[], SSI_TAGS:...) {
     return SSI_PostgresSendInternal(connection, INVALID_PROMISE, format, 2);
 }
 

@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_COMMAND
 
-#include <open.mp>
+#include <SSI\server>
 #include <SSI\amx>
 #include <SSI\bits>
 #include <SSI\dictionary>
@@ -412,7 +412,7 @@ static stock SSI_CommandReadyInternal() {
             Command:commandid = gCommandCount++
         ;
 
-        strcopy(gCommandData[commandid][E_COMMAND_NAME], key, MAX_COMMAND_NAME);
+        SSI@Copy(gCommandData[commandid][E_COMMAND_NAME], key, MAX_COMMAND_NAME);
         gCommandData[commandid][E_COMMAND_ADDRESS]    = SSI@Amx_Read(SSI@Amx_Public(i));
         gCommandData[commandid][E_COMMAND_FLAGS]      = 0;
         gCommandData[commandid][E_COMMAND_RESTRICTED] = false;
@@ -505,7 +505,7 @@ stock bool:Command_GetName(Command:commandid, output[], size = sizeof (output)) 
         return false;
     }
 
-    strcopy(output, gCommandData[commandid][E_COMMAND_NAME], size);
+    SSI@Copy(output, gCommandData[commandid][E_COMMAND_NAME], size);
 
     return true;
 }

@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_BITS
 
-#include <open.mp>
+#include <SSI\server>
 #include <SSI\collection>
 
 /**

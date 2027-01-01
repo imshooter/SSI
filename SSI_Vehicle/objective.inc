@@ -110,7 +110,13 @@ static stock MarkObjectiveInternal(playerid, bool:near) {
 
     SetVehicleParamsForPlayer(vehicleid, playerid, .objective = !inside);
 
-    if (inside || near) {
+    if (inside) {
+        HideObjectiveIconInternal(playerid);
+
+        return;
+    }
+
+    if (near) {
         HideObjectiveIconInternal(playerid);
 
         return;

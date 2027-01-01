@@ -3,8 +3,9 @@
 #endif
 #define _INC_SSI_TASK
 
-#include <open.mp>
+#include <SSI\server>
 #include <SSI\iterator>
+#include <SSI\hooks>
 
 /**
  * Functions that run on their own every so many milliseconds, as the tasks of
@@ -32,13 +33,16 @@
  *
  * - The name is a public of the script, so it can also be called as any
  *   function, and two tasks cannot share it.
- * - The interval is read in `OnGameModeInit`, so it can be any expression.
+ * - The interval is read once, right after `OnGameModeInit`, so it can be any
+ *   expression.
  * - Tasks whose intervals are equal, or one a multiple of the other, start
  *   spread over the interval, as in y_timers: three tasks of a second run at
  *   0, 333 and 666 milliseconds into it, not in the same tick.
  * - Each task is a native repeating timer started by a hook, so a file that
  *   declares one includes `SSI\hooks` last, as for any hook.
  * - Bots connect as players do, so a `ptask` runs for them too.
+ * - SA-MP refuses a script with a public of more than 31 letters, which leaves
+ *   21 there for the name of a task.
  */
 
 /**
@@ -57,6 +61,7 @@ static enum E_TASK_DATA {
     E_TASK_NAME[SSI_TASK_NAME],
     E_TASK_INTERVAL,
     E_TASK_TIMER,
+    E_TASK_PLAYER_TIMERS,
     bool:E_TASK_PER_PLAYER,
     bool:E_TASK_PAUSED
 };
@@ -77,7 +82,7 @@ static stock
  *     task SaveWorld[60000]() {
  *     }
  */
-#define task%9\32;%0[%1]() stock TimerTask:SSI@Tk_%0=INVALID_TIMER_TASK;hook OnGameModeInit@%0(){SSI@Tk_%0=SSI@Task_Add(#%0,(%1),false);return 1;}forward %0();public %0()
+#define task%9\32;%0[%1]() stock TimerTask:SSI@Tk_%0=INVALID_TIMER_TASK;hook SSITk@%0(bool:SSI@read){SSI@Tk_%0=SSI@read?SSI@Task_Read(SSI@Tk_%0,(%1)):SSI@Task_Add(#%0);return 0;}forward %0();public %0()
 
 /**
  * @brief      Declare a function that runs every `interval` milliseconds for
@@ -86,7 +91,7 @@ static stock
  *     ptask Hunger[30000](playerid) {
  *     }
  */
-#define ptask%9\32;%0[%1](%2) stock TimerTask:SSI@Tk_%0=INVALID_TIMER_TASK,SSI@Tp_%0[MAX_PLAYERS];hook OnGameModeInit@%0(){SSI@Tk_%0=SSI@Task_Add(#%0,(%1),true);return 1;}hook OnPlayerConnect@%0(playerid){SSI@PTask_Start(SSI@Tk_%0,SSI@Tp_%0,playerid);return 1;}hook OnPlayerDisconnect@%0(playerid,reason){SSI@PTask_Stop(SSI@Tp_%0,playerid);return 1;}forward %0(%2);public %0(%2)
+#define ptask%9\32;%0[%1](%2) stock TimerTask:SSI@Tk_%0=INVALID_TIMER_TASK,SSI@Tp_%0[MAX_PLAYERS];hook SSITk@%0(bool:SSI@read){SSI@Tk_%0=SSI@read?SSI@Task_Read(SSI@Tk_%0,(%1)):SSI@PTask_Add(#%0,SSI@Tp_%0);return 0;}forward %0(%2);public %0(%2)
 
 /**
  * @brief      Stop a `task` until `Task_Resume`.
@@ -120,7 +125,7 @@ forward bool:Task_Resume(name);
  *             - `false` it was paused already, or is not a `ptask`
  */
 forward bool:PTask_Pause(name);
-#define PTask_Pause(%0) SSI@PTask_Pause(SSI@Tk_%0,SSI@Tp_%0)
+#define PTask_Pause(%0) SSI@PTask_Pause(SSI@Tk_%0)
 
 /**
  * @brief      Run a paused `ptask` again for every player.
@@ -131,7 +136,7 @@ forward bool:PTask_Pause(name);
  *             - `false` it was not paused, or is not a `ptask`
  */
 forward bool:PTask_Resume(name);
-#define PTask_Resume(%0) SSI@PTask_Resume(SSI@Tk_%0,SSI@Tp_%0)
+#define PTask_Resume(%0) SSI@PTask_Resume(SSI@Tk_%0)
 
 /**
  * @brief      Stop a `ptask` for one player. It starts again when they
@@ -144,7 +149,7 @@ forward bool:PTask_Resume(name);
  *             - `false` it was not running for them
  */
 forward bool:PTask_PausePlayer(name, playerid);
-#define PTask_PausePlayer(%0,%1) SSI@PTask_Stop(SSI@Tp_%0,(%1))
+#define PTask_PausePlayer(%0,%1) SSI@PTask_Stop(SSI@Tk_%0,(%1))
 
 /**
  * @brief      Run a `ptask` again for one player.
@@ -157,7 +162,7 @@ forward bool:PTask_PausePlayer(name, playerid);
  *               task is paused for everyone
  */
 forward bool:PTask_ResumePlayer(name, playerid);
-#define PTask_ResumePlayer(%0,%1) SSI@PTask_Start(SSI@Tk_%0,SSI@Tp_%0,(%1))
+#define PTask_ResumePlayer(%0,%1) SSI@PTask_Start(SSI@Tk_%0,(%1))
 
 /**
  * # Internal
@@ -165,6 +170,8 @@ forward bool:PTask_ResumePlayer(name, playerid);
 
 forward @SSI_TaskSpread();
 forward @SSI_TaskFirst(TimerTask:slot);
+
+event SSITk(bool:read);
 
 static stock bool:SSI_TaskIsGlobalInternal(TimerTask:slot) {
     return slot >= TimerTask:0 && slot < SSI@taskCount && !SSI@task[slot][E_TASK_PER_PLAYER];
@@ -184,30 +191,43 @@ static stock SSI_TaskStartInternal(TimerTask:slot, delay) {
  * # External
  */
 
-stock TimerTask:SSI@Task_Add(const name[], interval, bool:perPlayer) {
-    if (interval <= 0) {
-        printf("[task] %s has an interval of %i ms and does not run", name, interval);
-
-        return INVALID_TIMER_TASK;
-    }
-
+stock TimerTask:SSI@Task_Add(const name[]) {
     if (SSI@taskCount == SSI_TASKS) {
         printf("[task] %s does not run, SSI_TASKS are declared already", name);
 
         return INVALID_TIMER_TASK;
     }
 
+    SSI@Copy(SSI@task[SSI@taskCount][E_TASK_NAME], name, SSI_TASK_NAME);
+
+    return SSI@taskCount++;
+}
+
+stock TimerTask:SSI@PTask_Add(const name[], const timers[MAX_PLAYERS]) {
     new const
-        TimerTask:slot = SSI@taskCount++
+        TimerTask:slot = SSI@Task_Add(name)
     ;
 
-    strcopy(SSI@task[slot][E_TASK_NAME], name, SSI_TASK_NAME);
-    SSI@task[slot][E_TASK_INTERVAL]   = interval;
-    SSI@task[slot][E_TASK_PER_PLAYER] = perPlayer;
-
-    if (slot == TimerTask:0) {
-        SetTimer("@SSI_TaskSpread", 0, false);
+    if (slot != INVALID_TIMER_TASK) {
+        SSI@task[slot][E_TASK_PLAYER_TIMERS] = SSI@Amx_Address(timers);
+        SSI@task[slot][E_TASK_PER_PLAYER]    = true;
     }
+
+    return slot;
+}
+
+stock TimerTask:SSI@Task_Read(TimerTask:slot, interval) {
+    if (slot == INVALID_TIMER_TASK) {
+        return INVALID_TIMER_TASK;
+    }
+
+    if (interval <= 0) {
+        printf("[task] %s has an interval of %i ms and does not run", SSI@task[slot][E_TASK_NAME], interval);
+
+        return INVALID_TIMER_TASK;
+    }
+
+    SSI@task[slot][E_TASK_INTERVAL] = interval;
 
     return slot;
 }
@@ -241,13 +261,20 @@ stock bool:SSI@Task_Resume(TimerTask:slot) {
     }
 
     SSI@task[slot][E_TASK_PAUSED] = false;
-    SSI_TaskStartInternal(slot, 0);
+
+    if (SSI@task[slot][E_TASK_INTERVAL] != 0) {
+        SSI_TaskStartInternal(slot, 0);
+    }
 
     return true;
 }
 
-stock bool:SSI@PTask_Start(TimerTask:slot, timers[MAX_PLAYERS], playerid) {
+stock bool:SSI@PTask_Start(TimerTask:slot, playerid) {
     if (!SSI_TaskIsPerPlayerInternal(slot)) {
+        return false;
+    }
+
+    if (SSI@task[slot][E_TASK_INTERVAL] == 0) {
         return false;
     }
 
@@ -259,16 +286,24 @@ stock bool:SSI@PTask_Start(TimerTask:slot, timers[MAX_PLAYERS], playerid) {
         return false;
     }
 
-    if (timers[playerid] != 0) {
+    new const
+        address = SSI@task[slot][E_TASK_PLAYER_TIMERS] + playerid * 4
+    ;
+
+    if (SSI@Amx_Read(address) != 0) {
         return false;
     }
 
-    timers[playerid] = SetTimerEx(SSI@task[slot][E_TASK_NAME], SSI@task[slot][E_TASK_INTERVAL], true, "i", playerid);
+    SSI@Amx_Write(address, SetTimerEx(SSI@task[slot][E_TASK_NAME], SSI@task[slot][E_TASK_INTERVAL], true, "i", playerid));
 
     return true;
 }
 
-stock bool:SSI@PTask_Stop(timers[MAX_PLAYERS], playerid) {
+stock bool:SSI@PTask_Stop(TimerTask:slot, playerid) {
+    if (!SSI_TaskIsPerPlayerInternal(slot)) {
+        return false;
+    }
+
     if (playerid < 0) {
         return false;
     }
@@ -277,17 +312,22 @@ stock bool:SSI@PTask_Stop(timers[MAX_PLAYERS], playerid) {
         return false;
     }
 
-    if (timers[playerid] == 0) {
+    new const
+        address = SSI@task[slot][E_TASK_PLAYER_TIMERS] + playerid * 4,
+        timer   = SSI@Amx_Read(address)
+    ;
+
+    if (timer == 0) {
         return false;
     }
 
-    KillTimer(timers[playerid]);
-    timers[playerid] = 0;
+    KillTimer(timer);
+    SSI@Amx_Write(address, 0);
 
     return true;
 }
 
-stock bool:SSI@PTask_Pause(TimerTask:slot, timers[MAX_PLAYERS]) {
+stock bool:SSI@PTask_Pause(TimerTask:slot) {
     if (!SSI_TaskIsPerPlayerInternal(slot)) {
         return false;
     }
@@ -299,13 +339,13 @@ stock bool:SSI@PTask_Pause(TimerTask:slot, timers[MAX_PLAYERS]) {
     SSI@task[slot][E_TASK_PAUSED] = true;
 
     foreach (new playerid : Character) {
-        SSI@PTask_Stop(timers, playerid);
+        SSI@PTask_Stop(slot, playerid);
     }
 
     return true;
 }
 
-stock bool:SSI@PTask_Resume(TimerTask:slot, timers[MAX_PLAYERS]) {
+stock bool:SSI@PTask_Resume(TimerTask:slot) {
     if (!SSI_TaskIsPerPlayerInternal(slot)) {
         return false;
     }
@@ -317,7 +357,7 @@ stock bool:SSI@PTask_Resume(TimerTask:slot, timers[MAX_PLAYERS]) {
     SSI@task[slot][E_TASK_PAUSED] = false;
 
     foreach (new playerid : Character) {
-        SSI@PTask_Start(slot, timers, playerid);
+        SSI@PTask_Start(slot, playerid);
     }
 
     return true;
@@ -327,9 +367,51 @@ stock bool:SSI@PTask_Resume(TimerTask:slot, timers[MAX_PLAYERS]) {
  * # Calls
  */
 
+hook OnGameModeInit@Task() {
+    if (SSI@taskCount != TimerTask:0) {
+        return 1;
+    }
+
+    SSITk(false);
+
+    if (SSI@taskCount != TimerTask:0) {
+        SetTimer("@SSI_TaskSpread", 0, false);
+    }
+
+    return 1;
+}
+
+hook OnPlayerConnect@Task(playerid) {
+    for (new TimerTask:slot; slot != SSI@taskCount; ++slot) {
+        SSI@PTask_Start(slot, playerid);
+    }
+
+    return 1;
+}
+
+hook OnPlayerDisconnect@Task(playerid, reason) {
+    for (new TimerTask:slot; slot != SSI@taskCount; ++slot) {
+        SSI@PTask_Stop(slot, playerid);
+    }
+
+    return 1;
+}
+
 public @SSI_TaskSpread() {
+    SSITk(true);
+
+    foreach (new playerid : Character) {
+        for (new TimerTask:slot; slot != SSI@taskCount; ++slot) {
+            SSI@PTask_Start(slot, playerid);
+        }
+    }
+
     for (new TimerTask:slot; slot != SSI@taskCount; ++slot) {
         if (SSI@task[slot][E_TASK_PER_PLAYER]) {
+            continue;
+        }
+
+        if (SSI@task[slot][E_TASK_INTERVAL] == 0) {
             continue;
         }
 
@@ -354,6 +436,10 @@ public @SSI_TaskSpread() {
             new const
                 otherInterval = SSI@task[other][E_TASK_INTERVAL]
             ;
+
+            if (otherInterval == 0) {
+                continue;
+            }
 
             if (interval % otherInterval != 0 && otherInterval % interval != 0) {
                 continue;

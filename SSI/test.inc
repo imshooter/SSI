@@ -528,7 +528,7 @@ stock SSI@Test_Check(bool:ok, line, const text[]) {
     SSI_TestFailInternal(line, text, "");
 }
 
-stock SSI@Test_Compare({_, Float, bool}:want, comparison, line, const text[], tag = tagof (want)) {
+stock SSI@Test_Compare(SSI_TAGS:want, comparison, line, const text[], tag = tagof (want)) {
     ++SSI@testChecks;
 
     new
@@ -618,7 +618,7 @@ stock SSI@Test_Near(Float:got, Float:want, Float:range, line, const text[]) {
 stock SSI@Test_Same(const got[], const want[], bool:same, line, const text[]) {
     ++SSI@testChecks;
 
-    if (strequal(got, want) == same) {
+    if (SSI@Equal(got, want) == same) {
         return;
     }
 

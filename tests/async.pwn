@@ -283,7 +283,7 @@ test DoneAwaitForgetsTheYield() {
     Promise_Delete(gPromise);
 }
 
-test AwaitStoresIntoArrayElements() {
+test AwaitStoresIntoElements() {
     StoresIntoArrays();
 
     for (new value = 10; value != 15; ++value) {

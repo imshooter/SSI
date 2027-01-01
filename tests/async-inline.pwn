@@ -60,7 +60,7 @@ Now(base) {
     Test_Log(200);
 }
 
-test InlineAwaitsAfterItsFunction() {
+test InlineOutlivesItsFunction() {
     gPromise = Promise_New();
     gSecond = Promise_New();
     Later(5);
@@ -76,7 +76,7 @@ test InlineAwaitsAfterItsFunction() {
     Promise_Delete(gSecond);
 }
 
-test InlineAwaitsInsideItsFunction() {
+test InlineInsideItsFunction() {
     gPromise = Promise_New();
     Now(9);
     ASSERT_LOG({4, 100, 200});

@@ -529,7 +529,7 @@ static stock bool:FitsWidthInternal(playerid, width, height) {
         SCREEN_FIT:fit = gScreen[playerid][E_SCREEN_FIT]
     ;
 
-    if (fit == SCREEN_FIT_ANY || gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT) {
+    if (gScreen[playerid][E_SCREEN_FIX] == SCREEN_FIX_PRESENT) {
         return true;
     }
 
@@ -537,8 +537,14 @@ static stock bool:FitsWidthInternal(playerid, width, height) {
         return false;
     }
 
-    if (fit == SCREEN_FIT_LENS || fit == SCREEN_FIT_RADAR) {
-        return FitsRadarInternal(playerid, width, height, false) || FitsRadarInternal(playerid, width, height, true);
+    switch (fit) {
+        case SCREEN_FIT_ANY: {
+            return true;
+        }
+        case SCREEN_FIT_LENS, SCREEN_FIT_RADAR: {
+            return FitsRadarInternal(playerid, width, height, false) || FitsRadarInternal(playerid, width, height, true);
+        }
+        default: {}
     }
 
     new const
@@ -1046,7 +1052,11 @@ public @SSI_ScreenWatch() {
             }
         }
 
-        if (!gScreen[playerid][E_SCREEN_ANSWERED] || gScreen[playerid][E_SCREEN_PENDING] != 0) {
+        if (!gScreen[playerid][E_SCREEN_ANSWERED]) {
+            continue;
+        }
+
+        if (gScreen[playerid][E_SCREEN_PENDING] != 0) {
             continue;
         }
 

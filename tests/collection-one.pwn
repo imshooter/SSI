@@ -71,7 +71,7 @@ test IndexedCollectionOfOne() {
     ASSERT_EQ(walked, 1);
 }
 
-test TaggedIndexedCollectionOfOne() {
+test TaggedCollectionOfOne() {
     ASSERT_EQ(Collection_Alloc(Tagged[0]), Tagged:0);
     ASSERT_EQ(Collection_Alloc(Tagged[0]), Tagged:-1);
     ASSERT(Collection_Clear(Tagged[0]));

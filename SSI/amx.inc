@@ -17,7 +17,9 @@
  * header, as the header stores its tables and the names of the publics.
  *
  * `SSI@amxOpcode` holds the cell that the server stores for each opcode, read
- * from a sample of every opcode. A call or a jump stores the code address of
+ * from a sample of every opcode. SA-MP turns the `sysreq.c` of a call to a
+ * native into `sysreq.d` once it ran, which open.mp never does, so that one is
+ * read from a call that ran. A call or a jump stores the code address of
  * its target plus `SSI@amxDelta`. Adding `SSI@amxCode` to a code address gives
  * its data address, and adding `SSI@amxBase` to a base offset does the same.
  *
@@ -171,7 +173,7 @@ enum {
     SSI_OP_SWAP_ALT,
     SSI_OP_PUSH_ADR,
     SSI_OP_NOP,
-    SSI_OP_SYSREQ_N,
+    SSI_OP_SYSREQ_D,
     SSI_OP_SYMTAG,
     SSI_OP_BREAK
 };
@@ -201,7 +203,7 @@ stock const SSI@amxOperands[160] = {
     0,  0,  0,  0,  0,  0,  0,  1,  1,  0,  0,  1,  1,  0,  0,  0,
     0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  1,  0,  0,  1,  1,  0,
     0,  0,  1,  1,  0,  1,  1,  1,  1,  1,  0,  1, -1, -1, -1, -1,
-    0, -1, -1,  0,  0,  1,  0, -1, -1,  0, -1, -1, -1, -1, -1, -1,
+    0, -1, -1,  0,  0,  1,  0,  1, -1,  0, -1, -1, -1, -1, -1, -1,
    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
 };
 
@@ -354,6 +356,10 @@ amx_sample:
     return 0;
 }
 
+static stock SSI_AmxNativeInternal() {
+    return numargs();
+}
+
 stock SSI@Amx_Read(address) {
     SSI@amxPointer = address;
 
@@ -409,6 +415,10 @@ stock SSI@Amx_Entry(address) {
 }
 
 stock SSI@Amx_Opcode(cell) {
+    if (0 <= cell < sizeof SSI@amxOpcode && SSI@amxOpcode[cell] == cell) {
+        return cell;
+    }
+
     for (new opcode; opcode != sizeof SSI@amxOpcode; ++opcode) {
         if (SSI@amxOpcode[opcode] == cell) {
             return opcode;
@@ -516,6 +526,16 @@ stock bool:SSI@Amx_Ready() {
 
     if (SSI@amxOpcode[SSI_OP_PROC] != SSI@Amx_Read(start + SSI@amxCode)) {
         return false;
+    }
+
+    SSI_AmxNativeInternal();
+
+    new const
+        called = SSI@Amx_Read(SSI@Amx_Operand(__addressof(SSI_AmxNativeInternal), SSI_OP_PUSH_C) + 4)
+    ;
+
+    if (called != SSI@amxOpcode[SSI_OP_SYSREQ_C]) {
+        SSI@amxOpcode[SSI_OP_SYSREQ_D] = called;
     }
 
     SSI@amxReady = true;

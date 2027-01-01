@@ -58,6 +58,12 @@ hook late OnMarkL(a) {
     return 0;
 }
 
+hook OnBetween(a) {
+    Test_Log(1);
+
+    return 0;
+}
+
 #include <SSI\hooks>
 
 hook early OnTiers(a) {
@@ -131,6 +137,24 @@ hook OnMarkE(a) {
     return 0;
 }
 
+hook OnBetween(a) {
+    Test_Log(2);
+
+    return 0;
+}
+
+hook OnBetween@1(a) {
+    Test_Log(3);
+
+    return 0;
+}
+
+hook OnBetween5(a) {
+    Test_Log(4);
+
+    return 0;
+}
+
 #undef SSI_MARK_COUNT
 #define SSI_MARK_COUNT (663)
 #include "hooks-advance"
@@ -198,14 +222,22 @@ test HookLateAfterLibrary() {
 }
 
 test HookPlainOfMarkSuffix() {
-    ASSERT_NE(funcidx("@H_OnMarkE@@E"), -1);
-    ASSERT_NE(funcidx("@H_OnMarkL@@L"), -1);
+    ASSERT_NE(funcidx("@1OnMarkE@E"), -1);
+    ASSERT_NE(funcidx("@1OnMarkL@L"), -1);
 
     CallLocalFunction("OnMarkE", "i", 0);
     ASSERT_LOG({1, 2, 3});
 
     CallLocalFunction("OnMarkL", "i", 0);
     ASSERT_LOG({1, 2, 3});
+}
+
+test HookNameWithinAnother() {
+    CallLocalFunction("OnBetween", "i", 0);
+    ASSERT_LOG({1, 2, 3});
+
+    CallLocalFunction("OnBetween5", "i", 0);
+    ASSERT_LOG({4});
 }
 
 main() {

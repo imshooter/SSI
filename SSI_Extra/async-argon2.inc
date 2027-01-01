@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_EXTRA_ASYNC_ARGON2
 
-#include <open.mp>
+#include <SSI\server>
 #include <async_crypto>
 #include <SSI\async>
 
@@ -128,7 +128,13 @@ static stock SSI_Argon2WaitInternal(requestid, Promise:promise) {
         slot = requestid % SSI_ARGON2_PENDING
     ;
 
-    if (requestid <= 0 || SSI@argon2Request[slot] != 0) {
+    if (requestid <= 0) {
+        Promise_SetResult(promise, 0);
+
+        return;
+    }
+
+    if (SSI@argon2Request[slot] != 0) {
         Promise_SetResult(promise, 0);
 
         return;

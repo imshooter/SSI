@@ -241,7 +241,7 @@ stock SSI@Extra_Column(data[][], defaults[], E_EXTRA_TYPE:types[], sizes[], name
     }
 
     for (new cell; cell != used; cell += sizes[cell]) {
-        if (!strequal(names[cell], name)) {
+        if (!SSI@Equal(names[cell], name)) {
             continue;
         }
 
@@ -268,7 +268,7 @@ stock SSI@Extra_Column(data[][], defaults[], E_EXTRA_TYPE:types[], sizes[], name
         column = used
     ;
 
-    strcopy(names[column], name, SSI_EXTRA_NAME + 1);
+    SSI@Copy(names[column], name, SSI_EXTRA_NAME + 1);
     types[column] = type;
     sizes[column] = size;
     used += size;
@@ -341,7 +341,7 @@ stock bool:SSI@Extra_Name(const names[][], used, column, name[], size = sizeof (
         return false;
     }
 
-    strcopy(name, names[column], size);
+    SSI@Copy(name, names[column], size);
 
     return name[0] != EOS;
 }

@@ -3,11 +3,11 @@
 #endif
 #define _INC_SSI_STRING
 
-#include <open.mp>
+#include <SSI\server>
 #include <SSI\version>
 
 /**
- * Strings changed in place and compared, beyond the natives of open.mp:
+ * Strings changed in place and compared, beyond the natives of the server:
  *
  *     new
  *         name[32] = "  grove street  "
@@ -468,7 +468,25 @@ stock String_Replace(string[], const search[], const replacement[], bool:ignorec
 
     while (count != limit && (position = strfind(string, search, ignorecase, position)) != -1) {
         strdel(string, position, position + searchLength);
-        strins(string, replacement, position, size);
+
+        #if defined _INC_open_mp
+            strins(string, replacement, position, size);
+        #else
+            new const
+                end   = min(strlen(string) + replacementLength, size - 1),
+                after = min(position + replacementLength, end)
+            ;
+
+            for (new i = end - 1; i >= after; --i) {
+                string[i] = string[i - replacementLength];
+            }
+
+            for (new i = position; i < after; ++i) {
+                string[i] = replacement[i - position];
+            }
+
+            string[end] = EOS;
+        #endif
 
         position += replacementLength;
         ++count;
@@ -512,7 +530,7 @@ stock bool:String_StartsWith(const string[], const prefix[], bool:ignorecase = f
         return false;
     }
 
-    return strequal(string, prefix, ignorecase, length);
+    return SSI@Equal(string, prefix, ignorecase, length);
 }
 
 stock bool:String_EndsWith(const string[], const suffix[], bool:ignorecase = false) {
@@ -529,7 +547,7 @@ stock bool:String_EndsWith(const string[], const suffix[], bool:ignorecase = fal
         return false;
     }
 
-    return strequal(string[offset], suffix, ignorecase);
+    return SSI@Equal(string[offset], suffix, ignorecase);
 }
 
 stock String_Split(const string[], const delimiter[], output[][], bool:ignorecase = false, count = sizeof (output), size = sizeof (output[])) {
@@ -564,7 +582,7 @@ stock String_Join(output[], const glue[], const parts[][], count = sizeof (parts
         return 0;
     }
 
-    strcopy(output, parts[0], size);
+    SSI@Copy(output, parts[0], size);
 
     for (new i = 1; i != count; ++i) {
         strcat(output, glue, size);

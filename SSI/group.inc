@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_GROUP
 
-#include <open.mp>
+#include <SSI\server>
 #include <SSI\bits>
 #include <SSI\collection>
 #include <SSI\dictionary>
@@ -432,7 +432,7 @@ stock Group:Group_Create(const name[]) {
         Group:groupid = gGroupCount++
     ;
 
-    strcopy(gGroupData[groupid][E_GROUP_NAME], name, MAX_GROUP_NAME);
+    SSI@Copy(gGroupData[groupid][E_GROUP_NAME], name, MAX_GROUP_NAME);
     gGroupData[groupid][E_GROUP_PARENT] = INVALID_GROUP_ID;
     Bits_Let(GroupClosure[groupid], groupid);
     Dictionary_Set(GroupByName<>, key, groupid);
@@ -470,7 +470,7 @@ stock bool:Group_GetName(Group:groupid, output[], size = sizeof (output)) {
         return false;
     }
 
-    strcopy(output, gGroupData[groupid][E_GROUP_NAME], size);
+    SSI@Copy(output, gGroupData[groupid][E_GROUP_NAME], size);
 
     return true;
 }

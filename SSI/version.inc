@@ -24,7 +24,7 @@
     #endinput
 #endif
 
-#include <open.mp>
+#include <SSI\server>
 
 static
     bool:SSI@versionShown,
@@ -56,7 +56,7 @@ static stock SSI_VersionShowInternal() {
     print("  |               ____) | ____) | _| |_                |");
     print("  |              |_____/ |_____/ |_____|               |");
     print("  |                                                    |");
-    print("  |             Pawn libraries for open.mp             |");
+    print("  |        Pawn libraries for open.mp and SA-MP        |");
     print("  |                                                    |");
     printf("  | Version : %s%s |", SSI_VERSION, padding[strlen(SSI_VERSION)]);
     print("  | GitHub  : https://github.com/imshooter/SSI         |");

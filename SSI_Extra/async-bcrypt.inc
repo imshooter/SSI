@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_EXTRA_ASYNC_BCRYPT
 
-#include <open.mp>
+#include <SSI\server>
 #include <bcrypt>
 #include <SSI\async>
 
@@ -93,7 +93,19 @@ static stock bool:SSI_BCryptIsHashInternal(const hash[]) {
         return false;
     }
 
-    if (hash[0] != '$' || hash[1] != '2' || hash[3] != '$' || hash[6] != '$') {
+    if (hash[0] != '$') {
+        return false;
+    }
+
+    if (hash[1] != '2') {
+        return false;
+    }
+
+    if (hash[3] != '$') {
+        return false;
+    }
+
+    if (hash[6] != '$') {
         return false;
     }
 
@@ -104,7 +116,11 @@ static stock bool:SSI_BCryptIsHashInternal(const hash[]) {
         }
     }
 
-    if (!('0' <= hash[4] <= '3') || !('0' <= hash[5] <= '9')) {
+    if (!('0' <= hash[4] <= '3')) {
+        return false;
+    }
+
+    if (!('0' <= hash[5] <= '9')) {
         return false;
     }
 
@@ -136,7 +152,13 @@ stock Promise:BCrypt_HashAsync(const input[], cost = BCRYPT_COST) {
         return INVALID_PROMISE;
     }
 
-    if (!(4 <= cost <= 31) || !bcrypt_hash(0, "@SSI_AsyncBCryptHashed", input, cost, "i", _:promise)) {
+    if (!(4 <= cost <= 31)) {
+        Promise_SetResult(promise, 0);
+
+        return promise;
+    }
+
+    if (!bcrypt_hash(0, "@SSI_AsyncBCryptHashed", input, cost, "i", _:promise)) {
         Promise_SetResult(promise, 0);
     }
 
@@ -152,7 +174,13 @@ stock Promise:BCrypt_CheckAsync(const input[], const hash[]) {
         return INVALID_PROMISE;
     }
 
-    if (!SSI_BCryptIsHashInternal(hash) || !bcrypt_verify(0, "@SSI_AsyncBCryptChecked", input, hash, "i", _:promise)) {
+    if (!SSI_BCryptIsHashInternal(hash)) {
+        Promise_SetResult(promise, 0);
+
+        return promise;
+    }
+
+    if (!bcrypt_verify(0, "@SSI_AsyncBCryptChecked", input, hash, "i", _:promise)) {
         Promise_SetResult(promise, 0);
     }
 

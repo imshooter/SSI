@@ -3,17 +3,18 @@
 #endif
 #define _INC_SSI_VA
 
+#include <SSI\server>
 #include <SSI\amx>
 
 /**
  * Variable arguments: `___(n)` passes on the arguments a function got, from
  * its `n`th on, anywhere among the arguments of a call, as y_va's `___`.
  *
- *     stock SendFormatted(playerid, colour, const format[], OPEN_MP_TAGS:...) {
+ *     stock SendFormatted(playerid, colour, const format[], SSI_TAGS:...) {
  *         return SendClientMessage(playerid, colour, format, ___(3));
  *     }
  *
- *     stock PrintBetween(OPEN_MP_TAGS:...) {
+ *     stock PrintBetween(SSI_TAGS:...) {
  *         printf("%d %s %d", 5, ___(0), 8);
  *     }
  *
@@ -344,7 +345,7 @@ static stock SSI_VaPatchInternal(first) {
                     count     = SSI_VaReadInternal(address + 4)
                 ;
 
-                if ((following == SSI_OP_CALL || following == SSI_OP_SYSREQ_C) && count / 4 >= depth) {
+                if ((following == SSI_OP_CALL || following == SSI_OP_SYSREQ_C || following == SSI_OP_SYSREQ_D) && count / 4 >= depth) {
                     countAt = address;
                     callAt = next;
                 } else {
@@ -368,7 +369,7 @@ static stock SSI_VaPatchInternal(first) {
                     depth -= lastCount / 4 + 1;
                 }
             }
-            case SSI_OP_SYSREQ_C: {
+            case SSI_OP_SYSREQ_C, SSI_OP_SYSREQ_D: {
                 nested = true;
             }
             case SSI_OP_PUSH_PRI, SSI_OP_PUSH_ALT, SSI_OP_PUSH, SSI_OP_PUSH_S, SSI_OP_PUSH_ADR: {
@@ -402,7 +403,7 @@ static stock SSI_VaPatchInternal(first) {
             callOpcode = SSI@Amx_Opcode(SSI_VaReadInternal(callAt))
         ;
 
-        if (callOpcode == SSI_OP_SYSREQ_C) {
+        if (callOpcode == SSI_OP_SYSREQ_C || callOpcode == SSI_OP_SYSREQ_D) {
             if (SSI@Amx_Opcode(SSI_VaReadInternal(callAt + 8)) != SSI_OP_STACK) {
                 return SSI_VaFailInternal(call);
             }

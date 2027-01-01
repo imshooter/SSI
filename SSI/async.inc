@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_ASYNC
 
-#include <open.mp>
+#include <SSI\server>
 #include <SSI\amx>
 #include <SSI\collection>
 #include <SSI\hooks>
@@ -302,7 +302,7 @@ forward Promise:Promise_New(bool:once = false);
  * @return     - `true` the promise is done
  *             - `false` it is not a promise, or it was done already
  */
-forward bool:Promise_SetResult(Promise:promise, {_, bool, Float}:result);
+forward bool:Promise_SetResult(Promise:promise, SSI_TAGS:result);
 
 /**
  * @brief      Give a promise an array as its result, and go on with every
@@ -317,7 +317,7 @@ forward bool:Promise_SetResult(Promise:promise, {_, bool, Float}:result);
  *             - `false` it is not a promise, it was done already, the array is
  *               too long or `SSI_ASYNC_ARRAYS` are kept
  */
-forward bool:Promise_SetResultArray(Promise:promise, const {_, bool, Float}:result[], size = sizeof (result));
+forward bool:Promise_SetResultArray(Promise:promise, const SSI_TAGS:result[], size = sizeof (result));
 
 /**
  * @brief      Give a promise a string as its result, and go on with every
@@ -345,7 +345,7 @@ forward bool:Promise_SetResultString(Promise:promise, const result[]);
  * @return     - the length of the string or the cells of the array written
  *             - `0` it is not done, or has neither
  */
-forward Promise_GetResultArray(Promise:promise, {_, bool, Float}:output[], size = sizeof (output));
+forward Promise_GetResultArray(Promise:promise, SSI_TAGS:output[], size = sizeof (output));
 
 /**
  * @brief      `Promise_GetResultArray` for a string, as PawnPlus has both.
@@ -423,7 +423,7 @@ forward Promise_Await(Promise:promise);
  *
  * @return     - the result of the promise
  */
-forward Promise_AwaitArray(Promise:promise, {_, bool, Float}:output[]);
+forward Promise_AwaitArray(Promise:promise, SSI_TAGS:output[]);
 #define Promise_AwaitArray(%0,%1) Promise_Await(SSI@Async_Output(%0,%1,sizeof(%1)))
 
 /**
@@ -443,7 +443,7 @@ forward Promise_AwaitString(Promise:promise, output[]);
  *
  * @param      value  The value, `0` when this is not called.
  */
-forward Promise_Yield({_, bool, Float}:value);
+forward Promise_Yield(SSI_TAGS:value);
 
 /**
  * @brief      Keep a promise made once, so it stays until `Promise_Delete`.
@@ -838,7 +838,11 @@ static stock SSI_AsyncFillInternal(PromiseSlot:slot, address, size) {
         block = SSI@asyncPromise[slot][E_PROMISE_ARRAY] - 1
     ;
 
-    if (size <= 0 || block == -1) {
+    if (size <= 0) {
+        return 0;
+    }
+
+    if (block == -1) {
         return 0;
     }
 
@@ -913,24 +917,22 @@ static stock SSI_AsyncFailInternal(const reason[], value) {
 }
 
 static stock SSI_AsyncPriOpInternal(cell) {
-    if (cell == SSI@amxOpcode[SSI_OP_ADD] || cell == SSI@amxOpcode[SSI_OP_SUB] || cell == SSI@amxOpcode[SSI_OP_SUB_ALT] || cell == SSI@amxOpcode[SSI_OP_SMUL] || cell == SSI@amxOpcode[SSI_OP_UMUL]) {
-        return 0;
-    }
-
-    if (cell == SSI@amxOpcode[SSI_OP_AND] || cell == SSI@amxOpcode[SSI_OP_OR] || cell == SSI@amxOpcode[SSI_OP_XOR] || cell == SSI@amxOpcode[SSI_OP_SHL] || cell == SSI@amxOpcode[SSI_OP_SHR] || cell == SSI@amxOpcode[SSI_OP_SSHR]) {
-        return 0;
-    }
-
-    if (cell == SSI@amxOpcode[SSI_OP_NOT] || cell == SSI@amxOpcode[SSI_OP_NEG] || cell == SSI@amxOpcode[SSI_OP_INVERT] || cell == SSI@amxOpcode[SSI_OP_ZERO_PRI] || cell == SSI@amxOpcode[SSI_OP_INC_PRI] || cell == SSI@amxOpcode[SSI_OP_DEC_PRI]) {
-        return 0;
-    }
-
-    if (cell == SSI@amxOpcode[SSI_OP_EQ] || cell == SSI@amxOpcode[SSI_OP_NEQ] || cell == SSI@amxOpcode[SSI_OP_SLESS] || cell == SSI@amxOpcode[SSI_OP_SLEQ] || cell == SSI@amxOpcode[SSI_OP_SGRTR] || cell == SSI@amxOpcode[SSI_OP_SGEQ]) {
-        return 0;
-    }
-
-    if (cell == SSI@amxOpcode[SSI_OP_ADD_C] || cell == SSI@amxOpcode[SSI_OP_SMUL_C] || cell == SSI@amxOpcode[SSI_OP_CONST_PRI] || cell == SSI@amxOpcode[SSI_OP_EQ_C_PRI] || cell == SSI@amxOpcode[SSI_OP_SHL_C_PRI] || cell == SSI@amxOpcode[SSI_OP_SHR_C_PRI]) {
-        return 1;
+    switch (SSI@Amx_Opcode(cell)) {
+        case SSI_OP_ADD, SSI_OP_SUB, SSI_OP_SUB_ALT, SSI_OP_SMUL, SSI_OP_UMUL: {
+            return 0;
+        }
+        case SSI_OP_AND, SSI_OP_OR, SSI_OP_XOR, SSI_OP_SHL, SSI_OP_SHR, SSI_OP_SSHR: {
+            return 0;
+        }
+        case SSI_OP_NOT, SSI_OP_NEG, SSI_OP_INVERT, SSI_OP_ZERO_PRI, SSI_OP_INC_PRI, SSI_OP_DEC_PRI: {
+            return 0;
+        }
+        case SSI_OP_EQ, SSI_OP_NEQ, SSI_OP_SLESS, SSI_OP_SLEQ, SSI_OP_SGRTR, SSI_OP_SGEQ: {
+            return 0;
+        }
+        case SSI_OP_ADD_C, SSI_OP_SMUL_C, SSI_OP_CONST_PRI, SSI_OP_EQ_C_PRI, SSI_OP_SHL_C_PRI, SSI_OP_SHR_C_PRI: {
+            return 1;
+        }
     }
 
     return -1;
@@ -950,7 +952,11 @@ static stock SSI_AsyncStoreInternal(ret) {
             operands = SSI_AsyncPriOpInternal(cell)
         ;
 
-        if (cell == SSI@amxOpcode[SSI_OP_STOR_I] || cell == SSI@amxOpcode[SSI_OP_STRB_I]) {
+        if (cell == SSI@amxOpcode[SSI_OP_STOR_I]) {
+            return alt;
+        }
+
+        if (cell == SSI@amxOpcode[SSI_OP_STRB_I]) {
             return alt;
         }
 
@@ -1009,17 +1015,11 @@ static stock SSI_AsyncPendingInternal(ret) {
             continue;
         }
 
-        if (cell == SSI@amxOpcode[SSI_OP_SYSREQ_N]) {
-            return SSI@Amx_Read(address + 8 + SSI@amxCode) / 4 - pushed;
-        }
-
         if (cell == SSI@amxOpcode[SSI_OP_PUSH_C]) {
-            new const
-                next = SSI@Amx_Read(address + 8 + SSI@amxCode)
-            ;
-
-            if (next == SSI@amxOpcode[SSI_OP_CALL] || next == SSI@amxOpcode[SSI_OP_SYSREQ_C]) {
-                return SSI@Amx_Read(address + 4 + SSI@amxCode) / 4 - pushed;
+            switch (SSI@Amx_Opcode(SSI@Amx_Read(address + 8 + SSI@amxCode))) {
+                case SSI_OP_CALL, SSI_OP_SYSREQ_C, SSI_OP_SYSREQ_D: {
+                    return SSI@Amx_Read(address + 4 + SSI@amxCode) / 4 - pushed;
+                }
             }
         } else if (cell != SSI@amxOpcode[SSI_OP_PUSH_S] && cell != SSI@amxOpcode[SSI_OP_PUSH_ADR] && cell != SSI@amxOpcode[SSI_OP_PUSH]) {
             return 0;
@@ -1291,7 +1291,7 @@ promise_new_full:
     return INVALID_PROMISE;
 }
 
-stock bool:Promise_SetResult(Promise:promise, {_, bool, Float}:result) {
+stock bool:Promise_SetResult(Promise:promise, SSI_TAGS:result) {
     new
         PromiseSlot:slot,
         row,
@@ -1759,12 +1759,15 @@ await_pending:
 
 await_init:
     SSI@Amx_Ready();
-    SSI@asyncPatchSave = SSI@Amx_Operand(__addressof(Promise_Await), SSI_OP_MOVS);
     SSI@asyncPatchResume = SSI@Amx_Operand(__addressof(SSI_AsyncResumeInternal), SSI_OP_MOVS);
 
-    if (SSI@asyncPatchSave == 0 || SSI@asyncPatchResume == 0) {
-        SSI@asyncPatchSave = 0;
+    if (SSI@asyncPatchResume == 0) {
+        return SSI_AsyncFailInternal("the code that resumes a function is not as SSI\\async expects", 0);
+    }
 
+    SSI@asyncPatchSave = SSI@Amx_Operand(__addressof(Promise_Await), SSI_OP_MOVS);
+
+    if (SSI@asyncPatchSave == 0) {
         return SSI_AsyncFailInternal("the code of Promise_Await is not as SSI\\async expects", 0);
     }
 
@@ -1791,7 +1794,7 @@ await_full:
     return SSI_AsyncFailInternal("MAX_PROMISE_WAITS functions are waiting already", MAX_PROMISE_WAITS);
 }
 
-stock bool:Promise_SetResultArray(Promise:promise, const {_, bool, Float}:result[], size = sizeof (result)) {
+stock bool:Promise_SetResultArray(Promise:promise, const SSI_TAGS:result[], size = sizeof (result)) {
     new const
         PromiseSlot:slot = SSI_AsyncSlotInternal(promise)
     ;
@@ -1858,7 +1861,7 @@ stock bool:Promise_SetResultString(Promise:promise, const result[]) {
     return Promise_SetResult(promise, SSI@asyncArray[block][0]);
 }
 
-stock Promise_GetResultArray(Promise:promise, {_, bool, Float}:output[], size = sizeof (output)) {
+stock Promise_GetResultArray(Promise:promise, SSI_TAGS:output[], size = sizeof (output)) {
     new const
         PromiseSlot:slot = SSI_AsyncSlotInternal(promise)
     ;
@@ -1867,7 +1870,11 @@ stock Promise_GetResultArray(Promise:promise, {_, bool, Float}:output[], size = 
         return 0;
     }
 
-    if (!SSI@asyncPromise[slot][E_PROMISE_DONE] || SSI@asyncPromise[slot][E_PROMISE_ARRAY] == 0) {
+    if (!SSI@asyncPromise[slot][E_PROMISE_DONE]) {
+        return 0;
+    }
+
+    if (SSI@asyncPromise[slot][E_PROMISE_ARRAY] == 0) {
         return 0;
     }
 
@@ -1882,11 +1889,11 @@ stock Promise_GetResultString(Promise:promise, output[], size = sizeof (output))
     return Promise_GetResultArray(promise, output, size);
 }
 
-stock Promise_Yield({_, bool, Float}:value) {
+stock Promise_Yield(SSI_TAGS:value) {
     SSI@asyncYield = value;
 }
 
-stock Promise:SSI@Async_Output(Promise:promise, {_, bool, Float}:output[], size) {
+stock Promise:SSI@Async_Output(Promise:promise, SSI_TAGS:output[], size) {
     if (SSI_AsyncSlotInternal(promise) != INVALID_PROMISE_SLOT) {
         SSI@asyncOutputPromise = promise;
         SSI@asyncOutput        = __emit(load.s.pri output);
@@ -1918,7 +1925,7 @@ stock Promise:SSI@Async_ReturnString(Promise:self, const value[]) {
     return promise;
 }
 
-stock Promise:SSI@Async_ReturnArray(Promise:self, const {_, bool, Float}:value[], size = sizeof (value)) {
+stock Promise:SSI@Async_ReturnArray(Promise:self, const SSI_TAGS:value[], size = sizeof (value)) {
     new const
         Promise:promise = (self == SSI_ASYNC_FRESH) ? Promise_New(true) : self
     ;
@@ -2135,19 +2142,19 @@ hook OnPlayerDisconnect@Async(playerid, reason) {
 hook native bool:DestroyVehicle@Async(vehicleid) {
     Promise_FreeOwned(Vehicle:vehicleid);
 
-    return DestroyVehicle(vehicleid);
+    return bool:DestroyVehicle(vehicleid);
 }
 
 hook native bool:DestroyObject@Async(objectid) {
     Promise_FreeOwned(Object:objectid);
 
-    return DestroyObject(objectid);
+    return bool:DestroyObject(objectid);
 }
 
 hook native bool:DestroyPickup@Async(pickup) {
     Promise_FreeOwned(Pickup:pickup);
 
-    return DestroyPickup(pickup);
+    return bool:DestroyPickup(pickup);
 }
 
 #if defined _streamer_included && defined STREAMER_ENABLE_TAGS

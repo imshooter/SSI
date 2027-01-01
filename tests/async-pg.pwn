@@ -126,7 +126,7 @@ SendAgain(connection) {
     Test_Log(2);
 }
 
-test ConnectsAndRunsWaitingQueries() {
+test ConnectsAndRunsQueries() {
     new
         rows
     ;

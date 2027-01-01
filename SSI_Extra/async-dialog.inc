@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_EXTRA_ASYNC_DIALOG
 
-#include <open.mp>
+#include <SSI\server>
 #include <SSI\async>
 #include <SSI\collection>
 #include <SSI\va>
@@ -43,6 +43,8 @@
  *   next page and one for the page before. The function goes on when a row is
  *   picked, with its place in the whole list.
  * - Every dialog shown here uses `SSI_DIALOG_ID`.
+ * - On SA-MP a dialog with values has its text formatted before it is shown, up
+ *   to `SSI_DIALOG_BODY` letters.
  */
 
 /**
@@ -55,6 +57,10 @@
 
 #if !defined SSI_DIALOG_INPUT_LENGTH
     #define SSI_DIALOG_INPUT_LENGTH (128)
+#endif
+
+#if !defined SSI_DIALOG_BODY
+    #define SSI_DIALOG_BODY (4096)
 #endif
 
 #if !defined SSI_DIALOG_PAGES
@@ -122,6 +128,12 @@ static stock
     SSI@dialogPageData[SSI_DIALOG_PAGES][E_DIALOG_PAGE_DATA]
 ;
 
+#if !defined _INC_open_mp
+    static stock
+        SSI@dialogShown[MAX_PLAYERS] = { -1, ... }
+    ;
+#endif
+
 /**
  * # Functions
  */
@@ -142,37 +154,37 @@ static stock
  *               not shown
  *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
  */
-forward Promise:Dialog_ShowAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", OPEN_MP_TAGS:...);
+forward Promise:Dialog_ShowAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
 
 /**
  * @brief      `Dialog_ShowAsync` with `DIALOG_STYLE_MSGBOX`.
  */
-forward Promise:Dialog_ShowMessageBoxAsync(playerid, const title[], const format[], const button1[], const button2[] = "", OPEN_MP_TAGS:...);
+forward Promise:Dialog_ShowMessageBoxAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
 
 /**
  * @brief      `Dialog_ShowAsync` with `DIALOG_STYLE_INPUT`.
  */
-forward Promise:Dialog_ShowInputAsync(playerid, const title[], const format[], const button1[], const button2[] = "", OPEN_MP_TAGS:...);
+forward Promise:Dialog_ShowInputAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
 
 /**
  * @brief      `Dialog_ShowAsync` with `DIALOG_STYLE_LIST`.
  */
-forward Promise:Dialog_ShowListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", OPEN_MP_TAGS:...);
+forward Promise:Dialog_ShowListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
 
 /**
  * @brief      `Dialog_ShowAsync` with `DIALOG_STYLE_PASSWORD`.
  */
-forward Promise:Dialog_ShowPasswordAsync(playerid, const title[], const format[], const button1[], const button2[] = "", OPEN_MP_TAGS:...);
+forward Promise:Dialog_ShowPasswordAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
 
 /**
  * @brief      `Dialog_ShowAsync` with `DIALOG_STYLE_TABLIST`.
  */
-forward Promise:Dialog_ShowTabListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", OPEN_MP_TAGS:...);
+forward Promise:Dialog_ShowTabListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
 
 /**
  * @brief      `Dialog_ShowAsync` with `DIALOG_STYLE_TABLIST_HEADERS`.
  */
-forward Promise:Dialog_ShowTabListHeadersAsync(playerid, const title[], const format[], const button1[], const button2[] = "", OPEN_MP_TAGS:...);
+forward Promise:Dialog_ShowTabListHeadersAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...);
 
 /**
  * @brief      Show a list split into pages and give the promise of its answer.
@@ -200,7 +212,7 @@ forward Promise:Dialog_ShowTabListHeadersAsync(playerid, const title[], const fo
  *                 + the dialog was not shown
  *             - `INVALID_PROMISE` when `MAX_PROMISES` exist
  */
-forward Promise:Dialog_ShowPageAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", rows = SSI_DIALOG_PAGE_ROWS, OPEN_MP_TAGS:...);
+forward Promise:Dialog_ShowPageAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", rows = SSI_DIALOG_PAGE_ROWS, SSI_TAGS:...);
 
 /**
  * @brief      Close the dialog of a player that waits for an answer. The
@@ -227,6 +239,8 @@ forward bool:Dialog_IsWaiting(playerid);
  * # Internal
  */
 
+native SSI@DialogFormat(output[], size = sizeof (output), const format[], SSI_TAGS:...) = format;
+
 static stock SSI_DialogAnswerInternal(Promise:promise, response, listitem, const inputtext[]) {
     new
         answer[E_ASYNC_DIALOG]
@@ -249,10 +263,34 @@ static stock SSI_DialogForgetInternal(playerid) {
     SSI@dialogPage[playerid]    = INVALID_DIALOG_PAGE;
 }
 
+static stock bool:SSI_DialogShowInternal(playerid, DIALOG_STYLE:style, const title[], const body[], const button1[], const button2[]) {
+    #if defined _INC_open_mp
+        return ShowPlayerDialog(playerid, SSI_DIALOG_ID, style, title, "%s", button1, button2, body);
+    #else
+        return ShowPlayerDialog(playerid, SSI_DIALOG_ID, style, title, body, button1, button2) != 0;
+    #endif
+}
+
+static stock SSI_DialogPageCutInternal(output[], const packed[], start, end) {
+    #if defined _INC_open_mp
+        static
+            piece[SSI_DIALOG_PAGE_BODY char]
+        ;
+
+        strmid(piece, packed, start, end);
+        strunpack(output, piece, end - start + 1);
+    #else
+        for (new i = start; i != end; ++i) {
+            output[i - start] = packed{i};
+        }
+
+        output[end - start] = EOS;
+    #endif
+}
+
 static stock bool:SSI_DialogPageShowInternal(playerid, DialogPage:page) {
     static
-        body[SSI_DIALOG_PAGE_BODY + 16],
-        piece[SSI_DIALOG_PAGE_BODY char]
+        body[SSI_DIALOG_PAGE_BODY + 16]
     ;
 
     new
@@ -280,14 +318,12 @@ static stock bool:SSI_DialogPageShowInternal(playerid, DialogPage:page) {
         position = (end == -1) ? length : end + 1;
     }
 
-    strmid(piece, SSI@dialogPageData[page][E_DIALOG_PAGE_BODY], 0, header);
-    strunpack(body, piece);
-    strmid(piece, SSI@dialogPageData[page][E_DIALOG_PAGE_BODY], start, position);
-    strunpack(body[header], piece, sizeof (body) - header);
-
     new
         written = header + position - start
     ;
+
+    SSI_DialogPageCutInternal(body, SSI@dialogPageData[page][E_DIALOG_PAGE_BODY], 0, header);
+    SSI_DialogPageCutInternal(body[header], SSI@dialogPageData[page][E_DIALOG_PAGE_BODY], start, position);
 
     if (written == 0 || body[written - 1] != '\n') {
         body[written++] = '\n';
@@ -309,7 +345,7 @@ static stock bool:SSI_DialogPageShowInternal(playerid, DialogPage:page) {
     strunpack(button1, SSI@dialogPageData[page][E_DIALOG_PAGE_BUTTON_1]);
     strunpack(button2, SSI@dialogPageData[page][E_DIALOG_PAGE_BUTTON_2]);
 
-    return ShowPlayerDialog(playerid, SSI_DIALOG_ID, SSI@dialogPageData[page][E_DIALOG_PAGE_STYLE], title, "%s", button1, button2, body);
+    return SSI_DialogShowInternal(playerid, SSI@dialogPageData[page][E_DIALOG_PAGE_STYLE], title, body, button1, button2);
 }
 
 static stock SSI_DialogPageBackInternal(DialogPage:page, const body[]) {
@@ -357,7 +393,7 @@ static stock bool:SSI_DialogPageTurnInternal(playerid, DialogPage:page, listitem
  * # External
  */
 
-stock Promise:Dialog_ShowAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", OPEN_MP_TAGS:...) {
+stock Promise:Dialog_ShowAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
     new const
         Promise:promise = Promise_New(true)
     ;
@@ -372,13 +408,26 @@ stock Promise:Dialog_ShowAsync(playerid, DIALOG_STYLE:style, const title[], cons
         return promise;
     }
 
-    if (numargs() == 6) {
-        if (!ShowPlayerDialog(playerid, SSI_DIALOG_ID, style, title, "%s", button1, button2, format)) {
-            SSI_DialogAnswerInternal(promise, 0, -1, "");
+    new
+        bool:shown
+    ;
 
-            return promise;
-        }
-    } else if (!ShowPlayerDialog(playerid, SSI_DIALOG_ID, style, title, format, button1, button2, ___(6))) {
+    if (numargs() == 6) {
+        shown = SSI_DialogShowInternal(playerid, style, title, format, button1, button2);
+    } else {
+        #if defined _INC_open_mp
+            shown = ShowPlayerDialog(playerid, SSI_DIALOG_ID, style, title, format, button1, button2, ___(6));
+        #else
+            static
+                body[SSI_DIALOG_BODY]
+            ;
+
+            SSI@DialogFormat(body, sizeof (body), format, ___(6));
+            shown = SSI_DialogShowInternal(playerid, style, title, body, button1, button2);
+        #endif
+    }
+
+    if (!shown) {
         SSI_DialogAnswerInternal(promise, 0, -1, "");
 
         return promise;
@@ -390,31 +439,31 @@ stock Promise:Dialog_ShowAsync(playerid, DIALOG_STYLE:style, const title[], cons
     return promise;
 }
 
-stock Promise:Dialog_ShowMessageBoxAsync(playerid, const title[], const format[], const button1[], const button2[] = "", OPEN_MP_TAGS:...) {
+stock Promise:Dialog_ShowMessageBoxAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
     return Dialog_ShowAsync(playerid, DIALOG_STYLE_MSGBOX, title, format, button1, button2, ___(5));
 }
 
-stock Promise:Dialog_ShowInputAsync(playerid, const title[], const format[], const button1[], const button2[] = "", OPEN_MP_TAGS:...) {
+stock Promise:Dialog_ShowInputAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
     return Dialog_ShowAsync(playerid, DIALOG_STYLE_INPUT, title, format, button1, button2, ___(5));
 }
 
-stock Promise:Dialog_ShowListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", OPEN_MP_TAGS:...) {
+stock Promise:Dialog_ShowListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
     return Dialog_ShowAsync(playerid, DIALOG_STYLE_LIST, title, format, button1, button2, ___(5));
 }
 
-stock Promise:Dialog_ShowPasswordAsync(playerid, const title[], const format[], const button1[], const button2[] = "", OPEN_MP_TAGS:...) {
+stock Promise:Dialog_ShowPasswordAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
     return Dialog_ShowAsync(playerid, DIALOG_STYLE_PASSWORD, title, format, button1, button2, ___(5));
 }
 
-stock Promise:Dialog_ShowTabListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", OPEN_MP_TAGS:...) {
+stock Promise:Dialog_ShowTabListAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
     return Dialog_ShowAsync(playerid, DIALOG_STYLE_TABLIST, title, format, button1, button2, ___(5));
 }
 
-stock Promise:Dialog_ShowTabListHeadersAsync(playerid, const title[], const format[], const button1[], const button2[] = "", OPEN_MP_TAGS:...) {
+stock Promise:Dialog_ShowTabListHeadersAsync(playerid, const title[], const format[], const button1[], const button2[] = "", SSI_TAGS:...) {
     return Dialog_ShowAsync(playerid, DIALOG_STYLE_TABLIST_HEADERS, title, format, button1, button2, ___(5));
 }
 
-stock Promise:Dialog_ShowPageAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", rows = SSI_DIALOG_PAGE_ROWS, OPEN_MP_TAGS:...) {
+stock Promise:Dialog_ShowPageAsync(playerid, DIALOG_STYLE:style, const title[], const format[], const button1[], const button2[] = "", rows = SSI_DIALOG_PAGE_ROWS, SSI_TAGS:...) {
     static
         body[SSI_DIALOG_PAGE_BODY]
     ;
@@ -439,9 +488,9 @@ stock Promise:Dialog_ShowPageAsync(playerid, DIALOG_STYLE:style, const title[], 
     }
 
     if (numargs() == 7) {
-        strcopy(body, format);
+        SSI@Copy(body, format);
     } else {
-        Format(body, sizeof (body), format, ___(7));
+        SSI@DialogFormat(body, sizeof (body), format, ___(7));
     }
 
     new const
@@ -483,9 +532,15 @@ stock bool:Dialog_Cancel(playerid) {
 
     SSI_DialogForgetInternal(playerid);
 
-    if (GetPlayerDialogID(playerid) == SSI_DIALOG_ID) {
-        HidePlayerDialog(playerid);
-    }
+    #if defined _INC_open_mp
+        if (GetPlayerDialogID(playerid) == SSI_DIALOG_ID) {
+            HidePlayerDialog(playerid);
+        }
+    #else
+        if (SSI@dialogShown[playerid] == SSI_DIALOG_ID) {
+            ShowPlayerDialog(playerid, -1, DIALOG_STYLE_MSGBOX, " ", " ", " ", "");
+        }
+    #endif
 
     return true;
 }
@@ -502,7 +557,21 @@ stock bool:Dialog_IsWaiting(playerid) {
  * # Calls
  */
 
+#if !defined _INC_open_mp
+    hook native ShowPlayerDialog(playerid, dialogid, DIALOG_STYLE:style, const title[], const body[], const button1[], const button2[]) {
+        if (IsPlayerConnected(playerid)) {
+            SSI@dialogShown[playerid] = dialogid;
+        }
+
+        return ShowPlayerDialog(playerid, dialogid, style, title, body, button1, button2);
+    }
+#endif
+
 hook OnDialogResponse(playerid, dialogid, response, listitem, inputtext[]) {
+    #if !defined _INC_open_mp
+        SSI@dialogShown[playerid] = -1;
+    #endif
+
     if (dialogid != SSI_DIALOG_ID) {
         return 1;
     }

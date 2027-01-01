@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_EXTRA_ASYNC_PAWNPLUS
 
-#include <open.mp>
+#include <SSI\server>
 #include <PawnPlus>
 #include <SSI\async>
 

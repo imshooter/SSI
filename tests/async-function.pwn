@@ -84,7 +84,7 @@ WaitTwo() {
     Test_Log(await TwoWaits(7, 9));
 }
 
-test GivesItsPromiseAtTheFirstWait() {
+test PromiseAtTheFirstWait() {
     gPromise = Promise_New();
 
     new const

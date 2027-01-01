@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_ITERATOR
 
-#include <open.mp>
+#include <SSI\server>
 #include <SSI\collection>
 #include <SSI\hooks>
 
@@ -110,6 +110,8 @@ new
  * # Internal
  */
 
+native bool:SSI@IteratorVehicle(vehicleid) = IsValidVehicle;
+
 forward @SSI_RconLogin();
 forward @SSI_AdminSet(playerid, bool:admin);
 forward @SSI_VehicleCreated(vehicleid);
@@ -118,7 +120,7 @@ forward @SSI_ActorCreated(actorid);
 forward @SSI_ActorDestroyed(actorid);
 
 static stock SSI_IteratorAddLocalVehicleInternal(vehicleid) {
-    if (!IsValidVehicle(vehicleid)) {
+    if (!SSI@IteratorVehicle(vehicleid)) {
         return;
     }
 
@@ -219,7 +221,7 @@ static stock SSI_IteratorCollectServerIdsInternal() {
     }
 
     for (new i = 1; i != MAX_VEHICLES; ++i) {
-        if (!IsValidVehicle(i)) {
+        if (!SSI@IteratorVehicle(i)) {
             continue;
         }
 
@@ -335,25 +337,54 @@ stock SSI@VehicleOccupant(vehicleid = INVALID_VEHICLE_ID, bool:driver = true, bo
     }
 
     new const
-        first = driver ? 0 : 1,
-        last  = passenger ? GetVehicleSeats(model) : 0
+        first = (SSI@carry != -1) ? SSI@carry + 1 : driver ? 0 : 1
     ;
 
-    for (new seat = (SSI@carry == -1) ? first : SSI@carry + 1; seat <= last; ++seat) {
+    #if defined _INC_open_mp
         new const
-            playerid = GetVehicleOccupant(vehicleid, seat)
+            last = passenger ? GetVehicleSeats(model) : 0
         ;
 
-        if (playerid == INVALID_PLAYER_ID) {
-            continue;
+        for (new seat = first; seat <= last; ++seat) {
+            new const
+                playerid = GetVehicleOccupant(vehicleid, seat)
+            ;
+
+            if (playerid == INVALID_PLAYER_ID) {
+                continue;
+            }
+
+            SSI@carry = seat;
+
+            return playerid;
         }
 
-        SSI@carry = seat;
+        return INVALID_PLAYER_ID;
+    #else
+        new
+            occupantid = INVALID_PLAYER_ID,
+            nearest = passenger ? cellmax : 1
+        ;
 
-        return playerid;
-    }
+        foreach (new playerid : Character) {
+            if (GetPlayerVehicleID(playerid) != vehicleid) {
+                continue;
+            }
 
-    return INVALID_PLAYER_ID;
+            new const
+                seat = GetPlayerVehicleSeat(playerid)
+            ;
+
+            if (first <= seat < nearest) {
+                occupantid = playerid;
+                nearest = seat;
+            }
+        }
+
+        SSI@carry = nearest;
+
+        return occupantid;
+    #endif
 }
 
 stock SSI@VehicleDriver(vehicleid = INVALID_VEHICLE_ID) {
@@ -599,15 +630,17 @@ hook OnRconLoginAttempt(ip[], password[], success) {
     return 1;
 }
 
-hook native bool:SetPlayerAdmin(playerid, bool:admin) {
-    if (!SetPlayerAdmin(playerid, admin)) {
-        return false;
+#if defined _INC_open_mp
+    hook native bool:SetPlayerAdmin(playerid, bool:admin) {
+        if (!SetPlayerAdmin(playerid, admin)) {
+            return false;
+        }
+
+        CallRemoteFunction("@SSI_AdminSet", "ii", playerid, admin);
+
+        return true;
     }
-
-    CallRemoteFunction("@SSI_AdminSet", "ii", playerid, admin);
-
-    return true;
-}
+#endif
 
 hook native CreateVehicle(modelid, Float:spawnX, Float:spawnY, Float:spawnZ, Float:angle, colour1, colour2, respawnDelay, bool:addSiren = false) {
     new const

@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_EXTRA_INLINE_TIMERS
 
-#include <open.mp>
+#include <SSI\server>
 #include <SSI\inline>
 #include <SSI\collection>
 

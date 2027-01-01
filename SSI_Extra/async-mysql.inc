@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_EXTRA_ASYNC_MYSQL
 
-#include <open.mp>
+#include <SSI\server>
 #include <mysql>
 #include <SSI\async>
 #include <SSI\va>

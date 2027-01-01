@@ -123,6 +123,22 @@ test Headers() {
     ASSERT_EQ(gRow, 3);
 }
 
+test EmptyPageShowsNothingOld() {
+    new
+        body[256]
+    ;
+
+    AskRow(DIALOG_STYLE_LIST, "", 10, 10);
+    AskRow(DIALOG_STYLE_LIST, "", 0, 10);
+    Body(body);
+    ASSERT_SAME(body, "\n");
+
+    AskRow(DIALOG_STYLE_TABLIST_HEADERS, "Name\tValue\n", 0, 3);
+    Body(body);
+    ASSERT_SAME(body, "Name\tValue\n");
+    Dialog_Cancel(gBot);
+}
+
 test OnePageHasNoRowsToTurn() {
     new
         body[256]

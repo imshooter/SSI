@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_EXTRA_ASYNC_OBJECT
 
-#include <open.mp>
+#include <SSI\server>
 #include <streamer>
 #include <SSI\async>
 #include <SSI\iterator>
@@ -139,6 +139,8 @@ forward Promise:DynamicObject_SelectAsync(playerid);
  * # Internal
  */
 
+native SSI@ObjectSelecting(playerid) = SelectObject;
+
 static stock Promise:SSI_ObjectMoveTakeInternal(STREAMER_TAG_OBJECT:objectid) {
     if (!Streamer_HasIntData(STREAMER_TYPE_OBJECT, objectid, SSI_ASYNC_OBJECT_MOVE)) {
         return INVALID_PROMISE;
@@ -183,7 +185,13 @@ stock Promise:DynamicObject_MoveAsync(STREAMER_TAG_OBJECT:objectid, Float:x, Flo
 
     MoveDynamicObject(objectid, x, y, z, speed, rx, ry, rz);
 
-    if (speed == 0.0 || !IsDynamicObjectMoving(objectid)) {
+    if (speed == 0.0) {
+        Promise_SetResult(promise, 0);
+
+        return promise;
+    }
+
+    if (!IsDynamicObjectMoving(objectid)) {
         Promise_SetResult(promise, 0);
 
         return promise;
@@ -203,7 +211,13 @@ stock Promise:DynamicObject_EditAsync(playerid, STREAMER_TAG_OBJECT:objectid) {
         return INVALID_PROMISE;
     }
 
-    if (!IsPlayerConnected(playerid) || !EditDynamicObject(playerid, objectid)) {
+    if (!IsPlayerConnected(playerid)) {
+        Promise_SetResult(promise, _:EDIT_RESPONSE_CANCEL);
+
+        return promise;
+    }
+
+    if (!EditDynamicObject(playerid, objectid)) {
         Promise_SetResult(promise, _:EDIT_RESPONSE_CANCEL);
 
         return promise;
@@ -227,7 +241,7 @@ stock Promise:DynamicObject_SelectAsync(playerid) {
         return INVALID_PROMISE;
     }
 
-    if (!BeginObjectSelecting(playerid)) {
+    if (!SSI@ObjectSelecting(playerid)) {
         Promise_SetResult(promise, 0);
 
         return promise;

@@ -3,7 +3,7 @@
 #endif
 #define _INC_SSI_INLINE
 
-#include <open.mp>
+#include <SSI\server>
 #include <SSI\amx>
 #include <SSI\collection>
 #include <SSI\hooks>
@@ -280,7 +280,7 @@ static stock
  * @return     - what the inline returns, `0` when it ends without a value
  *             - `0` the inline was freed, or never made
  */
-forward Inline_Call({Inline, SSI@Inline_Callee}:closure, OPEN_MP_TAGS:...);
+forward Inline_Call({Inline, SSI@Inline_Callee}:closure, SSI_TAGS:...);
 
 /**
  * @brief      Call a captured inline once, then free it.
@@ -291,7 +291,7 @@ forward Inline_Call({Inline, SSI@Inline_Callee}:closure, OPEN_MP_TAGS:...);
  * @return     - what the inline returns, `0` when it ends without a value
  *             - `0` the inline was freed, or never made
  */
-forward Inline_CallOnce({Inline, SSI@Inline_Callee}:closure, OPEN_MP_TAGS:...);
+forward Inline_CallOnce({Inline, SSI@Inline_Callee}:closure, SSI_TAGS:...);
 
 /**
  * @brief      Free a captured inline.
@@ -905,7 +905,7 @@ SSI@Inline_Signatures2(si)
 SSI@Inline_Signatures2(sf)
 SSI@Inline_Signatures2(ss)
 
-stock Inline_Call({Inline, SSI@Inline_Callee}:closure, OPEN_MP_TAGS:...) {
+stock Inline_Call({Inline, SSI@Inline_Callee}:closure, SSI_TAGS:...) {
     new
         InlineSite:site,
         record,
@@ -1106,7 +1106,7 @@ inline_call_none:
     return 0;
 }
 
-stock Inline_CallOnce({Inline, SSI@Inline_Callee}:closure, OPEN_MP_TAGS:...) {
+stock Inline_CallOnce({Inline, SSI@Inline_Callee}:closure, SSI_TAGS:...) {
     new
         result
     ;
@@ -1198,19 +1198,19 @@ hook OnPlayerDisconnect@Inline(playerid, reason) {
 hook native bool:DestroyVehicle(vehicleid) {
     Inline_FreeOwned(Vehicle:vehicleid);
 
-    return DestroyVehicle(vehicleid);
+    return bool:DestroyVehicle(vehicleid);
 }
 
 hook native bool:DestroyObject(objectid) {
     Inline_FreeOwned(Object:objectid);
 
-    return DestroyObject(objectid);
+    return bool:DestroyObject(objectid);
 }
 
 hook native bool:DestroyPickup(pickup) {
     Inline_FreeOwned(Pickup:pickup);
 
-    return DestroyPickup(pickup);
+    return bool:DestroyPickup(pickup);
 }
 
 #if defined _streamer_included && defined STREAMER_ENABLE_TAGS
