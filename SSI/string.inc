@@ -24,7 +24,8 @@
  *     }
  *
  * - Each function writes into the array it is given and takes its size last,
- *   `sizeof` by default. None returns a string.
+ *   `sizeof` by default. None returns a string. `String_Append` takes it where
+ *   `format` does, since what follows is any number of arguments.
  * - `Hash<text>` is the hash of a text written without quotes, worked out by
  *   the compiler, so it is a constant a `case` takes. `String_Hash` gives the
  *   same number for a string at run time. `HashI<text>` and
@@ -47,6 +48,10 @@ enum STRING_EDGE {
     STRING_EDGE_RIGHT,
     STRING_EDGE_BOTH
 };
+
+stock
+    SSI@stringAt
+;
 
 #define Hash<%0> (_:SSI@hc0:SSI@hc1:SSI@hc2:SSI@hc3:SSI@hc4:SSI@hc5:SSI@hc6:SSI@hc7:SSI@hc8:SSI@hc9:SSI@hca:SSI@hcb:SSI@hcc:SSI@hcd:SSI@hce:SSI@hcf:SSI@hcg:SSI@hch:SSI@hci:SSI@hcj:SSI@hck:SSI@hcl:SSI@hcm:SSI@hcn:SSI@hco:SSI@hcp:SSI@hcq:SSI@hcr:SSI@hcs:SSI@hct:SSI@hcu:SSI@hcv:SSI@hcw:SSI@hcx:SSI@hcy:SSI@hcz:SSI@hcA:SSI@hcB:SSI@hcC:SSI@hcD:SSI@hcE:SSI@hcF:SSI@hcG:SSI@hcH:SSI@hcI:SSI@hcJ:SSI@hcK:SSI@hcL:SSI@hcM:SSI@hcN:SSI@hcO:SSI@hcP:SSI@hcQ:SSI@hcR:SSI@hcS:SSI@hcT:SSI@hcU:SSI@hcV:SSI@hcW:SSI@hcX:SSI@hcY:SSI@hcZ:SSI@hpu:SSI@hpa:SSI@hpm:SSI@hpd:SSI@hps:SSI@hf:SSI@hz:$(('\255;'*'\21;'+'\26;')>%0)$)
 #define HashI<%0> (_:SSI@hlA:SSI@hlB:SSI@hlC:SSI@hlD:SSI@hlE:SSI@hlF:SSI@hlG:SSI@hlH:SSI@hlI:SSI@hlJ:SSI@hlK:SSI@hlL:SSI@hlM:SSI@hlN:SSI@hlO:SSI@hlP:SSI@hlQ:SSI@hlR:SSI@hlS:SSI@hlT:SSI@hlU:SSI@hlV:SSI@hlW:SSI@hlX:SSI@hlY:SSI@hlZ:SSI@hc0:SSI@hc1:SSI@hc2:SSI@hc3:SSI@hc4:SSI@hc5:SSI@hc6:SSI@hc7:SSI@hc8:SSI@hc9:SSI@hca:SSI@hcb:SSI@hcc:SSI@hcd:SSI@hce:SSI@hcf:SSI@hcg:SSI@hch:SSI@hci:SSI@hcj:SSI@hck:SSI@hcl:SSI@hcm:SSI@hcn:SSI@hco:SSI@hcp:SSI@hcq:SSI@hcr:SSI@hcs:SSI@hct:SSI@hcu:SSI@hcv:SSI@hcw:SSI@hcx:SSI@hcy:SSI@hcz:SSI@hcA:SSI@hcB:SSI@hcC:SSI@hcD:SSI@hcE:SSI@hcF:SSI@hcG:SSI@hcH:SSI@hcI:SSI@hcJ:SSI@hcK:SSI@hcL:SSI@hcM:SSI@hcN:SSI@hcO:SSI@hcP:SSI@hcQ:SSI@hcR:SSI@hcS:SSI@hcT:SSI@hcU:SSI@hcV:SSI@hcW:SSI@hcX:SSI@hcY:SSI@hcZ:SSI@hpu:SSI@hpa:SSI@hpm:SSI@hpd:SSI@hps:SSI@hf:SSI@hz:$(('\255;'*'\21;'+'\26;')>%0)$)
@@ -162,6 +167,26 @@ enum STRING_EDGE {
  * @return     - the hash
  */
 forward String_Hash(const string[], bool:ignorecase = false);
+
+/**
+ * @brief      Write formatted text after the end of a string, as `format`
+ *             writes it over one. Text past `size` is cut off.
+ *
+ *     new
+ *         list[512]
+ *     ;
+ *
+ *     foreach (new playerid : Player) {
+ *         String_Append(list, sizeof (list), "%i\t%i\n", playerid, GetPlayerScore(playerid));
+ *     }
+ *
+ * @param      output  The string to lengthen. It is read twice, so it is an
+ *                     array and not a call.
+ * @param      size    Size of `output`.
+ * @param      format  The text, with the placeholders of `format`.
+ */
+forward String_Append(output[], size, const format[], SSI_TAGS:...);
+#define String_Append(%0,%1,%2) format(%0[SSI@stringAt], (%1) - (SSI@stringAt = strlen(%0)), %2)
 
 /**
  * @brief      Turn every letter of a string to upper case.
@@ -312,6 +337,8 @@ forward String_UrlEncode(output[], const input[], size = sizeof (output));
  * @brief      Decode a string from a URL: `%` and two hex digits become their
  *             byte and `+` a space.
  *
+ * `%00` stays as it is written, since that byte is the end of a string.
+ *
  * @param      output  Where the text goes.
  * @param      input   The encoded string.
  * @param      size    Size of `output`.
@@ -337,8 +364,6 @@ static stock bool:SSI_StringIsTrimmedInternal(character, const chars[]) {
 
     return false;
 }
- * `%00` stays as it is written, since that byte is the end of a string.
- *
 
 static stock SSI_StringHexDigitInternal(character) {
     if ('0' <= character <= '9') {

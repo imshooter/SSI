@@ -5,6 +5,9 @@
 #include <SSI\string>
 #include <SSI\test>
 
+main() {
+}
+
 Djb2(const string[], bool:ignorecase = false) {
     new
         hash = 5381
@@ -44,6 +47,14 @@ Pick(const command[]) {
     return 0;
 }
 
+Nested(output[], size = sizeof (output)) {
+    output[0] = EOS;
+    String_Append(output, size, "xyz");
+    String_Append(output, size, " %i", strlen(output));
+
+    return strlen(output);
+}
+
 test Hashes() {
     SAME_HASH(gun);
     SAME_HASH(abba);
@@ -75,6 +86,52 @@ test Cases() {
     ASSERT_SAME(text, "GROVE ST. 4");
     String_ToLower(text);
     ASSERT_SAME(text, "grove st. 4");
+}
+
+test CasesOfEveryLetter() {
+    new
+        upper[2],
+        lower[2]
+    ;
+
+    for (new c = 1; c != 256; ++c) {
+        upper[0] = lower[0] = c;
+        String_ToUpper(upper);
+        String_ToLower(lower);
+        ASSERT_EQ(upper[0], toupper(c));
+        ASSERT_EQ(lower[0], tolower(c));
+    }
+}
+
+test Appends() {
+    new
+        list[24],
+        rows[2][16] = {"", "b"}
+    ;
+
+    String_Append(list, sizeof (list), "first");
+    ASSERT_SAME(list, "first");
+    String_Append(list, sizeof (list), " %i %s", 42, "two");
+    ASSERT_SAME(list, "first 42 two");
+    String_Append(list, sizeof (list), " %.1f and more", 0.5);
+    ASSERT_SAME(list, "first 42 two 0.5 and mo");
+    String_Append(list, sizeof (list), "%i", 9);
+    ASSERT_SAME(list, "first 42 two 0.5 and mo");
+
+    String_Append(rows[1], sizeof (rows[]), "-%i", strlen(rows[1]));
+    ASSERT_SAME(rows[0], "");
+    ASSERT_SAME(rows[1], "b-1");
+}
+
+test AppendsInside() {
+    new
+        outer[32] = "a",
+        inner[8]
+    ;
+
+    String_Append(outer, sizeof (outer), "-%i-%s", Nested(inner), "z");
+    ASSERT_SAME(inner, "xyz 3");
+    ASSERT_SAME(outer, "a-5-z");
 }
 
 test Trims() {
@@ -208,6 +265,8 @@ test Urls() {
     ASSERT_SAME(encoded, "a%20b%26c%3Dd%2F~");
     ASSERT_EQ(String_UrlDecode(decoded, encoded), 9);
     ASSERT_SAME(decoded, "a b&c=d/~");
+    ASSERT_EQ(String_UrlDecode(decoded, "ab%00cd%01"), 8);
+    ASSERT_SAME(decoded, "ab%00cd\1;");
     String_UrlDecode(decoded, "a+b%zz%4");
     ASSERT_SAME(decoded, "a b%zz%4");
 
